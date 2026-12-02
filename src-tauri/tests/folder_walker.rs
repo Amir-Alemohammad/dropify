@@ -147,6 +147,16 @@ fn alias_is_listed_when_its_target_is_out_of_reach() {
 }
 
 #[test]
+fn directory_alias_listed_under_the_real_directory() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    copy_fixture("tone.wav", &root.join("real_dir/song.wav"));
+    symlink(root.join("real_dir"), root.join("alias_dir")).unwrap();
+
+    assert_eq!(rel_paths(root), ["real_dir/song.wav"]);
+}
+
+#[test]
 fn missing_root_is_a_folder_error() {
     let dir = tempfile::tempdir().unwrap();
     let result = walker(&dir.path().join("nope")).walk();
