@@ -1,5 +1,4 @@
 use std::env;
-use std::io;
 use std::path::{Path, PathBuf};
 
 use crate::constants::paths::{
@@ -7,6 +6,7 @@ use crate::constants::paths::{
     HOME_VAR, ROOT_CACHE_DIR, ROOT_CONFIG_DIR, ROOT_DATA_DIR, ROOT_STATE_DIR, XDG_CACHE_HOME_VAR,
     XDG_CONFIG_HOME_VAR, XDG_DATA_HOME_VAR, XDG_STATE_HOME_VAR,
 };
+use crate::errors::AppError;
 
 /// The four per-user directories Dropify writes to.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -19,13 +19,14 @@ pub struct AppPaths {
 
 impl AppPaths {
     /// Resolves the directories from the XDG variables, falling back to `$HOME` defaults.
-    pub fn from_env() -> Self {
-        Self {
-            data_dir: Self::resolve(XDG_DATA_HOME_VAR, DEFAULT_DATA_HOME),
-            config_dir: Self::resolve(XDG_CONFIG_HOME_VAR, DEFAULT_CONFIG_HOME),
-            state_dir: Self::resolve(XDG_STATE_HOME_VAR, DEFAULT_STATE_HOME),
-            cache_dir: Self::resolve(XDG_CACHE_HOME_VAR, DEFAULT_CACHE_HOME),
-        }
+    /// Fails when a directory has neither an absolute XDG variable nor an absolute `$HOME`.
+    pub fn from_env() -> Result<Self, AppError> {
+        Ok(Self {
+            data_dir: Self::resolve(XDG_DATA_HOME_VAR, DEFAULT_DATA_HOME)?,
+            config_dir: Self::resolve(XDG_CONFIG_HOME_VAR, DEFAULT_CONFIG_HOME)?,
+            state_dir: Self::resolve(XDG_STATE_HOME_VAR, DEFAULT_STATE_HOME)?,
+            cache_dir: Self::resolve(XDG_CACHE_HOME_VAR, DEFAULT_CACHE_HOME)?,
+        })
     }
 
     /// Places all directories under `root`, independent of the environment (test seam).
@@ -55,8 +56,8 @@ impl AppPaths {
         &self.cache_dir
     }
 
-    /// Creates all four directories. Task 3 switches the error type to `AppError`.
-    pub fn ensure_dirs(&self) -> io::Result<()> {
+    /// Creates all four directories.
+    pub fn ensure_dirs(&self) -> Result<(), AppError> {
         [
             &self.data_dir,
             &self.config_dir,
@@ -64,13 +65,16 @@ impl AppPaths {
             &self.cache_dir,
         ]
         .into_iter()
-        .try_for_each(std::fs::create_dir_all)
+        .try_for_each(std::fs::create_dir_all)?;
+        Ok(())
     }
 
-    fn resolve(xdg_var: &str, home_default: &str) -> PathBuf {
-        let base =
-            Self::absolute_env_path(xdg_var).unwrap_or_else(|| Self::home_dir().join(home_default));
-        base.join(APP_DIR_NAME)
+    fn resolve(xdg_var: &str, home_default: &str) -> Result<PathBuf, AppError> {
+        let base = match Self::absolute_env_path(xdg_var) {
+            Some(path) => path,
+            None => Self::home_dir()?.join(home_default),
+        };
+        Ok(base.join(APP_DIR_NAME))
     }
 
     /// XDG requires variable values to be absolute; relative or empty ones are ignored.
@@ -80,7 +84,11 @@ impl AppPaths {
             .filter(|path| path.is_absolute())
     }
 
-    fn home_dir() -> PathBuf {
-        env::var_os(HOME_VAR).map(PathBuf::from).unwrap_or_default()
+    fn home_dir() -> Result<PathBuf, AppError> {
+        Self::absolute_env_path(HOME_VAR).ok_or_else(|| {
+            AppError::Folder(format!(
+                "cannot locate application folders: {HOME_VAR} is unset or not an absolute path"
+            ))
+        })
     }
 }
