@@ -52,7 +52,7 @@ Commands:
 ```
 pnpm dev         # start the app (Vite dev server + Tauri window)
 pnpm lint        # eslint, prettier check and tsc for the UI
-pnpm lint:rust   # clippy (warnings are errors) and cargo fmt --check
+pnpm lint:rust   # types:check, clippy (warnings are errors) and cargo fmt --check
 pnpm types       # regenerate the shared TypeScript types in src/types/generated/
 ```
 

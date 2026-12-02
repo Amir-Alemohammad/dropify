@@ -1,0 +1,72 @@
+/* Design tokens (spec 001 FR-001-1). Light on :root; dark follows the OS unless data-theme forces a side. */
+:root {
+  --bg: #f5f4f8;
+  --surface: #ffffff;
+  --surface-2: #eceaf2;
+  --fg: #1c1a26;
+  --muted: #676377;
+  --line: #e0dde8;
+  --accent: #b8741a;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(184, 116, 26, 0.12);
+  --warn: #b04a28;
+  --warn-soft: rgba(176, 74, 40, 0.1);
+  --fresh: #237a5a;
+  --fresh-soft: rgba(35, 122, 90, 0.12);
+  --shadow: 0 12px 32px rgba(28, 26, 38, 0.14);
+
+  --font-display: "Bricolage Grotesque", "Vazirmatn", system-ui, sans-serif;
+  --font-body: "Vazirmatn", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  --sidebar-w: 248px;
+  --queue-w: 300px;
+  --player-h: 84px;
+
+  color-scheme: light;
+}
+
+/* The dark values appear twice (OS dark with no override, and forced dark): plain CSS cannot share them. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #14121b;
+    --surface: #1c1a25;
+    --surface-2: #272434;
+    --fg: #eceaf2;
+    --muted: #9b97aa;
+    --line: #302c3d;
+    --accent: #eba94a;
+    --accent-fg: #1a1408;
+    --accent-soft: rgba(235, 169, 74, 0.14);
+    --warn: #e48b66;
+    --warn-soft: rgba(228, 139, 102, 0.13);
+    --fresh: #5cc79e;
+    --fresh-soft: rgba(92, 199, 158, 0.13);
+    --shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: #14121b;
+  --surface: #1c1a25;
+  --surface-2: #272434;
+  --fg: #eceaf2;
+  --muted: #9b97aa;
+  --line: #302c3d;
+  --accent: #eba94a;
+  --accent-fg: #1a1408;
+  --accent-soft: rgba(235, 169, 74, 0.14);
+  --warn: #e48b66;
+  --warn-soft: rgba(228, 139, 102, 0.13);
+  --fresh: #5cc79e;
+  --fresh-soft: rgba(92, 199, 158, 0.13);
+  --shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+  color-scheme: dark;
+}
+
+@media (max-width: 760px) {
+  :root {
+    --player-h: 128px;
+  }
+}
