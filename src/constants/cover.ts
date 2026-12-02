@@ -10,3 +10,5 @@ export const GRADIENT_ANGLE_DEG = 135;
 /** Shown when a label has no letter or digit. */
 export const EMPTY_INITIALS = "?";
 export const INITIAL_WORD_COUNT = 2;
+/** Everything except letters, digits, combining marks, ZWNJ, ZWJ and spaces separates words. */
+export const WORD_SEPARATORS = /[^\p{L}\p{N}\p{M}\p{Join_Control} ]/gu;

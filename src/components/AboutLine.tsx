@@ -10,7 +10,6 @@ export function AboutLine() {
       .then(setVersion)
       .catch((error: unknown) => {
         console.error("Could not read the app version", error);
-        setVersion(null);
       });
   }, []);
 

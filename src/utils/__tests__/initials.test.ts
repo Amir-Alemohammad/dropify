@@ -22,6 +22,16 @@ describe("initials", () => {
     expect(initials("Example")).toBe("ات");
   });
 
+  it("keeps a word joined by ZWNJ or ZWJ as one word", () => {
+    expect(initials("دل\u200cتنگی")).toBe("د");
+    expect(initials("دل\u200cتنگی عشق")).toBe("دع");
+    expect(initials("a\u200db c")).toBe("AC");
+  });
+
+  it("keeps combining marks inside the word", () => {
+    expect(initials("e\u0301cole nord")).toBe("EN");
+  });
+
   it("returns ? for empty or symbol-only input", () => {
     expect(initials("")).toBe("?");
     expect(initials("  !!! ")).toBe("?");

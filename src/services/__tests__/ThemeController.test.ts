@@ -93,13 +93,14 @@ describe("ThemeController", () => {
     error.mockRestore();
   });
 
-  it("does not throw when subscribing fails", async () => {
+  it("still applies the saved theme when subscribing fails", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const source = new FakeThemeSource("Dark");
     source.subscribeFailure = new Error("no events");
     const stop = await new ThemeController(root, source).start();
-    expect(root.hasAttribute("data-theme")).toBe(false);
+    expect(root.getAttribute("data-theme")).toBe("dark");
     expect(() => stop()).not.toThrow();
+    expect(error).toHaveBeenCalledOnce();
     error.mockRestore();
   });
 

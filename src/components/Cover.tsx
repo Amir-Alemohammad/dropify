@@ -26,7 +26,7 @@ export function Cover({ coverPath, label, size }: CoverProps) {
           onError={() => setFailedPath(coverPath)}
         />
       ) : (
-        initials(label)
+        <span dir="auto">{initials(label)}</span>
       )}
     </div>
   );

@@ -24,7 +24,7 @@
   border-radius: 9px;
   background: var(--accent);
   color: var(--accent-fg);
-  font-family: var(--font-body);
+  font-family: var(--font-display);
   font-weight: 700;
   font-size: 17px;
 }

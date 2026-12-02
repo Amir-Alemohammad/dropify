@@ -26,6 +26,11 @@ describe("Cover", () => {
     expect(root.getAttribute("aria-hidden")).toBe("true");
   });
 
+  it("marks the initials as auto direction text", () => {
+    render(<Cover label="Example" size="md" />);
+    expect(screen.getByText("ات").getAttribute("dir")).toBe("auto");
+  });
+
   it("falls back to the gradient when the image fails to load", () => {
     const { container } = render(<Cover coverPath="/c/missing.jpg" label="Daft Punk" size="lg" />);
     fireEvent.error(container.querySelector("img") as HTMLImageElement);

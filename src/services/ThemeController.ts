@@ -32,23 +32,37 @@ export class ThemeController {
    * Never rejects: on failure it logs and falls back to System so the app stays usable.
    */
   async start(): Promise<() => void> {
-    let changed = false;
-    let unsubscribe = () => {};
+    const state = { changed: false };
+    const unsubscribe = await this.follow(state);
+    await this.applySaved(state);
+    return unsubscribe;
+  }
+
+  /** A failed subscription is logged and leaves the saved theme still applied. */
+  private async follow(state: { changed: boolean }): Promise<() => void> {
     try {
-      unsubscribe = await this.source.onThemeChanged((choice) => {
-        changed = true;
+      return await this.source.onThemeChanged((choice) => {
+        state.changed = true;
         this.apply(choice);
       });
+    } catch (failure) {
+      console.error("Theme changes cannot be followed.", failure);
+      return () => {};
+    }
+  }
+
+  /** A change that arrived while loading wins over the older saved value. */
+  private async applySaved(state: { changed: boolean }): Promise<void> {
+    try {
       const saved = await this.source.loadTheme();
-      if (!changed) {
+      if (!state.changed) {
         this.apply(saved);
       }
     } catch (failure) {
       console.error("Theme could not be loaded; following the system theme.", failure);
-      if (!changed) {
+      if (!state.changed) {
         this.apply("System");
       }
     }
-    return unsubscribe;
   }
 }
