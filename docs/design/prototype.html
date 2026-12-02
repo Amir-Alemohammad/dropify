@@ -1,0 +1,844 @@
+<title>Dropify</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Vazirmatn:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: desktop app shell. Sidebar | track list | queue drawer, with a fixed now-playing bar. Stacks to top tabs on phones. */
+:root {
+  --bg: #F5F4F8;
+  --surface: #FFFFFF;
+  --surface-2: #ECEAF2;
+  --fg: #1C1A26;
+  --muted: #676377;
+  --line: #E0DDE8;
+  --accent: #B8741A;
+  --accent-fg: #FFFFFF;
+  --accent-soft: rgba(184, 116, 26, 0.12);
+  --warn: #B04A28;
+  --warn-soft: rgba(176, 74, 40, 0.10);
+  --fresh: #237A5A;
+  --fresh-soft: rgba(35, 122, 90, 0.12);
+  --shadow: 0 12px 32px rgba(28, 26, 38, 0.14);
+  --font-display: "Bricolage Grotesque", "Vazirmatn", system-ui, sans-serif;
+  --font-body: "Vazirmatn", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "DejaVu Sans Mono", monospace;
+  --player-h: 84px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #14121B; --surface: #1C1A25; --surface-2: #272434; --fg: #ECEAF2; --muted: #9B97AA;
+    --line: #302C3D; --accent: #EBA94A; --accent-fg: #1A1408; --accent-soft: rgba(235, 169, 74, 0.14);
+    --warn: #E48B66; --warn-soft: rgba(228, 139, 102, 0.13); --fresh: #5CC79E; --fresh-soft: rgba(92, 199, 158, 0.13);
+    --shadow: 0 12px 32px rgba(0, 0, 0, 0.5); color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #14121B; --surface: #1C1A25; --surface-2: #272434; --fg: #ECEAF2; --muted: #9B97AA;
+  --line: #302C3D; --accent: #EBA94A; --accent-fg: #1A1408; --accent-soft: rgba(235, 169, 74, 0.14);
+  --warn: #E48B66; --warn-soft: rgba(228, 139, 102, 0.13); --fresh: #5CC79E; --fresh-soft: rgba(92, 199, 158, 0.13);
+  --shadow: 0 12px 32px rgba(0, 0, 0, 0.5); color-scheme: dark;
+}
+
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 14px; line-height: 1.5; overflow: hidden; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; background: none; border: 0; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+svg.i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 12.5px; }
+
+.app {
+  height: 100%;
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) var(--player-h);
+  grid-template-areas: "side main queue" "player player player";
+}
+
+/* Sidebar */
+.side { grid-area: side; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 20px; padding-block: 20px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: 14px; overflow-y: auto; min-width: 0; }
+.brand { display: flex; align-items: center; gap: 10px; padding-inline: 8px; }
+.brand-mark { width: 30px; height: 30px; border-radius: 9px; background: var(--accent); color: var(--accent-fg); display: grid; place-items: center; font-family: var(--font-body); font-weight: 700; font-size: 17px; }
+.brand-name { font-family: var(--font-display); font-weight: 700; font-size: 19px; letter-spacing: -0.01em; }
+.nav-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); padding-inline: 10px; margin-bottom: 4px; }
+.nav { display: flex; flex-direction: column; gap: 2px; }
+.nav button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 10px; border-radius: 8px; text-align: start; color: var(--muted); }
+.nav button:hover { background: var(--surface-2); color: var(--fg); }
+.nav button[aria-current="true"] { background: var(--accent-soft); color: var(--fg); font-weight: 600; }
+.nav button[aria-current="true"] svg { color: var(--accent); }
+.nav .count { margin-inline-start: auto; font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); }
+.nav .count.warn { color: var(--warn); }
+.new-pl { display: flex; gap: 6px; padding-inline: 4px; }
+.new-pl input { flex: 1; min-width: 0; padding: 6px 9px; border: 1px solid var(--line); background: var(--surface); border-radius: 8px; }
+.folder { margin-top: auto; border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; background: var(--surface); }
+.folder-head { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13px; }
+.pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--fresh); box-shadow: 0 0 0 0 var(--fresh-soft); animation: pulse 2.4s infinite; }
+@keyframes pulse { 0% { box-shadow: 0 0 0 0 var(--fresh-soft); } 70% { box-shadow: 0 0 0 8px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+.folder-path { font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); word-break: break-all; }
+.folder-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip-btn { font-size: 12px; padding: 4px 9px; border-radius: 7px; border: 1px solid var(--line); color: var(--fg); background: var(--surface); }
+.chip-btn:hover { border-color: var(--accent); }
+
+/* Main */
+.main { grid-area: main; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.head { padding-block: 22px 14px; padding-inline: 28px; display: flex; flex-direction: column; gap: 14px; border-bottom: 1px solid var(--line); }
+.head-top { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+.head-title { min-width: 0; flex: 1; }
+.eyebrow { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+h1 { margin: 2px 0 0; font-family: var(--font-display); font-weight: 700; font-size: clamp(24px, 3vw, 34px); letter-spacing: -0.02em; line-height: 1.1; text-wrap: balance; }
+.sub { color: var(--muted); font-size: 13px; margin-top: 4px; }
+.head-actions { display: flex; gap: 8px; align-items: center; }
+.btn { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; font-weight: 600; font-size: 13.5px; }
+.btn.primary { background: var(--accent); color: var(--accent-fg); }
+.btn.primary:hover { filter: brightness(1.06); }
+.btn.ghost { border: 1px solid var(--line); }
+.btn.ghost:hover { border-color: var(--accent); }
+.toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.search { flex: 1; min-width: 200px; max-width: 420px; display: flex; align-items: center; gap: 8px; padding: 7px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--muted); }
+.search input { border: 0; outline: 0; background: none; flex: 1; min-width: 0; color: var(--fg); }
+.search:focus-within { border-color: var(--accent); }
+.sort { padding: 7px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.list-wrap { flex: 1; overflow-y: auto; padding: 8px 16px 24px; min-height: 0; }
+
+/* Track rows */
+.row { display: grid; grid-template-columns: 36px 40px minmax(0, 2.4fr) minmax(0, 1.4fr) 110px 56px 64px; align-items: center; gap: 12px; padding: 6px 12px; border-radius: 10px; }
+.row.th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); padding-block: 10px; position: sticky; top: -8px; background: var(--bg); z-index: 2; }
+.row.track:hover { background: var(--surface-2); }
+.row.track.playing { background: var(--accent-soft); }
+.row.track.playing .t-title { color: var(--accent); }
+.idx { color: var(--muted); text-align: center; position: relative; }
+.idx .play-hover { display: none; }
+.row.track:hover .idx .n { display: none; }
+.row.track:hover .idx .play-hover { display: inline-flex; color: var(--fg); }
+.eq { display: inline-flex; gap: 2px; align-items: flex-end; height: 14px; }
+.eq i { width: 3px; background: var(--accent); border-radius: 1px; animation: eq 0.9s ease-in-out infinite; }
+.eq i:nth-child(2) { animation-delay: -0.3s; } .eq i:nth-child(3) { animation-delay: -0.6s; }
+.eq.paused i { animation-play-state: paused; }
+@keyframes eq { 0%, 100% { height: 4px; } 50% { height: 14px; } }
+.cover { width: 40px; height: 40px; border-radius: 8px; display: grid; place-items: center; font-family: var(--font-display); font-weight: 700; font-size: 14px; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,0.25); flex: none; }
+.t-main { min-width: 0; }
+.t-title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 8px; }
+.t-title span { overflow: hidden; text-overflow: ellipsis; }
+.t-file { font-family: var(--font-mono); font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t-artist { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t-artist.unknown { color: var(--warn); font-style: italic; }
+.badge { font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; padding: 1px 6px; border-radius: 5px; flex: none; }
+.badge.new { background: var(--fresh-soft); color: var(--fresh); }
+.badge.tags { background: var(--warn-soft); color: var(--warn); }
+.badge.example { background: var(--surface-2); color: var(--muted); }
+.t-date, .t-dur { color: var(--muted); }
+.t-acts { display: flex; justify-content: flex-end; gap: 2px; }
+.icon-btn { width: 30px; height: 30px; display: inline-grid; place-items: center; border-radius: 8px; color: var(--muted); }
+.icon-btn:hover { background: var(--surface-2); color: var(--fg); }
+.icon-btn.on { color: var(--accent); }
+.heart.on svg { fill: currentColor; }
+.row.track .more { opacity: 0; }
+.row.track:hover .more, .row.track .more:focus-visible { opacity: 1; }
+.empty { padding: 48px 16px; text-align: center; color: var(--muted); display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.empty strong { color: var(--fg); font-size: 15px; }
+
+/* Artists grid */
+.artists { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 18px; padding: 12px; }
+.artist { display: flex; flex-direction: column; gap: 8px; text-align: start; padding: 10px; border-radius: 14px; }
+.artist:hover { background: var(--surface-2); }
+.artist .cover { width: 100%; height: auto; aspect-ratio: 1; max-width: 100%; border-radius: 50%; font-size: 34px; }
+.artist-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.artist-meta { color: var(--muted); font-size: 12.5px; }
+
+/* Queue drawer */
+.queue { grid-area: queue; width: 300px; border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; background: var(--surface); }
+.queue-head { display: flex; align-items: center; justify-content: space-between; padding: 18px 16px 10px; }
+.queue-head h2 { margin: 0; font-family: var(--font-display); font-size: 18px; }
+.queue-body { overflow-y: auto; padding: 0 8px 16px; display: flex; flex-direction: column; gap: 14px; }
+.q-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); padding: 0 8px 4px; }
+.q-item { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 8px; width: 100%; text-align: start; }
+.q-item:hover { background: var(--surface-2); }
+.q-item .cover { width: 34px; height: 34px; font-size: 12px; }
+.q-text { min-width: 0; flex: 1; }
+.q-text div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.q-text .a { color: var(--muted); font-size: 12.5px; }
+
+/* Player */
+.player { grid-area: player; border-top: 1px solid var(--line); background: var(--surface); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr); align-items: center; gap: 16px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-bottom: env(safe-area-inset-bottom, 0px); }
+.np { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.np .cover { width: 52px; height: 52px; border-radius: 10px; font-size: 18px; }
+.np-text { min-width: 0; }
+.np-title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.np-artist { color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.controls { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
+.ctrl-row { display: flex; align-items: center; gap: 10px; }
+.play-btn { width: 38px; height: 38px; border-radius: 50%; background: var(--fg); color: var(--bg); display: grid; place-items: center; }
+.play-btn svg { fill: currentColor; stroke: none; }
+.seek { display: flex; align-items: center; gap: 10px; width: 100%; max-width: 560px; color: var(--muted); }
+input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 4px; border-radius: 4px; background: linear-gradient(to right, var(--accent) var(--p, 0%), var(--surface-2) var(--p, 0%)); outline-offset: 6px; }
+input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; border-radius: 50%; background: var(--fg); border: 0; }
+input[type="range"]::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: var(--fg); border: 0; }
+.right-ctrls { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.vol { width: 96px; }
+.repeat-one { position: relative; }
+.repeat-one::after { content: "1"; position: absolute; font-size: 9px; font-weight: 700; top: 3px; right: 3px; }
+
+/* Popover menu, dialog, toast */
+.menu { position: fixed; z-index: 30; min-width: 200px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); padding: 6px; display: flex; flex-direction: column; }
+.menu button { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 8px; text-align: start; }
+.menu button:hover { background: var(--surface-2); }
+.menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
+.menu .m-label { font-size: 11px; color: var(--muted); padding: 4px 10px; text-transform: uppercase; letter-spacing: 0.08em; }
+.scrim { position: fixed; inset: 0; background: rgba(10, 8, 16, 0.45); z-index: 40; display: grid; place-items: center; padding: 16px; }
+.dialog { width: min(480px, 100%); background: var(--surface); border-radius: 16px; box-shadow: var(--shadow); padding: 22px; display: flex; flex-direction: column; gap: 14px; }
+.dialog h2 { margin: 0; font-family: var(--font-display); font-size: 20px; }
+.field { display: flex; flex-direction: column; gap: 5px; }
+.field label { font-size: 12px; color: var(--muted); font-weight: 600; }
+.field input { padding: 9px 11px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg); }
+.field input:focus { border-color: var(--accent); outline: 0; }
+.orig { font-family: var(--font-mono); font-size: 12px; background: var(--surface-2); padding: 8px 10px; border-radius: 8px; word-break: break-all; color: var(--muted); }
+.hint { font-size: 12.5px; color: var(--muted); }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.toast { position: fixed; left: 50%; bottom: calc(var(--player-h) + 16px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 10px; z-index: 50; box-shadow: var(--shadow); font-weight: 500; max-width: calc(100% - 32px); }
+.mobile-only { display: none; }
+
+@media (max-width: 1100px) {
+  .row { grid-template-columns: 36px 40px minmax(0, 2fr) minmax(0, 1.2fr) 56px 64px; }
+  .t-date, .th .t-date { display: none; }
+  .queue { position: fixed; right: 0; top: 0; bottom: var(--player-h); z-index: 20; box-shadow: var(--shadow); padding-top: env(safe-area-inset-top, 0px); }
+}
+@media (max-width: 760px) {
+  :root { --player-h: 128px; }
+  .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) var(--player-h); grid-template-areas: "side" "main" "player"; }
+  .side { border-right: 0; border-bottom: 1px solid var(--line); flex-direction: row; align-items: center; gap: 8px; padding-block: 10px; padding-right: max(16px, env(safe-area-inset-right, 0px)); overflow-x: auto; overflow-y: hidden; }
+  .side .nav-label, .side .folder, .side .new-pl, .brand-name, .side .pl-section { display: none; }
+  .nav { flex-direction: row; }
+  .nav button { white-space: nowrap; }
+  .head { padding-inline: max(16px, env(safe-area-inset-left, 0px)); }
+  .list-wrap { padding-inline: 4px; }
+  .row { grid-template-columns: 40px minmax(0, 1fr) 40px; gap: 10px; }
+  .row .idx, .row .t-artist-col, .row .t-dur, .row.th { display: none; }
+  .row .t-acts .heart { display: none; }
+  .row.track .more { opacity: 1; }
+  .t-file { display: none; }
+  .mobile-artist { display: block !important; color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .player { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; gap: 6px 12px; padding-top: 10px; }
+  .controls { grid-column: 1 / -1; grid-row: 2; }
+  .np { grid-row: 1; }
+  .right-ctrls { grid-row: 1; }
+  .vol, .vol-icon { display: none; }
+  .queue { width: 100%; }
+  .mobile-only { display: inline-grid; }
+}
+@media (prefers-reduced-motion: reduce) { .pulse, .eq i { animation: none; } }
+</style>
+
+<div class="app" id="app">
+  <aside class="side" aria-label="Library navigation">
+    <div class="brand"><div class="brand-mark" aria-hidden="true">D</div><div class="brand-name">Dropify</div></div>
+    <div>
+      <div class="nav-label">Library</div>
+      <nav class="nav" id="nav-lib"></nav>
+    </div>
+    <div class="pl-section">
+      <div class="nav-label" style="display:flex;align-items:center;justify-content:space-between;padding-right:4px">Playlists
+        <button class="icon-btn" id="btn-new-pl" aria-label="New playlist" style="width:24px;height:24px"></button>
+      </div>
+      <form class="new-pl" id="new-pl-form" hidden>
+        <input id="new-pl-name" placeholder="Playlist name" aria-label="Playlist name" dir="auto">
+        <button class="chip-btn" type="submit">Create</button>
+      </form>
+      <nav class="nav" id="nav-pl"></nav>
+    </div>
+    <div class="folder">
+      <div class="folder-head"><span class="pulse" aria-hidden="true"></span>Watching folder</div>
+      <div class="folder-path">~/Downloads/Telegram Desktop</div>
+      <div class="hint" id="folder-stats"></div>
+      <div class="folder-actions">
+        <button class="chip-btn" id="btn-rescan">Rescan</button>
+        <button class="chip-btn" id="btn-sim">Simulate a new download</button>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="head">
+      <div class="head-top">
+        <div class="head-title">
+          <div class="eyebrow" id="view-eyebrow">Library</div>
+          <h1 id="view-title" dir="auto">All tracks</h1>
+          <div class="sub" id="view-sub"></div>
+        </div>
+        <div class="head-actions">
+          <button class="btn primary" id="btn-play-all"></button>
+          <button class="btn ghost" id="btn-shuffle-all"></button>
+        </div>
+      </div>
+      <div class="toolbar">
+        <label class="search"><span id="search-icon"></span><input id="search" type="search" placeholder="Search title, artist or file name" dir="auto" aria-label="Search"></label>
+        <select class="sort" id="sort" aria-label="Sort">
+          <option value="added">Recently added</option>
+          <option value="title">Title A–Z</option>
+          <option value="artist">Artist A–Z</option>
+          <option value="duration">Longest first</option>
+        </select>
+      </div>
+    </div>
+    <div class="list-wrap" id="list"></div>
+  </main>
+
+  <aside class="queue" id="queue" hidden aria-label="Play queue">
+    <div class="queue-head"><h2>Queue</h2><button class="icon-btn" id="btn-close-queue" aria-label="Close queue"></button></div>
+    <div class="queue-body" id="queue-body"></div>
+  </aside>
+
+  <footer class="player" aria-label="Player">
+    <div class="np" id="np"></div>
+    <div class="controls">
+      <div class="ctrl-row">
+        <button class="icon-btn" id="btn-shuffle" aria-label="Shuffle"></button>
+        <button class="icon-btn" id="btn-prev" aria-label="Previous"></button>
+        <button class="play-btn" id="btn-play" aria-label="Play"></button>
+        <button class="icon-btn" id="btn-next" aria-label="Next"></button>
+        <button class="icon-btn" id="btn-repeat" aria-label="Repeat"></button>
+      </div>
+      <div class="seek"><span class="num" id="pos">0:00</span><input type="range" id="seek" min="0" max="1000" value="0" aria-label="Seek"><span class="num" id="dur">0:00</span></div>
+    </div>
+    <div class="right-ctrls">
+      <button class="icon-btn" id="btn-queue" aria-label="Show queue"></button>
+      <span class="vol-icon" id="vol-icon"></span>
+      <input type="range" class="vol" id="vol" min="0" max="100" value="70" aria-label="Volume">
+    </div>
+  </footer>
+</div>
+<div id="layer"></div>
+
+<script>
+/* ---------- Data: real file names from ~/Downloads/Telegram Desktop (date, bytes, name) ---------- */
+const RAW_FILES = [
+["2026-12-02",6339597,"Example.mp3"],
+["2026-12-02",4658569,"Example"],
+["2026-11-30",8733554,"Example"],
+["2026-11-30",8631943,"Example"],
+["2026-11-27",9717402,"Example"],
+["2026-11-27",9136652,"Example"],
+["2026-11-27",9005790,"Example.m4a"],
+["2026-11-27",8734528,"Example"],
+["2026-11-27",8456320,"Example.mp3"],
+["2026-11-27",7959126,"Example"],
+["2026-11-27",7958981,"Example"],
+["2026-11-27",7953684,"Example"],
+["2026-11-27",7278293,"Example"],
+["2026-11-27",7140397,"Example.mp3"],
+["2026-11-27",7018593,"Example"],
+["2026-11-27",6942919,"Example"],
+["2026-11-27",6849407,"Example"],
+["2026-11-27",6053608,"Example"],
+["2026-11-27",5931226,"Example.mp3"],
+["2026-11-27",5609986,"Example"],
+["2026-11-27",5583817,"Example"],
+["2026-11-27",5319201,"Example.mp3"],
+["2026-11-27",5209305,"Example"],
+["2026-11-27",4545428,"Example.mp3"],
+["2026-11-27",4391661,"Example.mp3"],
+["2026-11-27",4354022,"Example.mp3"],
+["2026-11-27",3993129,"Example"],
+["2026-11-27",3934196,"Example.mp3"],
+["2026-11-27",3907870,"Example.mp3"],
+["2026-11-27",3737617,"Example.mp3"],
+["2026-11-27",3662810,"Example"],
+["2026-11-27",3490483,"Example"],
+["2026-11-27",3388824,"Example.mp3"],
+["2026-11-27",3225278,"Example"],
+["2026-11-27",3208732,"Example.mp3"],
+["2026-11-27",3053394,"Example.mp3"],
+["2026-11-27",2996112,"Example.mp3"],
+["2026-11-27",2558561,"Example"],
+["2026-11-27",24831105,"Example"],
+["2026-11-27",2445698,"Example.mp3"],
+["2026-11-27",24156915,"Example.mp3"],
+["2026-11-27",2169893,"Example.mp3"],
+["2026-11-27",19560168,"Example.mp3"],
+["2026-11-27",16546464,"Example.mp3"],
+["2026-11-27",15931044,"Example"],
+["2026-11-27",12826850,"Example"],
+["2026-11-27",1246612,"Example"],
+["2026-11-27",11879860,"Example"],
+["2026-11-27",11505634,"Example.mp3"],
+["2026-11-27",11062547,"Example"],
+["2026-11-27",10936765,"Example"],
+["2026-11-27",10837882,"Man 4.mp3"],
+["2026-11-27",10364326,"Example"],
+["2026-11-27",10061898,"Example"],
+["2026-11-24",8525051,"Example"],
+["2026-11-24",7343610,"Example"],
+["2026-11-24",7306712,"Example"],
+["2026-11-24",6802968,"Example"],
+["2026-11-24",4838780,"Example.m4a"],
+["2026-11-24",4780162,"Example.mp3"],
+["2026-11-24",4035176,"Example"],
+["2026-11-24",4003465,"Example"],
+["2026-11-24",3537756,"Example"],
+["2026-11-24",2977410,"Example.m4a"],
+["2026-11-24",2612648,"Example.mp3"],
+["2026-11-23",5613185,"Example"],
+["2026-11-23",3500653,"Example"],
+["2026-11-23",2997624,"Example"],
+];
+const TODAY = "2026-12-02";
+const LAST_SCAN = "2026-11-30";
+const KNOWN_ARTISTS = ["Example", "Example", "Example", "Example", "Example", "Example", "Example", "Example", "Example", "Example"];
+
+/* ---------- Title cleanup: what the real app does with messy Telegram names ---------- */
+class FileNameParser {
+  parse(fileName) {
+    const ext = (fileName.match(/\.(\w+)$/) || [, ""])[1].toLowerCase();
+    let s = fileName.replace(/\.\w+$/, "");
+    s = this.stripNoise(s);
+    if (!s || /^\d+$/.test(s)) return { title: null, artist: null, ext };
+    const split = this.splitArtist(s);
+    return { ...split, ext };
+  }
+  stripNoise(s) {
+    return s
+      .replace(/[｜|].*$/, "")                       // "｜ OFFICIAL TRACK ..." and the Persian tail
+      .replace(/_Official_Video.*$/i, "")
+      .replace(/\s*\[[^\]]*\]\s*/g, " ")              // [youtubeId] / [telegramId]
+      .replace(/^\d{6,}_/, "")                          // 1788477521_Artist - Title
+      .replace(/^\d{1,2}\.\s*/, "")                     // 01. track number
+      .replace(/^@\w+\s*-\s*/, "")                      // @ChannelName - ...
+      .replace(/\s*\(320\)\s*/, " ")
+      .replace(/-\d{6,}$/, "")                          // Title-1591369677
+      .replace(/^\d{4,}_\d{6,}$/, "")                   // Example
+      .replace(/\bI Official Audio\b/i, "")
+      .replace(/_-_/g, " - ")
+      .replace(/_/g, " ")
+      .replace(/\s+-\s*$/, "")
+      .replace(/\s{2,}/g, " ")
+      .trim();
+  }
+  splitArtist(s) {
+    const parts = s.split(/\s+-\s+/).map(p => p.trim()).filter(Boolean);
+    if (parts.length >= 2) {
+      const rest = parts.slice(1).filter(p => p.toLowerCase() !== parts[0].toLowerCase());
+      return { artist: parts[0], title: rest.join(" - ") || parts[0] };
+    }
+    const lower = s.toLowerCase();
+    const hit = KNOWN_ARTISTS.find(a => lower.startsWith(a.toLowerCase() + " "));
+    if (hit) { const title = s.slice(hit.length).trim(); return { artist: hit, title: /^(ft|feat)?\.?$/i.test(title) ? null : title }; }
+    return { artist: null, title: s };
+  }
+}
+
+class Library {
+  constructor(rows, parser) {
+    this.parser = parser;
+    this.tracks = rows.map((r, i) => this.makeTrack(r, i));
+    this.nextId = this.tracks.length;
+  }
+  makeTrack([added, bytes, file], id, example = false) {
+    const p = this.parser.parse(file);
+    const kbps = p.ext === "m4a" ? 160 : 256;
+    return {
+      id, file, added, bytes, example,
+      title: p.title, artist: p.artist,
+      duration: Math.max(45, Math.round(bytes * 8 / (kbps * 1000))),
+      liked: false,
+    };
+  }
+  add(row) { const t = this.makeTrack(row, this.nextId++, true); this.tracks.unshift(t); return t; }
+  byId(id) { return this.tracks.find(t => t.id === id); }
+  needsTags(t) { return !t.title || !t.artist; }
+  displayTitle(t) { return t.title || t.file.replace(/\.\w+$/, ""); }
+  displayArtist(t) { return t.artist || "Unknown artist"; }
+  artists() {
+    const map = new Map();
+    this.tracks.forEach(t => {
+      if (!t.artist) return;
+      const key = t.artist;
+      if (!map.has(key)) map.set(key, []);
+      map.get(key).push(t);
+    });
+    return [...map.entries()].map(([name, list]) => ({ name, tracks: list })).sort((a, b) => b.tracks.length - a.tracks.length || a.name.localeCompare(b.name));
+  }
+}
+
+/* ---------- Small helpers ---------- */
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmtTime = s => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), ss = String(s % 60).padStart(2, "0"); return h ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`; };
+const fmtTotal = s => { const h = Math.floor(s / 3600), m = Math.round(s % 3600 / 60); return h ? `${h} h ${m} min` : `${m} min`; };
+const fmtDate = d => { if (d === TODAY) return "Today"; const dt = new Date(d + "T12:00:00"); return dt.toLocaleDateString("en-GB", { day: "numeric", month: "short" }); };
+const normalize = s => (s || "").toLowerCase().replace(/ي/g, "ی").replace(/ك/g, "ک").replace(/[_\-]/g, " ");
+const hashHue = s => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % 360; };
+const initials = s => { const w = s.replace(/[^\p{L}\p{N} ]/gu, " ").trim().split(/\s+/).filter(Boolean); return ((w[0] || "?")[0] + (w[1] ? w[1][0] : "")).toUpperCase(); };
+const coverHTML = (label, cls = "") => { const h = hashHue(label); return `<div class="cover ${cls}" aria-hidden="true" style="background:linear-gradient(135deg, hsl(${h} 55% 48%), hsl(${(h + 40) % 360} 60% 32%))">${esc(initials(label))}</div>`; };
+const store = {
+  get(k, fallback) { try { const v = localStorage.getItem("dropify:" + k); return v ? JSON.parse(v) : fallback; } catch { return fallback; } },
+  set(k, v) { try { localStorage.setItem("dropify:" + k, JSON.stringify(v)); } catch {} },
+};
+
+const ICONS = {
+  library: '<path d="M4 4v16M8 4v16M12 5l4 15M17 4.5l3 15"/>',
+  clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  users: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M21 20c0-2.6-1.6-4.8-4-5.6"/>',
+  tag: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.4"/>',
+  heart: '<path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 7.5 2.8C19.5 15.4 12 20 12 20z"/>',
+  list: '<path d="M4 6h11M4 12h11M4 18h7M18 15v6M15 18h6"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>',
+  play: '<path d="M7 4.5v15l12-7.5z"/>',
+  pause: '<path d="M7 4.5h3.5v15H7zM13.5 4.5H17v15h-3.5z"/>',
+  next: '<path d="M5 5v14l10-7zM18 5v14"/>',
+  prev: '<path d="M19 5v14L9 12zM6 5v14"/>',
+  shuffle: '<path d="M3 7h3.5c4 0 6 10 10 10H21M3 17h3.5c1.6 0 2.8-1.5 3.9-3.4M13.6 9.4C14.7 7.5 15.9 7 17.5 7H21M18 4l3 3-3 3M18 14l3 3-3 3"/>',
+  repeat: '<path d="M4 11V9a3 3 0 0 1 3-3h13M17 3l3 3-3 3M20 13v2a3 3 0 0 1-3 3H4M7 21l-3-3 3-3"/>',
+  queue: '<path d="M4 6h16M4 12h16M4 18h9M17 16v5l4-2.5z"/>',
+  volume: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/>',
+  more: '<circle cx="5.5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18.5" cy="12" r="1.2"/>',
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>',
+  next_up: '<path d="M4 6h10M4 12h10M4 18h6M18 9v10M15 16l3 3 3-3"/>',
+  x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  folder: '<path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18z"/>',
+};
+const icon = (name, extra = "") => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true" ${extra}>${ICONS[name]}</svg>`;
+
+/* ---------- Player: simulated playback (no audio in the prototype) ---------- */
+class Player {
+  constructor(library, onChange) {
+    this.lib = library; this.onChange = onChange;
+    this.context = []; this.upNext = []; this.index = -1;
+    this.playing = false; this.position = 0;
+    this.shuffle = false; this.repeat = "off"; this.history = [];
+    setInterval(() => this.tick(), 250);
+  }
+  get current() { return this.index >= 0 ? this.lib.byId(this.context[this.index]) : null; }
+  playFrom(ids, id) { this.context = [...ids]; this.index = Math.max(0, ids.indexOf(id)); this.start(); }
+  start() { this.position = 0; this.playing = true; this.onChange(); }
+  toggle() { if (!this.current) { const first = this.lib.tracks[0]; if (first) this.playFrom(this.lib.tracks.map(t => t.id), first.id); return; } this.playing = !this.playing; this.onChange(); }
+  next(auto = false) {
+    if (!this.current) return;
+    if (auto && this.repeat === "one") { this.start(); return; }
+    this.history.push(this.context[this.index]);
+    if (this.upNext.length) { const id = this.upNext.shift(); this.context.splice(this.index + 1, 0, id); this.index++; this.start(); return; }
+    if (this.shuffle && this.context.length > 1) { let n; do { n = Math.floor(Math.random() * this.context.length); } while (n === this.index); this.index = n; this.start(); return; }
+    if (this.index < this.context.length - 1) { this.index++; this.start(); return; }
+    if (this.repeat === "all") { this.index = 0; this.start(); return; }
+    this.playing = false; this.position = 0; this.onChange();
+  }
+  prev() {
+    if (!this.current) return;
+    if (this.position > 3) { this.position = 0; this.onChange(); return; }
+    if (this.index > 0) { this.index--; this.start(); } else { this.position = 0; this.onChange(); }
+  }
+  seek(fraction) { if (this.current) { this.position = fraction * this.current.duration; this.onChange("seek"); } }
+  playNext(id) { this.upNext.unshift(id); this.onChange(); }
+  enqueue(id) { this.upNext.push(id); this.onChange(); }
+  cycleRepeat() { this.repeat = { off: "all", all: "one", one: "off" }[this.repeat]; this.onChange(); }
+  remaining() { return this.context.slice(this.index + 1); }
+  tick() {
+    if (!this.playing || !this.current) return;
+    this.position += 0.25;
+    if (this.position >= this.current.duration) this.next(true); else this.onChange("tick");
+  }
+}
+
+/* ---------- App: views, rendering, events ---------- */
+class App {
+  constructor() {
+    this.lib = new Library(RAW_FILES, new FileNameParser());
+    this.applyStoredEdits();
+    this.playlists = store.get("playlists", [{ id: "p1", name: "Late night drive", ids: [43, 41, 18, 5] , example: true }]);
+    this.view = store.get("view", { kind: "all" });
+    this.query = ""; this.sortBy = "added";
+    this.player = new Player(this.lib, what => this.onPlayer(what));
+    this.bindStatic();
+    this.renderAll();
+  }
+  applyStoredEdits() {
+    const edits = store.get("edits", {}), likes = store.get("likes", []);
+    this.lib.tracks.forEach(t => { if (edits[t.file]) Object.assign(t, edits[t.file]); t.liked = likes.includes(t.file); });
+  }
+  saveEdits(t) { const edits = store.get("edits", {}); edits[t.file] = { title: t.title, artist: t.artist }; store.set("edits", edits); }
+  saveLikes() { store.set("likes", this.lib.tracks.filter(t => t.liked).map(t => t.file)); }
+  savePlaylists() { store.set("playlists", this.playlists); }
+
+  /* views */
+  views() {
+    const L = this.lib;
+    return [
+      { kind: "all", label: "All tracks", icon: "library", count: L.tracks.length },
+      { kind: "recent", label: "Recently added", icon: "clock", count: L.tracks.filter(t => t.added > LAST_SCAN).length },
+      { kind: "artists", label: "Artists", icon: "users", count: L.artists().length },
+      { kind: "liked", label: "Liked", icon: "heart", count: L.tracks.filter(t => t.liked).length },
+      { kind: "tags", label: "Needs tags", icon: "tag", count: L.tracks.filter(t => L.needsTags(t)).length, warn: true },
+    ];
+  }
+  sameView(a, b) { return a.kind === b.kind && a.id === b.id && a.name === b.name; }
+  setView(v) { this.view = v; store.set("view", v); this.closeMenu(); this.renderNav(); this.renderMain(); $("list").scrollTop = 0; }
+  viewTracks() {
+    const L = this.lib, v = this.view;
+    let list = L.tracks;
+    if (v.kind === "recent") list = list.filter(t => t.added > LAST_SCAN || t.example);
+    if (v.kind === "liked") list = list.filter(t => t.liked);
+    if (v.kind === "tags") list = list.filter(t => L.needsTags(t));
+    if (v.kind === "artist") list = list.filter(t => t.artist === v.name);
+    if (v.kind === "playlist") { const pl = this.playlists.find(p => p.id === v.id); list = pl ? pl.ids.map(id => L.byId(id)).filter(Boolean) : []; }
+    if (this.query) { const q = normalize(this.query); list = list.filter(t => [L.displayTitle(t), t.artist, t.file].some(f => normalize(f).includes(q))); }
+    if (v.kind !== "playlist") list = this.sorted(list);
+    return list;
+  }
+  sorted(list) {
+    const L = this.lib, by = this.sortBy;
+    const cmp = {
+      added: (a, b) => b.added.localeCompare(a.added) || a.id - b.id,
+      title: (a, b) => L.displayTitle(a).localeCompare(L.displayTitle(b)),
+      artist: (a, b) => (a.artist ? 0 : 1) - (b.artist ? 0 : 1) || (a.artist || "").localeCompare(b.artist || ""),
+      duration: (a, b) => b.duration - a.duration,
+    }[by];
+    return [...list].sort(cmp);
+  }
+
+  /* rendering */
+  renderAll() { this.renderIcons(); this.renderNav(); this.renderMain(); this.renderPlayer(); this.renderFolder(); }
+  renderIcons() {
+    $("btn-new-pl").innerHTML = icon("plus");
+    $("search-icon").innerHTML = icon("search");
+    $("btn-play-all").innerHTML = icon("play", 'style="fill:currentColor;stroke:none"') + "Play";
+    $("btn-shuffle-all").innerHTML = icon("shuffle") + "Shuffle";
+    $("btn-prev").innerHTML = icon("prev"); $("btn-next").innerHTML = icon("next");
+    $("btn-shuffle").innerHTML = icon("shuffle"); $("btn-repeat").innerHTML = icon("repeat");
+    $("btn-queue").innerHTML = icon("queue"); $("vol-icon").innerHTML = icon("volume");
+    $("btn-close-queue").innerHTML = icon("x");
+  }
+  renderNav() {
+    $("nav-lib").innerHTML = this.views().map(v => `
+      <button data-view="${v.kind}" aria-current="${this.view.kind === v.kind || (v.kind === "artists" && this.view.kind === "artist")}">
+        ${icon(v.icon)}<span>${v.label}</span><span class="count ${v.warn && v.count ? "warn" : ""}">${v.count}</span>
+      </button>`).join("");
+    $("nav-pl").innerHTML = this.playlists.map(p => `
+      <button data-pl="${p.id}" aria-current="${this.view.kind === "playlist" && this.view.id === p.id}">
+        ${icon("list")}<span dir="auto" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.name)}</span><span class="count">${p.ids.length}</span>
+      </button>`).join("") || `<div class="hint" style="padding:4px 10px">No playlists yet.</div>`;
+  }
+  renderFolder() {
+    const L = this.lib, mp3 = L.tracks.filter(t => /\.mp3$/i.test(t.file)).length;
+    $("folder-stats").textContent = `${L.tracks.length} audio files · ${mp3} mp3, ${L.tracks.length - mp3} m4a`;
+  }
+  renderMain() {
+    const v = this.view, L = this.lib;
+    const titles = { all: ["Library", "All tracks"], recent: ["Since last scan · " + fmtDate(LAST_SCAN), "Recently added"], liked: ["Library", "Liked"], tags: ["Fix names", "Needs tags"], artists: ["Library", "Artists"] };
+    let [eyebrow, title] = titles[v.kind] || ["", ""];
+    if (v.kind === "artist") { eyebrow = "Artist"; title = v.name; }
+    if (v.kind === "playlist") { const pl = this.playlists.find(p => p.id === v.id); eyebrow = pl && pl.example ? "Playlist · example" : "Playlist"; title = pl ? pl.name : "Playlist"; }
+    $("view-eyebrow").textContent = eyebrow; $("view-title").textContent = title;
+    const showHeadActions = v.kind !== "artists";
+    $("btn-play-all").hidden = !showHeadActions; $("btn-shuffle-all").hidden = !showHeadActions;
+    $("sort").hidden = v.kind === "playlist" || v.kind === "artists";
+    if (v.kind === "artists") return this.renderArtists();
+    const list = this.viewTracks();
+    const total = list.reduce((s, t) => s + t.duration, 0);
+    $("view-sub").textContent = list.length ? `${list.length} tracks · ${fmtTotal(total)}` + (v.kind === "tags" ? " · these came from Telegram with no usable name" : "") : "";
+    $("list").innerHTML = list.length ? this.trackTable(list) : this.emptyState();
+  }
+  trackTable(list) {
+    const L = this.lib, cur = this.player.current;
+    const head = `<div class="row th"><div class="idx">#</div><div></div><div>Title</div><div class="t-artist-col">Artist</div><div class="t-date">Added</div><div class="t-dur" style="text-align:right">Time</div><div></div></div>`;
+    return head + list.map((t, i) => {
+      const playing = cur && cur.id === t.id;
+      const idx = playing ? `<span class="eq ${this.player.playing ? "" : "paused"}" aria-label="Now playing"><i></i><i></i><i></i></span>` : `<span class="n num">${i + 1}</span><span class="play-hover">${icon("play")}</span>`;
+      const badges = (t.added > LAST_SCAN ? `<span class="badge new">New</span>` : "") + (L.needsTags(t) ? `<span class="badge tags">Needs tags</span>` : "") + (t.example ? `<span class="badge example">Example</span>` : "");
+      return `<div class="row track ${playing ? "playing" : ""}" data-id="${t.id}">
+        <div class="idx">${idx}</div>
+        ${coverHTML(t.artist || L.displayTitle(t))}
+        <div class="t-main">
+          <div class="t-title"><span dir="auto">${esc(L.displayTitle(t))}</span>${badges}</div>
+          <div class="mobile-artist" hidden dir="auto">${esc(L.displayArtist(t))}</div>
+          <div class="t-file" title="${esc(t.file)}">${esc(t.file)}</div>
+        </div>
+        <div class="t-artist t-artist-col ${t.artist ? "" : "unknown"}" dir="auto">${t.artist ? `<button class="artist-link" data-artist="${esc(t.artist)}" style="padding:0;color:inherit;text-align:start">${esc(t.artist)}</button>` : "Unknown artist"}</div>
+        <div class="t-date">${fmtDate(t.added)}</div>
+        <div class="t-dur num" style="text-align:right">${fmtTime(t.duration)}</div>
+        <div class="t-acts">
+          <button class="icon-btn heart ${t.liked ? "on" : ""}" data-like="${t.id}" aria-label="${t.liked ? "Unlike" : "Like"}">${icon("heart")}</button>
+          <button class="icon-btn more" data-more="${t.id}" aria-label="More actions">${icon("more")}</button>
+        </div>
+      </div>`;
+    }).join("");
+  }
+  emptyState() {
+    const k = this.view.kind;
+    if (this.query) return `<div class="empty"><strong>No tracks match “${esc(this.query)}”</strong>Search looks in titles, artists and the original file names.</div>`;
+    if (k === "liked") return `<div class="empty">${icon("heart")}<strong>No liked tracks yet</strong>Tap the heart on any track to keep it here.</div>`;
+    if (k === "tags") return `<div class="empty">${icon("tag")}<strong>Every track has a name</strong>New downloads with number-only names will show up here.</div>`;
+    if (k === "playlist") return `<div class="empty">${icon("list")}<strong>This playlist is empty</strong>Use the ⋯ menu on any track and choose “Add to playlist”.</div>`;
+    return `<div class="empty"><strong>No new files since the last scan</strong>New Telegram downloads appear here automatically.</div>`;
+  }
+  renderArtists() {
+    const a = this.lib.artists().filter(x => !this.query || normalize(x.name).includes(normalize(this.query)));
+    $("view-sub").textContent = `${a.length} artists · ${this.lib.tracks.filter(t => !t.artist).length} tracks without an artist`;
+    $("list").innerHTML = `<div class="artists">${a.map(x => `
+      <button class="artist" data-artist="${esc(x.name)}">${coverHTML(x.name)}
+        <div class="artist-name" dir="auto">${esc(x.name)}</div>
+        <div class="artist-meta">${x.tracks.length} track${x.tracks.length > 1 ? "s" : ""}</div>
+      </button>`).join("")}</div>`;
+  }
+  renderPlayer() {
+    const P = this.player, t = P.current, L = this.lib;
+    $("np").innerHTML = t
+      ? `${coverHTML(t.artist || L.displayTitle(t))}<div class="np-text"><div class="np-title" dir="auto">${esc(L.displayTitle(t))}</div><div class="np-artist" dir="auto">${esc(L.displayArtist(t))}</div></div>
+         <button class="icon-btn heart ${t.liked ? "on" : ""}" data-like="${t.id}" aria-label="${t.liked ? "Unlike" : "Like"}">${icon("heart")}</button>`
+      : `<div class="cover" style="background:var(--surface-2);color:var(--muted)">${icon("library")}</div><div class="np-text"><div class="np-title">Nothing playing</div><div class="np-artist">Pick a track to start</div></div>`;
+    $("btn-play").innerHTML = icon(P.playing ? "pause" : "play");
+    $("btn-play").setAttribute("aria-label", P.playing ? "Pause" : "Play");
+    $("btn-shuffle").classList.toggle("on", P.shuffle);
+    $("btn-repeat").classList.toggle("on", P.repeat !== "off");
+    $("btn-repeat").classList.toggle("repeat-one", P.repeat === "one");
+    $("btn-repeat").setAttribute("aria-label", "Repeat: " + P.repeat);
+    $("btn-queue").classList.toggle("on", !$("queue").hidden);
+    this.renderSeek();
+    if (!$("queue").hidden) this.renderQueue();
+  }
+  renderSeek() {
+    const P = this.player, t = P.current, f = t ? P.position / t.duration : 0;
+    $("pos").textContent = fmtTime(P.position); $("dur").textContent = t ? fmtTime(t.duration) : "0:00";
+    if (!this.seeking) { $("seek").value = Math.round(f * 1000); }
+    $("seek").style.setProperty("--p", ($("seek").value / 10) + "%");
+    $("vol").style.setProperty("--p", $("vol").value + "%");
+  }
+  renderQueue() {
+    const P = this.player, L = this.lib, t = P.current;
+    const item = id => { const x = L.byId(id); return x ? `<button class="q-item" data-qplay="${id}">${coverHTML(x.artist || L.displayTitle(x))}<div class="q-text"><div dir="auto">${esc(L.displayTitle(x))}</div><div class="a" dir="auto">${esc(L.displayArtist(x))}</div></div></button>` : ""; };
+    const rest = P.remaining().slice(0, 30);
+    $("queue-body").innerHTML = (t ? `<div><div class="q-label">Now playing</div>${item(t.id)}</div>` : `<div class="hint" style="padding:0 8px">Nothing playing yet.</div>`)
+      + (P.upNext.length ? `<div><div class="q-label">Next up · added by you</div>${P.upNext.map(item).join("")}</div>` : "")
+      + (rest.length ? `<div><div class="q-label">Then, from this list${P.shuffle ? " (shuffled)" : ""}</div>${rest.map(item).join("")}</div>` : "");
+  }
+
+  /* player change hook: avoid rebuilding the list every tick */
+  onPlayer(what) {
+    if (what === "tick" || what === "seek") { this.renderSeek(); return; }
+    this.renderPlayer();
+    if (this.view.kind !== "artists") this.renderMain();
+  }
+
+  /* menus & dialogs */
+  closeMenu() { const m = document.querySelector(".menu"); if (m) m.remove(); }
+  openMenu(id, anchor) {
+    this.closeMenu();
+    const t = this.lib.byId(id);
+    const m = document.createElement("div");
+    m.className = "menu"; m.setAttribute("role", "menu");
+    m.innerHTML = `
+      <button data-act="next" role="menuitem">${icon("next_up")}Play next</button>
+      <button data-act="queue" role="menuitem">${icon("queue")}Add to queue</button>
+      <button data-act="edit" role="menuitem">${icon("edit")}Edit title & artist</button>
+      <hr><div class="m-label">Add to playlist</div>
+      ${this.playlists.map(p => `<button data-act="pl" data-pl-id="${p.id}" role="menuitem">${icon("list")}<span dir="auto">${esc(p.name)}</span></button>`).join("") || `<div class="hint" style="padding:4px 10px">Create a playlist first.</div>`}
+      ${this.view.kind === "playlist" ? `<hr><button data-act="rm" role="menuitem">${icon("x")}Remove from this playlist</button>` : ""}
+      <hr><button data-act="folder" role="menuitem">${icon("folder")}Show in folder</button>`;
+    $("layer").appendChild(m);
+    const r = anchor.getBoundingClientRect(), mr = m.getBoundingClientRect();
+    m.style.left = Math.max(8, Math.min(r.right - mr.width, innerWidth - mr.width - 8)) + "px";
+    m.style.top = (r.bottom + mr.height + 8 > innerHeight ? Math.max(8, r.top - mr.height - 4) : r.bottom + 4) + "px";
+    m.addEventListener("click", e => {
+      const b = e.target.closest("button"); if (!b) return;
+      const act = b.dataset.act, L = this.lib;
+      if (act === "next") { this.player.playNext(id); this.toast(`“${L.displayTitle(t)}” plays next`); }
+      if (act === "queue") { this.player.enqueue(id); this.toast(`Added to queue`); }
+      if (act === "edit") this.openEditor(id);
+      if (act === "pl") { const p = this.playlists.find(x => x.id === b.dataset.plId); if (!p.ids.includes(id)) p.ids.push(id); this.savePlaylists(); this.renderNav(); this.toast(`Added to ${p.name}`); }
+      if (act === "rm") { const p = this.playlists.find(x => x.id === this.view.id); p.ids = p.ids.filter(x => x !== id); this.savePlaylists(); this.renderNav(); this.renderMain(); }
+      if (act === "folder") this.toast(`Opens the file manager at ~/Downloads/Telegram Desktop`);
+      this.closeMenu();
+    });
+    m.querySelector("button").focus();
+  }
+  openEditor(id) {
+    const t = this.lib.byId(id), L = this.lib;
+    const scrim = document.createElement("div");
+    scrim.className = "scrim";
+    scrim.innerHTML = `<form class="dialog" role="dialog" aria-modal="true" aria-labelledby="ed-h">
+      <h2 id="ed-h">Edit title & artist</h2>
+      <div class="field"><label>Original file from Telegram</label><div class="orig">${esc(t.file)}</div></div>
+      <div class="field"><label for="ed-title">Title</label><input id="ed-title" dir="auto" value="${esc(t.title || "")}" placeholder="e.g. Example or قسم"></div>
+      <div class="field"><label for="ed-artist">Artist</label><input id="ed-artist" dir="auto" value="${esc(t.artist || "")}" placeholder="e.g. Example or Example" list="artist-list"></div>
+      <datalist id="artist-list">${L.artists().map(a => `<option value="${esc(a.name)}">`).join("")}</datalist>
+      <div class="hint">Saved into the file's tags, so other players see the same name. The file itself stays where Telegram put it.</div>
+      <div class="dialog-actions"><button type="button" class="btn ghost" data-cancel>Cancel</button><button type="submit" class="btn primary">Save</button></div>
+    </form>`;
+    $("layer").appendChild(scrim);
+    const close = () => scrim.remove();
+    scrim.addEventListener("click", e => { if (e.target === scrim || e.target.closest("[data-cancel]")) close(); });
+    scrim.addEventListener("keydown", e => { if (e.key === "Escape") close(); });
+    scrim.querySelector("form").addEventListener("submit", e => {
+      e.preventDefault();
+      t.title = $("ed-title").value.trim() || null; t.artist = $("ed-artist").value.trim() || null;
+      this.saveEdits(t); close(); this.renderAll(); this.toast("Saved");
+    });
+    $("ed-title").focus();
+  }
+  toast(msg) {
+    document.querySelectorAll(".toast").forEach(x => x.remove());
+    const el = document.createElement("div"); el.className = "toast"; el.setAttribute("role", "status"); el.textContent = msg;
+    $("layer").appendChild(el); setTimeout(() => el.remove(), 2600);
+  }
+
+  /* events */
+  bindStatic() {
+    $("nav-lib").addEventListener("click", e => { const b = e.target.closest("[data-view]"); if (b) this.setView({ kind: b.dataset.view }); });
+    $("nav-pl").addEventListener("click", e => { const b = e.target.closest("[data-pl]"); if (b) this.setView({ kind: "playlist", id: b.dataset.pl }); });
+    $("btn-new-pl").addEventListener("click", () => { $("new-pl-form").hidden = !$("new-pl-form").hidden; if (!$("new-pl-form").hidden) $("new-pl-name").focus(); });
+    $("new-pl-form").addEventListener("submit", e => {
+      e.preventDefault(); const name = $("new-pl-name").value.trim(); if (!name) return;
+      const p = { id: "p" + Date.now(), name, ids: [] }; this.playlists.push(p); this.savePlaylists();
+      $("new-pl-name").value = ""; $("new-pl-form").hidden = true; this.setView({ kind: "playlist", id: p.id });
+    });
+    $("search").addEventListener("input", e => { this.query = e.target.value.trim(); this.renderMain(); });
+    $("sort").addEventListener("change", e => { this.sortBy = e.target.value; this.renderMain(); });
+    $("list").addEventListener("click", e => {
+      const like = e.target.closest("[data-like]"); if (like) return this.toggleLike(+like.dataset.like);
+      const more = e.target.closest("[data-more]"); if (more) return this.openMenu(+more.dataset.more, more);
+      const art = e.target.closest("[data-artist]"); if (art) return this.setView({ kind: "artist", name: art.dataset.artist });
+      const row = e.target.closest(".row.track"); if (row) this.playRow(+row.dataset.id);
+    });
+    $("list").addEventListener("dblclick", e => e.preventDefault());
+    $("np").addEventListener("click", e => { const like = e.target.closest("[data-like]"); if (like) this.toggleLike(+like.dataset.like); });
+    $("btn-play-all").addEventListener("click", () => { const l = this.viewTracks(); if (l.length) { this.player.shuffle = false; this.player.playFrom(l.map(t => t.id), l[0].id); } });
+    $("btn-shuffle-all").addEventListener("click", () => { const l = this.viewTracks(); if (l.length) { this.player.shuffle = true; this.player.playFrom(l.map(t => t.id), l[Math.floor(Math.random() * l.length)].id); } });
+    $("btn-play").addEventListener("click", () => this.player.toggle());
+    $("btn-next").addEventListener("click", () => this.player.next());
+    $("btn-prev").addEventListener("click", () => this.player.prev());
+    $("btn-shuffle").addEventListener("click", () => { this.player.shuffle = !this.player.shuffle; this.renderPlayer(); });
+    $("btn-repeat").addEventListener("click", () => this.player.cycleRepeat());
+    $("seek").addEventListener("input", e => { this.seeking = true; this.player.seek(e.target.value / 1000); });
+    $("seek").addEventListener("change", () => { this.seeking = false; });
+    $("vol").addEventListener("input", () => this.renderSeek());
+    $("btn-queue").addEventListener("click", () => { $("queue").hidden = !$("queue").hidden; this.renderPlayer(); });
+    $("btn-close-queue").addEventListener("click", () => { $("queue").hidden = true; this.renderPlayer(); });
+    $("queue-body").addEventListener("click", e => { const b = e.target.closest("[data-qplay]"); if (b) this.playRow(+b.dataset.qplay, this.player.context); });
+    $("btn-rescan").addEventListener("click", () => this.toast(`Scanned ~/Downloads/Telegram Desktop · no new files`));
+    $("btn-sim").addEventListener("click", () => this.simulateDownload());
+    document.addEventListener("click", e => { if (!e.target.closest(".menu") && !e.target.closest("[data-more]")) this.closeMenu(); });
+    document.addEventListener("keydown", e => {
+      if (e.key === "Escape") this.closeMenu();
+      const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+      if (e.code === "Space" && !typing && !document.activeElement.closest("button")) { e.preventDefault(); this.player.toggle(); }
+    });
+  }
+  playRow(id, context) {
+    const P = this.player;
+    if (P.current && P.current.id === id) { P.toggle(); return; }
+    P.playFrom(context || this.viewTracks().map(t => t.id), id);
+  }
+  toggleLike(id) { const t = this.lib.byId(id); t.liked = !t.liked; this.saveLikes(); this.renderNav(); this.renderPlayer(); if (this.view.kind !== "artists") this.renderMain(); }
+  simulateDownload() {
+    const samples = [
+      [TODAY, 6120000, "2455871093_Example Artist - New Single.mp3"],
+      [TODAY, 4380000, "2455871094.mp3"],
+    ];
+    const pick = samples[this.simCount = ((this.simCount || 0) % samples.length)]; this.simCount++;
+    this.lib.add(pick);
+    this.renderAll();
+    const t = this.lib.tracks[0];
+    this.toast(this.lib.needsTags(t) ? `New file from Telegram: “${t.file}” · needs a name` : `New file from Telegram: ${this.lib.displayTitle(t)} — ${t.artist}`);
+  }
+}
+
+new App();
+</script>
