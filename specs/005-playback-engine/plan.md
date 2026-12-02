@@ -29,7 +29,7 @@
 2. **Queue order:** play next vs add to queue vs context, with shuffle on and off, and turning shuffle off mid-context (Task 2, AC-005-2, AC-005-3).
 3. **Seek accuracy on VBR MP3** without a Xing header (Task 1, AC-005-6).
 4. **Error path:** a truncated file shows an error and skips; three in a row stop (Task 4, AC-005-8).
-5. **Memory:** streaming decode, nothing buffered per file beyond symphonia's packet buffer; RSS under 60 MB with the window closed (Task 6, AC-005-9).
+5. **Memory:** streaming decode, nothing buffered per file beyond symphonia's packet buffer; under 80 MB PSS with the window closed (Task 6, AC-005-9).
 
 ---
 
@@ -114,7 +114,7 @@
 
 - [ ] **Step 1:** In `pnpm tauri dev` with the real library (read-only use): play all 12 `.m4a` files and one each of FLAC, OGG and WAV from the fixtures folder chosen in settings (AC-005-7).
 - [ ] **Step 2:** AC-005-1 to AC-005-5 through the UI of spec 008 (or `invoke` from the dev console until 008 lands).
-- [ ] **Step 3:** AC-005-9: close the window while playing; measure `ps -o rss= -p $(pgrep -f dropify)` after 10 minutes; record in `tasks.md`.
+- [ ] **Step 3:** AC-005-9: close the window while playing; measure PSS of the app's process tree (P4 method; `scripts/measure-memory.sh` once spec 010 adds it) after 10 minutes; record in `tasks.md`.
 - [ ] **Step 4:** AC-005-10: quit at about 1:23, restart, check track, position, queue, paused.
 - [ ] **Step 5:** AC-005-11: unplug headphones (or switch the PipeWire default sink with `wpctl set-default`) during playback; playback pauses; Play resumes on the new device.
 - [ ] **Step 6:** Commit `docs(player): record manual check results`.

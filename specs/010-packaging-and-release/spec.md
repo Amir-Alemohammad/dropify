@@ -22,7 +22,7 @@ First release.
 - FR-010-5: Versions follow semantic versioning, starting at `0.1.0`. The version lives in `src-tauri/Cargo.toml` and `package.json` and is kept in step by one script.
 - FR-010-6: `CHANGELOG.md` records each version's changes by spec number.
 - FR-010-7: Release checklist (in `docs/release-checklist.md`, written in this spec's plan): lint passes; each test file passes, run one at a time (P10); the acceptance criteria of changed specs pass in the built app; memory targets are measured (FR-010-8); the `.deb` installs and uninstalls cleanly.
-- FR-010-8: Memory check: with the owner's 68-track library, measure resident memory (`ps -o rss`) after 10 minutes playing with the window open, and after 10 minutes playing with the window closed. Targets are in P4.
+- FR-010-8: Memory check: with the owner's 68-track library, measure memory as PSS over the app's process tree (P4) after 10 minutes playing with the window open, and after 10 minutes playing with the window closed. Targets are in P4.
 - FR-010-9: Uninstalling the `.deb` leaves the library database, settings and caches in the home folder (normal Ubuntu behaviour). The About screen explains where they are, so the owner can remove them.
 - FR-010-10: Auto-update is not in the first release (P3).
 - FR-010-11: Before any public release (for example on GitHub or Flathub), the name "Dropify" is checked for existing apps and trademarks (ADR-0007), and every bundled font's and crate's license is listed in the About screen.

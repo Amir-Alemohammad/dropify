@@ -17,3 +17,4 @@ Answers the owner gave to the open questions, and where each one was applied.
 | Start at login? | Not in the first release. | spec 009 FR-009-11, later ideas 113 |
 | Playlist export (`.m3u8`)? | Not in the first release. | spec 007 FR-007-9, later ideas 114 |
 | Accent color? | Keep saffron. | spec 001 FR-001-1 |
+| Memory targets (P4)? | Measure PSS, then set realistic targets: under 300 MB window open, under 80 MB hidden (empty app measured at about 177 MB PSS open, 59 MB core). | constitution P4, specs 005, 009, 010, release checklist |

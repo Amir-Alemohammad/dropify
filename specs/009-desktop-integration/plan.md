@@ -18,7 +18,7 @@
 - Defaults from interfaces.md `Settings`: keep playing true, notify new downloads true, notify now playing false, tray true, inhibit suspend true.
 - Notifications are local D-Bus only; no network (P3).
 - Start at login is not built (FR-009-11; later idea 113).
-- Hidden-window memory target under 60 MB resident (P4), measured as in spec 010.
+- Hidden-window memory target under 80 MB PSS (P4), measured as in spec 010.
 - Tests one file at a time (P10).
 
 ## Review Focus

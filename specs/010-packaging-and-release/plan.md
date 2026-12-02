@@ -85,12 +85,12 @@
 - Modify: `docs/release-checklist.md` (already written with this plan; adjust if steps change)
 
 **Interfaces:**
-- Produces: `scripts/measure-memory.sh <label>` prints and appends `<date> <label> <rss MB>` for the `dropify` process (sum of the main process and its WebKit children, from `ps -o rss= --ppid` and `-p`) to `docs/memory-log.md`.
+- Produces: `scripts/measure-memory.sh <label>` prints and appends `<date> <label> <pss MB>` for the `dropify` process tree, as PSS from `/proc/<pid>/smaps_rollup` (sum of the main process and its WebKit children, from `ps -o rss= --ppid` and `-p`) to `docs/memory-log.md`.
 - Consumes: a running installed Dropify.
 
 - [ ] **Step 1:** Run the script with no Dropify running: it exits 1 with "Dropify is not running".
 - [ ] **Step 2:** Implement.
-- [ ] **Step 3:** Measure as in the checklist: window open after 10 minutes playing, window closed after 10 minutes playing; compare with P4 (under 150 MB and under 60 MB); record in `CHANGELOG.md` (FR-010-8, AC-010-5).
+- [ ] **Step 3:** Measure as in the checklist: window open after 10 minutes playing, window closed after 10 minutes playing; compare with P4 (under 300 MB and under 80 MB PSS); record in `CHANGELOG.md` (FR-010-8, AC-010-5).
 - [ ] **Step 4:** Commit `build(release): memory measurement script`.
 
 ### Task 5: First release 0.1.0

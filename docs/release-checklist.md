@@ -36,8 +36,8 @@ Run from top to bottom for every release (spec 010, FR-010-7). Tests run one fil
 
 ## 6. Memory (P4)
 
-- [ ] Play the owner's library with the window open for 10 minutes, then `scripts/measure-memory.sh window-open`: under 150 MB
-- [ ] Close the window, keep playing for 10 minutes, then `scripts/measure-memory.sh window-closed`: under 60 MB
+- [ ] Play the owner's library with the window open for 10 minutes, then `scripts/measure-memory.sh window-open`: under 300 MB PSS
+- [ ] Close the window, keep playing for 10 minutes, then `scripts/measure-memory.sh window-closed`: under 80 MB PSS
 - [ ] Copy both numbers into the version's section of `CHANGELOG.md`
 
 ## 7. Upgrade and uninstall (when a previous version is installed)
