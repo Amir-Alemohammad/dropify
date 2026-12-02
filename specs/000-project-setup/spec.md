@@ -53,11 +53,11 @@ First release. Every other spec builds on it.
   ```
 - FR-000-4: Types sent between core and UI are defined once in Rust (`types/`) and generated into TypeScript (`src/types/generated/`) with `ts-rs` (proposed), so the two sides cannot drift.
 - FR-000-5: Every Tauri command returns `Result<T, AppError>`. `AppError` has a stable `code` and a plain-English `message` the UI can show.
-- FR-000-6: The core logs with `tracing` to `$XDG_STATE_HOME/dropify/dropify.log` (default `~/.local/state/dropify/dropify.log`), rotated daily, 7 files kept (proposed). Logs never contain more than file names and paths inside the watched folder.
+- FR-000-6: The core logs with `tracing` to `$XDG_STATE_HOME/dropify/dropify.YYYY-MM-DD.log` (default `~/.local/state/dropify/dropify.YYYY-MM-DD.log`), rotated daily, 7 files kept (proposed). Logs never contain more than file names and paths inside the watched folder.
 - FR-000-7: Developer commands (in `package.json` scripts and documented in `README.md`):
   - `pnpm tauri dev`: run the app with hot reload.
   - `pnpm lint`: ESLint + Prettier check for the UI; `cargo clippy -- -D warnings` and `cargo fmt --check` for the core.
-  - `pnpm test:ui <file>` and `cargo test --test <name> -- --test-threads=1`: run one test file. No script runs the whole suite (P10).
+  - `pnpm vitest run <file> --no-file-parallelism` and `cargo test --test <name> -- --test-threads=1`: run one test file. No script runs the whole suite (P10).
 - FR-000-8: Rust edition 2021 (or newer if stable), pinned in `rust-toolchain.toml`. Node and pnpm versions are pinned in `package.json` (`engines`, `packageManager`).
 - FR-000-9: `.gitignore` excludes `node_modules/`, `dist/`, `src-tauri/target/` and any local database or log files.
 - FR-000-10: The window opens at 1200 x 760 px, minimum 400 x 600 px, titled "Dropify", with the system title bar (proposed; a custom title bar is a later option).
@@ -87,7 +87,7 @@ First release. Every other spec builds on it.
 - AC-000-3: Changing a field of a shared Rust type and running the type generator changes the matching file in `src/types/generated/`.
 - AC-000-4: `cargo clippy -- -D warnings`, `cargo fmt --check` and `pnpm lint` all pass on the empty project.
 - AC-000-5: A sample command `app_version` returns the version from `Cargo.toml`, and the UI shows it in the settings or about area.
-- AC-000-6: After the app starts, `~/.local/state/dropify/dropify.log` contains a start line with the version.
+- AC-000-6: After the app starts, `~/.local/state/dropify/dropify.YYYY-MM-DD.log` contains a start line with the version.
 
 ## Open questions
 
