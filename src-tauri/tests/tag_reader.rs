@@ -126,11 +126,14 @@ fn cover_is_detected() {
 }
 
 #[test]
-fn truncated_file_does_not_panic() {
+fn truncated_file_reads_with_its_declared_duration() {
     match read_fixture("truncated.mp3") {
-        Ok(meta) => println!("truncated.mp3 -> duration {} ms", meta.duration_ms),
-        Err(AppError::Decode(_)) => println!("truncated.mp3 -> Decode"),
-        Err(other) => panic!("unexpected error: {other}"),
+        Ok(meta) => assert!(
+            meta.duration_ms.abs_diff(3_030) <= 100,
+            "{} ms",
+            meta.duration_ms
+        ),
+        Err(other) => panic!("expected Ok, got {other}"),
     }
 }
 
@@ -196,4 +199,59 @@ fn duration_probe_reads_every_format_and_rejects_garbage() {
     let junk = dir.path().join("junk.mp3");
     std::fs::write(&junk, vec![0x42u8; 4096]).unwrap();
     assert_eq!(DurationProbe::probe(&junk), None);
+}
+
+fn cp1256(text: &str) -> Vec<u8> {
+    let (bytes, _, failed) = encoding_rs::WINDOWS_1256.encode(text);
+    assert!(!failed);
+    bytes.into_owned()
+}
+
+fn id3v1_tag(title: &[u8], artist: &[u8]) -> Vec<u8> {
+    let mut tag = vec![0u8; 128];
+    tag[..3].copy_from_slice(b"TAG");
+    tag[3..3 + title.len()].copy_from_slice(title);
+    tag[33..33 + artist.len()].copy_from_slice(artist);
+    tag[127] = 255;
+    tag
+}
+
+fn append(path: &Path, bytes: &[u8]) {
+    use std::io::Write;
+    let mut file = std::fs::OpenOptions::new().append(true).open(path).unwrap();
+    file.write_all(bytes).unwrap();
+}
+
+#[test]
+fn cp1256_bytes_in_a_latin1_id3v23_frame_are_repaired() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut frames = Vec::new();
+    text_frame("TIT2", 3, 0, &cp1256("Example"), &mut frames);
+    text_frame("TPE1", 3, 0, b"Caf\xE9", &mut frames);
+    let path = mp3_with_tag(dir.path(), 3, &frames);
+    let meta = reader().read(&path, "encoded.mp3").unwrap();
+    assert_eq!(meta.title.as_deref(), Some("Example"));
+    assert_eq!(meta.artist.as_deref(), Some("Café"));
+}
+
+#[test]
+fn cp1256_bytes_in_an_id3v1_tag_are_repaired() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = mp3_with_tag(dir.path(), 3, &[]);
+    append(&path, &id3v1_tag(&cp1256("Example"), &cp1256("Example")));
+    let meta = reader().read(&path, "encoded.mp3").unwrap();
+    assert_eq!(meta.title.as_deref(), Some("Example"));
+    assert_eq!(meta.artist.as_deref(), Some("Example"));
+}
+
+#[test]
+fn missing_fields_come_from_the_other_tag() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut frames = Vec::new();
+    text_frame("TIT2", 3, 0, b"From V2", &mut frames);
+    let path = mp3_with_tag(dir.path(), 3, &frames);
+    append(&path, &id3v1_tag(b"From V1", b"Artist V1"));
+    let meta = reader().read(&path, "encoded.mp3").unwrap();
+    assert_eq!(meta.title.as_deref(), Some("From V2"));
+    assert_eq!(meta.artist.as_deref(), Some("Artist V1"));
 }

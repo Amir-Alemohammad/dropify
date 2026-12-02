@@ -7,7 +7,7 @@ use lofty::file::{AudioFile, TaggedFile, TaggedFileExt};
 use lofty::probe::Probe;
 use lofty::tag::{Accessor, Tag};
 
-use super::{DurationProbe, JunkTagFilter, KnownArtists, NameParser};
+use super::{DurationProbe, JunkTagFilter, KnownArtists, LegacyTextRepair, NameParser};
 use crate::errors::AppError;
 use crate::library::TrackMetadataSource;
 use crate::types::TrackMetadata;
@@ -30,14 +30,17 @@ impl TagReader {
     }
 
     /// Parses tags and properties; when the tags cannot be decoded (for
-    /// example invalid text in a frame) retries for properties only, so the
-    /// bad values count as missing instead of failing the whole file.
-    fn open(abs_path: &Path) -> Result<TaggedFile, AppError> {
+    /// example invalid text in a frame) logs the first error and retries for
+    /// properties only, so the bad values count as missing.
+    fn open(abs_path: &Path, file_name: &str) -> Result<TaggedFile, AppError> {
         Self::parse(
             abs_path,
             ParseOptions::new().parsing_mode(ParsingMode::Relaxed),
         )
-        .or_else(|_| Self::parse(abs_path, ParseOptions::new().read_tags(false)))
+        .or_else(|error| {
+            tracing::debug!(file = file_name, %error, "tags unreadable, reading properties only");
+            Self::parse(abs_path, ParseOptions::new().read_tags(false))
+        })
     }
 
     fn parse(abs_path: &Path, options: ParseOptions) -> Result<TaggedFile, AppError> {
@@ -53,32 +56,39 @@ impl TagReader {
             .unwrap_or(file_name)
     }
 
-    /// Tag text that decoded cleanly, or `None`.
+    /// Tag text that decoded cleanly (cp1256 mojibake repaired), or `None`.
     fn readable(text: Option<Cow<'_, str>>) -> Option<String> {
         text.filter(|value| !value.contains(REPLACEMENT_CHAR))
-            .map(Cow::into_owned)
+            .map(|value| LegacyTextRepair::repair(&value))
     }
 
-    fn tag_title(tag: Option<&Tag>, file_stem: &str) -> Option<String> {
-        let title = Self::readable(tag?.title())?;
-        JunkTagFilter::clean_title(&title, file_stem)
+    /// The first non-empty cleaned value of a field across all tags of the
+    /// file, primary tag first.
+    fn first_field(
+        tagged: &TaggedFile,
+        read: impl Fn(&Tag) -> Option<Cow<'_, str>>,
+        clean: impl Fn(&str) -> Option<String>,
+    ) -> Option<String> {
+        Self::tags_in_order(tagged)
+            .find_map(|tag| Self::readable(read(tag)).and_then(|text| clean(&text)))
     }
 
-    fn tag_artist(tag: Option<&Tag>) -> Option<String> {
-        let artist = Self::readable(tag?.artist())?;
-        JunkTagFilter::clean_artist(&artist)
-    }
-
-    fn tag_album(tag: Option<&Tag>) -> Option<String> {
-        let album = Self::readable(tag?.album())?;
-        JunkTagFilter::clean_artist(&album)
+    fn tags_in_order(tagged: &TaggedFile) -> impl Iterator<Item = &Tag> {
+        tagged
+            .primary_tag()
+            .into_iter()
+            .chain(tagged.tags().iter().filter(|tag| {
+                tagged
+                    .primary_tag()
+                    .is_none_or(|primary| primary.tag_type() != tag.tag_type())
+            }))
     }
 }
 
 impl TrackMetadataSource for TagReader {
     fn read(&self, abs_path: &Path, file_name: &str) -> Result<TrackMetadata, AppError> {
-        let tagged = Self::open(abs_path)?;
-        let tag = tagged.primary_tag().or_else(|| tagged.first_tag());
+        let tagged = Self::open(abs_path, file_name)?;
+        let stem = Self::file_stem(file_name);
         let properties = tagged.properties();
         let from_tags = u64::try_from(properties.duration().as_millis()).unwrap_or(0);
         let duration_ms = match from_tags {
@@ -87,12 +97,16 @@ impl TrackMetadataSource for TagReader {
         };
         let guessed = self.name_parser.parse(file_name);
         Ok(TrackMetadata {
-            title: Self::tag_title(tag, Self::file_stem(file_name)),
-            artist: Self::tag_artist(tag),
-            album: Self::tag_album(tag),
+            title: Self::first_field(
+                &tagged,
+                |t| t.title(),
+                |v| JunkTagFilter::clean_title(v, stem),
+            ),
+            artist: Self::first_field(&tagged, |t| t.artist(), JunkTagFilter::clean_artist),
+            album: Self::first_field(&tagged, |t| t.album(), JunkTagFilter::clean_text),
             duration_ms,
             bitrate: properties.audio_bitrate(),
-            has_cover: tag.is_some_and(|t| t.picture_count() > 0),
+            has_cover: tagged.tags().iter().any(|t| t.picture_count() > 0),
             guessed_title: guessed.title,
             guessed_artist: guessed.artist,
         })
