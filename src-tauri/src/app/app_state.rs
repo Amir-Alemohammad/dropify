@@ -9,7 +9,7 @@ use crate::settings::SettingsStore;
 pub struct AppState {
     pub paths: AppPaths,
     pub settings: Arc<SettingsStore>,
-    pub events: Arc<EventEmitter>,
+    pub events: EventEmitter,
 }
 
 impl AppState {
@@ -17,7 +17,7 @@ impl AppState {
         Self {
             paths,
             settings: Arc::new(settings),
-            events: Arc::new(events),
+            events,
         }
     }
 }

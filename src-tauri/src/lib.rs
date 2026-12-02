@@ -18,8 +18,9 @@ pub mod watcher;
 use app::AppBuilder;
 
 pub fn run() {
-    AppBuilder::new()
+    let app = AppBuilder::new()
         .build(tauri::Builder::default())
-        .run(tauri::generate_context!())
-        .expect("error while running Dropify");
+        .build(tauri::generate_context!())
+        .expect("error while building Dropify");
+    app.run(AppBuilder::on_run_event);
 }
