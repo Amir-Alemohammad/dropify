@@ -1,0 +1,29 @@
+/* Type scale (spec 001 FR-001-5). */
+.t-view-title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(24px, 2vw + 12px, 34px);
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.t-body {
+  font-size: 14px;
+}
+
+.t-secondary {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.t-label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}

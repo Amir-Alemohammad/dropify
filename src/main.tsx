@@ -3,8 +3,10 @@ import ReactDOM from "react-dom/client";
 import App from "./App";
 import { TauriThemeSource } from "./services/TauriThemeSource";
 import { ThemeController } from "./services/ThemeController";
+import "./styles/fonts.css";
 import "./styles/tokens.css";
 import "./styles/base.css";
+import "./styles/typography.css";
 
 void new ThemeController(document.documentElement, new TauriThemeSource()).start();
 
