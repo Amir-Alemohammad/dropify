@@ -7,6 +7,7 @@ import "./styles/fonts.css";
 import "./styles/tokens.css";
 import "./styles/base.css";
 import "./styles/typography.css";
+import "./styles/bidi-text.css";
 
 void new ThemeController(document.documentElement, new TauriThemeSource()).start();
 
