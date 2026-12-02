@@ -1,0 +1,10 @@
+specs/
+docs/
+decisions/
+*.md
+src-tauri/target
+src-tauri/gen
+src/types/generated
+pnpm-lock.yaml
+.superpowers/
+dist
