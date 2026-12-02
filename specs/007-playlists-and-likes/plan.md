@@ -20,6 +20,10 @@
 - No `confirm()`-style system dialogs: confirmations are inline (`ConfirmInline`).
 - Tests: `cargo test --test <name> -- --test-threads=1`; `pnpm vitest run <file> --no-file-parallelism` (P10). Fixtures from `src-tauri/tests/fixtures/audio/`, never the real Telegram folder.
 
+### Carried from spec 001
+
+- `ViewHeader`'s title must use `BidiText` once it shows playlist names.
+
 ## Review Focus
 
 1. **Missing and restored tracks:** a liked track in two playlists goes missing, is hidden everywhere, and returns with like and positions intact (Task 1, Task 2).

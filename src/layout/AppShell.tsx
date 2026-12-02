@@ -1,16 +1,17 @@
 import { PlayerBar } from "./PlayerBar";
+import { QueueDrawer } from "./QueueDrawer";
 import { Sidebar } from "./Sidebar";
 import { ViewHeader } from "./ViewHeader";
 
 export function AppShell() {
   return (
-    <>
+    <div className="app">
       <Sidebar />
-      <main>
+      <main className="main">
         <ViewHeader />
-        <p>Content</p>
       </main>
+      <QueueDrawer />
       <PlayerBar />
-    </>
+    </div>
   );
 }

@@ -20,6 +20,12 @@
 - Tests run one file at a time: `pnpm vitest run <file> --no-file-parallelism`, `cargo test --test <name> -- --test-threads=1` (P10).
 - WebKitGTK is the target engine (ADR-0002): no Chromium-only CSS; check in `pnpm tauri dev`, not only in a browser.
 
+### Carried from spec 001
+
+- Hide the date column at 1100 px and below; at 760 px and below rows show cover, title, artist and a "⋯" button (FR-001-8, AC-001-5).
+- Nav items get `aria-current="page"` with real routing (update the CSS selector to match).
+- Use `IconButton` (`src/components/IconButton.tsx`) for icon-only buttons.
+
 ## Review Focus
 
 1. **Normalization parity:** Rust and TypeScript `TextNormalizer` give identical output for every shared case (Task 1).

@@ -52,7 +52,7 @@ Commands:
 ```
 pnpm dev         # start the app (Vite dev server + Tauri window)
 pnpm lint        # eslint, prettier check and tsc for the UI
-pnpm lint:rust   # clippy (warnings are errors) and cargo fmt --check
+pnpm lint:rust   # types:check, clippy (warnings are errors) and cargo fmt --check
 pnpm types       # regenerate the shared TypeScript types in src/types/generated/
 ```
 
@@ -78,7 +78,7 @@ Where the app writes while running:
 | Spec | Title | Release | spec.md | plan.md | tasks.md |
 |---|---|---|---|---|---|
 | `000-project-setup` | Project setup | first | ready for review | done | done |
-| `001-design-system` | Design system | first | ready for review | ready for review | ready for review |
+| `001-design-system` | Design system | first | ready for review | done | done |
 | `002-library-scan` | Library scan and database | first | ready for review | ready for review | ready for review |
 | `003-names-and-tags` | Track names and tags | first | ready for review | ready for review | ready for review |
 | `004-folder-watcher` | Folder watcher | first | ready for review | ready for review | ready for review |

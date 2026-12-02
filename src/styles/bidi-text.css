@@ -1,0 +1,10 @@
+/* With dir="auto", text-align: start right-aligns Persian and left-aligns English. */
+.bidi-text {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: start;
+  unicode-bidi: plaintext;
+}

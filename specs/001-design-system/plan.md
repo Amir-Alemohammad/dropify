@@ -6,7 +6,7 @@
 
 **Architecture:** All design values live in CSS: `src/styles/tokens.css` (custom properties on `:root`, a `prefers-color-scheme: dark` block guarded by `:root:not([data-theme="light"])`, and `:root[data-theme="dark"]`), `fonts.css` (`@font-face` for bundled WOFF2 files), `base.css` (reset, focus, reduced motion) and one CSS file per component. The theme choice comes from `Settings.theme` (spec 000); a `ThemeController` class in `src/services/` sets or removes `data-theme` on `<html>`. Icons are one `Icon` component backed by a path map in `src/constants/icons.ts`. Covers are one `Cover` component that shows `Track.cover_path` (through Tauri's asset protocol) or an initials gradient computed by `utils/coverGradient.ts` and `utils/initials.ts`. Layout is CSS grid in `AppShell` with media queries at 1100 px and 760 px, ported from `docs/design/prototype.html`.
 
-**Tech Stack:** React 18, TypeScript, plain CSS custom properties, WOFF2 fonts (OFL), Tauri asset protocol (`convertFileSrc`) for cover files, Vitest + Testing Library (jsdom) for unit tests, ImageMagick or `rsvg-convert` (from `librsvg2-dev`, installed) for app icon PNGs.
+**Tech Stack:** React 18, TypeScript, plain CSS custom properties, WOFF2 fonts (OFL), Tauri asset protocol (`convertFileSrc`) for cover files, Vitest + Testing Library (jsdom) for unit tests, ImageMagick or `rsvg-convert` (from `librsvg2-bin`, installed) for app icon PNGs.
 
 **Spec:** `specs/001-design-system/spec.md` (constitution P3, P6, P8, P9, P10; ADR-0003, ADR-0007). Visual reference: `docs/design/prototype.html`.
 

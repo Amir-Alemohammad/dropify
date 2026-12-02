@@ -19,6 +19,10 @@
 - `TextNormalizer` is created here in `search/` because `KnownArtists` needs it; spec 006 extends it for search.
 - Tests one file at a time: `cargo test --test <name> -- --test-threads=1`, `pnpm vitest run <file> --no-file-parallelism`.
 
+### Carried from spec 001
+
+- Consider setting the asset scope at runtime from `AppPaths::cache_dir().join("covers")` (`asset_protocol_scope().allow_directory`) so config and core cannot drift; check AC-001-7 here.
+
 ## Review Focus
 
 1. **Parser false splits:** titles that legitimately contain " - " or start with a word that happens to be an artist name (Task 1).
