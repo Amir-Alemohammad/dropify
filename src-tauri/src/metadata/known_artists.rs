@@ -1,4 +1,5 @@
 use crate::search::TextNormalizer;
+use std::collections::HashSet;
 use std::sync::RwLock;
 
 /// Artists already in the library; the parser uses them to split names
@@ -33,7 +34,7 @@ impl KnownArtists {
     /// The display spelling of the longest known artist that `name` starts
     /// with, ending at a word boundary (a space follows, or the name ends).
     pub fn match_prefix(&self, name: &str) -> Option<String> {
-        let normalized = TextNormalizer.normalize(name);
+        let normalized = TextNormalizer::normalize(name);
         let entries = self
             .entries
             .read()
@@ -51,16 +52,14 @@ impl KnownArtists {
     }
 
     fn build(names: Vec<String>) -> Vec<KnownArtist> {
-        let mut entries: Vec<KnownArtist> = Vec::new();
-        for display in names {
-            let normalized = TextNormalizer.normalize(&display);
-            if !normalized.is_empty() && entries.iter().all(|e| e.normalized != normalized) {
-                entries.push(KnownArtist {
-                    normalized,
-                    display,
-                });
-            }
-        }
-        entries
+        let mut seen = HashSet::new();
+        names
+            .into_iter()
+            .map(|display| KnownArtist {
+                normalized: TextNormalizer::normalize(&display),
+                display,
+            })
+            .filter(|a| !a.normalized.is_empty() && seen.insert(a.normalized.clone()))
+            .collect()
     }
 }

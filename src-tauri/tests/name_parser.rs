@@ -161,3 +161,91 @@ fn longest_known_artist_wins() {
         Some("Example")
     );
 }
+
+fn known_tiem_and_reza(name: &str) -> (Option<String>, Option<String>) {
+    let known = Arc::new(KnownArtists::new(vec![
+        "Example".to_owned(),
+        "Example".to_owned(),
+    ]));
+    let guess = NameParser::new(known).parse(name);
+    (guess.artist, guess.title)
+}
+
+#[test]
+fn known_artist_followed_by_hyphen_leaves_clean_title() {
+    assert_eq!(
+        known_tiem_and_reza("Example"),
+        expect(Some("Example"), Some("Terror"))
+    );
+    assert_eq!(
+        known_tiem_and_reza("Example"),
+        expect(Some("Example"), Some("Ta"))
+    );
+    assert_eq!(
+        known_tiem_and_reza("Example"),
+        expect(Some("Example"), Some("Ta"))
+    );
+}
+
+#[test]
+fn bracketed_video_markers_are_cut() {
+    assert_eq!(
+        parse("Example - Terror (Official Video).mp3"),
+        expect(Some("Example"), Some("Terror"))
+    );
+    assert_eq!(
+        parse("Example - Terror [Official Music Video].mp3"),
+        expect(Some("Example"), Some("Terror"))
+    );
+    assert_eq!(
+        parse("Example - Terror (lyrics).mp3"),
+        expect(Some("Example"), Some("Terror"))
+    );
+    assert_eq!(
+        parse("Example - Terror [Visualizer].mp3"),
+        expect(Some("Example"), Some("Terror"))
+    );
+}
+
+#[test]
+fn feat_brackets_are_kept() {
+    assert_eq!(
+        parse("Example - Terror (feat. X).mp3"),
+        expect(Some("Example"), Some("Terror (feat. X)"))
+    );
+}
+
+#[test]
+fn en_and_em_dash_split_like_hyphen() {
+    assert_eq!(
+        parse("Example – Terror.mp3"),
+        expect(Some("Example"), Some("Terror"))
+    );
+    assert_eq!(
+        parse("Example — Terror.mp3"),
+        expect(Some("Example"), Some("Terror"))
+    );
+}
+
+#[test]
+fn leading_track_number_with_dash_or_dot_is_removed() {
+    assert_eq!(
+        parse("01 - Example - Terror.mp3"),
+        expect(Some("Example"), Some("Terror"))
+    );
+    assert_eq!(parse("Example"), expect(None, Some("Terror")));
+    assert_eq!(parse("Example"), expect(None, Some("Terror")));
+}
+
+#[test]
+fn years_are_not_track_numbers() {
+    assert_eq!(
+        parse("1999 - Terror.mp3"),
+        expect(Some("1999"), Some("Terror"))
+    );
+}
+
+#[test]
+fn persian_digit_only_name_has_no_guess() {
+    assert_eq!(parse("۲۴۱۸۲۶۵۴۵۲.mp3"), expect(None, None));
+}

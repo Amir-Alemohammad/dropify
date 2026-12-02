@@ -6,4 +6,4 @@ mod name_patterns;
 
 pub use known_artists::KnownArtists;
 pub use name_parser::NameParser;
-pub use name_patterns::NamePatterns;
+pub(crate) use name_patterns::NamePatterns;

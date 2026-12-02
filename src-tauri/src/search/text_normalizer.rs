@@ -12,7 +12,7 @@ pub struct TextNormalizer;
 impl TextNormalizer {
     /// Lower-cases, unifies Arabic/Persian letters and digits, turns `_`, `-`
     /// and ZWNJ into spaces, drops diacritics and tatweel, collapses spaces.
-    pub fn normalize(&self, text: &str) -> String {
+    pub fn normalize(text: &str) -> String {
         let mut out = String::with_capacity(text.len());
         let mut pending_space = false;
         for ch in text.chars().flat_map(char::to_lowercase) {

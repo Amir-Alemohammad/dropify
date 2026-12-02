@@ -1,6 +1,8 @@
 use super::{KnownArtists, NamePatterns};
 use crate::constants::formats::SUPPORTED_EXTENSIONS;
-use crate::constants::name_rules::{ARTIST_TITLE_SEPARATOR, BAR_CHARS, EMPTY_TITLE_WORDS};
+use crate::constants::name_rules::{
+    ARTIST_TITLE_SEPARATOR, BAR_CHARS, EMPTY_TITLE_WORDS, LEADING_TITLE_JUNK, SPACED_DASHES,
+};
 use crate::search::TextNormalizer;
 use crate::types::GuessedName;
 use std::sync::Arc;
@@ -60,6 +62,7 @@ impl NameParser {
     /// Step 3.
     fn cut_quality_markers(&self, name: &str) -> String {
         let name = self.patterns.official_marker.replace(name, "");
+        let name = self.patterns.bracketed_marker.replace_all(&name, "");
         self.patterns
             .bitrate_marker
             .replace_all(&name, "")
@@ -96,9 +99,12 @@ impl NameParser {
 
     /// Step 7: `_-_` to ` - `, `_` to space, collapse ASCII spaces, trim a trailing `-`.
     fn tidy_separators(name: &str) -> String {
-        let spaced = name
+        let mut spaced = name
             .replace("_-_", ARTIST_TITLE_SEPARATOR)
             .replace('_', " ");
+        for dash in SPACED_DASHES {
+            spaced = spaced.replace(dash, ARTIST_TITLE_SEPARATOR);
+        }
         let collapsed = spaced
             .split_ascii_whitespace()
             .collect::<Vec<_>>()
@@ -109,7 +115,7 @@ impl NameParser {
     /// Step 8.
     fn is_only_digits(name: &str) -> bool {
         name.chars()
-            .all(|c| c.is_ascii_digit() || c.is_ascii_whitespace())
+            .all(|c| c.is_numeric() || c.is_ascii_whitespace())
     }
 
     /// FR-003-4.
@@ -137,12 +143,12 @@ impl NameParser {
     /// artist (it is then the title) or no known artist matches.
     fn split_known_artist(&self, name: &str) -> Option<(String, String)> {
         let artist = self.known_artists.match_prefix(name)?;
-        let target = TextNormalizer.normalize(&artist);
+        let target = TextNormalizer::normalize(&artist);
         let rest = name
             .char_indices()
             .map(|(i, c)| i + c.len_utf8())
-            .find(|&end| TextNormalizer.normalize(&name[..end]) == target)
-            .map(|end| name[end..].trim_start())?;
+            .find(|&end| TextNormalizer::normalize(&name[..end]) == target)
+            .map(|end| name[end..].trim_start_matches(LEADING_TITLE_JUNK))?;
         (!rest.is_empty()).then(|| (artist, rest.to_owned()))
     }
 
