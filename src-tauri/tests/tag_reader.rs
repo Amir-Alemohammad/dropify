@@ -255,3 +255,22 @@ fn missing_fields_come_from_the_other_tag() {
     assert_eq!(meta.title.as_deref(), Some("From V2"));
     assert_eq!(meta.artist.as_deref(), Some("Artist V1"));
 }
+
+#[test]
+fn real_latin1_names_are_not_repaired() {
+    let names: [(&str, &[u8]); 5] = [
+        ("Mötley Crüe", b"M\xF6tley Cr\xFCe"),
+        ("Sigur Rós", b"Sigur R\xF3s"),
+        ("Björk", b"Bj\xF6rk"),
+        ("Ñandú", b"\xD1and\xFA"),
+        ("Ça va", b"\xC7a va"),
+    ];
+    for (expected, bytes) in names {
+        let dir = tempfile::tempdir().unwrap();
+        let mut frames = Vec::new();
+        text_frame("TIT2", 3, 0, bytes, &mut frames);
+        let path = mp3_with_tag(dir.path(), 3, &frames);
+        let meta = reader().read(&path, "encoded.mp3").unwrap();
+        assert_eq!(meta.title.as_deref(), Some(expected));
+    }
+}
