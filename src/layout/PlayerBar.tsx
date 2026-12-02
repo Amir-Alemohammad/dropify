@@ -1,33 +1,32 @@
 import { Icon } from "../components/Icon";
+import { IconButton } from "../components/IconButton";
+import { QUEUE_DRAWER_ID } from "../constants/layout";
 import { useUiStore } from "../state/useUiStore";
 
 export function PlayerBar() {
+  const queueOpen = useUiStore((state) => state.queueOpen);
   const toggleQueue = useUiStore((state) => state.toggleQueue);
 
   return (
     <footer className="player" aria-label="Player">
       <p className="np t-secondary">Nothing playing</p>
       <div className="ctrl-row">
-        <button type="button" className="icon-btn" aria-label="Shuffle">
-          <Icon name="shuffle" />
-        </button>
-        <button type="button" className="icon-btn" aria-label="Previous">
-          <Icon name="previous" />
-        </button>
+        <IconButton icon="shuffle" label="Shuffle" />
+        <IconButton icon="previous" label="Previous" />
         <button type="button" className="play-btn" aria-label="Play">
           <Icon name="play" />
         </button>
-        <button type="button" className="icon-btn" aria-label="Next">
-          <Icon name="next" />
-        </button>
-        <button type="button" className="icon-btn" aria-label="Repeat">
-          <Icon name="repeat" />
-        </button>
+        <IconButton icon="next" label="Next" />
+        <IconButton icon="repeat" label="Repeat" />
       </div>
       <div className="right-ctrls">
-        <button type="button" className="icon-btn" aria-label="Show queue" onClick={toggleQueue}>
-          <Icon name="queue" />
-        </button>
+        <IconButton
+          icon="queue"
+          label="Show queue"
+          aria-expanded={queueOpen}
+          aria-controls={QUEUE_DRAWER_ID}
+          onClick={toggleQueue}
+        />
         <Icon name="volume" />
         <input
           type="range"

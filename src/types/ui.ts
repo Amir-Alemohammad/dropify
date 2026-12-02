@@ -1,27 +1,6 @@
-export const ICON_NAMES = [
-  "library",
-  "clock",
-  "users",
-  "tag",
-  "heart",
-  "list",
-  "plus",
-  "search",
-  "play",
-  "pause",
-  "next",
-  "previous",
-  "shuffle",
-  "repeat",
-  "repeat-one",
-  "queue",
-  "volume",
-  "more",
-  "edit",
-  "play-next",
-  "close",
-  "folder",
-] as const;
+import type { ButtonHTMLAttributes } from "react";
+
+import type { ICON_NAMES } from "../constants/icons";
 
 export type IconName = (typeof ICON_NAMES)[number];
 
@@ -31,6 +10,15 @@ export interface IconProps {
   label?: string;
   /** Edge length in px. */
   size?: number;
+}
+
+export interface IconButtonProps extends Omit<
+  ButtonHTMLAttributes<HTMLButtonElement>,
+  "aria-label" | "children"
+> {
+  icon: IconName;
+  /** Accessible name; required because the button shows only an icon. */
+  label: string;
 }
 
 export type BidiTextTag = "span" | "div" | "p" | "h1" | "h2" | "h3" | "strong";

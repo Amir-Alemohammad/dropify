@@ -1,7 +1,7 @@
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { ICON_NAMES } from "../../constants/icons";
 import { Icon } from "../Icon";
-import { ICON_NAMES } from "../../types/ui";
 
 describe("Icon", () => {
   it.each(ICON_NAMES)("renders a path for %s", (name) => {

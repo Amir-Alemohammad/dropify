@@ -1,5 +1,30 @@
 import type { IconName } from "../types/ui";
 
+export const ICON_NAMES = [
+  "library",
+  "clock",
+  "users",
+  "tag",
+  "heart",
+  "list",
+  "plus",
+  "search",
+  "play",
+  "pause",
+  "next",
+  "previous",
+  "shuffle",
+  "repeat",
+  "repeat-one",
+  "queue",
+  "volume",
+  "more",
+  "edit",
+  "play-next",
+  "close",
+  "folder",
+] as const;
+
 /** Default icon edge length in px. */
 export const ICON_DEFAULT_SIZE = 18;
 

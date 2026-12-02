@@ -45,6 +45,18 @@ describe("AppShell layout", () => {
     expect(useUiStore.getState().queueOpen).toBe(false);
   });
 
+  it("exposes the queue toggle state and the drawer it controls", () => {
+    render(<AppShell />);
+    const toggle = screen.getByRole("button", { name: "Show queue" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(toggle.getAttribute("aria-controls")).toBe("queue-drawer");
+
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    const drawer = screen.getByRole("complementary", { name: "Play queue" });
+    expect(drawer.id).toBe(toggle.getAttribute("aria-controls"));
+  });
+
   it("gives every icon-only button an accessible name", () => {
     render(<AppShell />);
 
