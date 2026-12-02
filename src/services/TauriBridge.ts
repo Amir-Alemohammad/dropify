@@ -1,9 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 
+import { INTERNAL_ERROR_CODE } from "../constants/errors";
 import type { AppErrorPayload } from "../types/generated/AppErrorPayload";
-
-const INTERNAL_ERROR_CODE = "internal";
 
 /** The only place the UI talks to the Rust core. Failures always surface as `AppErrorPayload`. */
 export class TauriBridge {
