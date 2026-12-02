@@ -1,9 +1,9 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
-use std::time::UNIX_EPOCH;
 
 use walkdir::{DirEntry, WalkDir};
 
+use super::file_stamp::FileStamp;
 use super::ogg_probe::OggProbe;
 use crate::errors::AppError;
 use crate::types::{AudioFormat, FileEntry, ScanLimits};
@@ -99,7 +99,7 @@ impl FolderWalker {
             rel_path,
             abs_path: path.to_path_buf(),
             size: metadata.len(),
-            modified_at: Self::modified_ms(&metadata),
+            modified_at: FileStamp::modified_ms(&metadata),
             format,
         };
         Some(Candidate {
@@ -113,13 +113,5 @@ impl FolderWalker {
         let relative = path.strip_prefix(&self.root).ok()?;
         let parts: Vec<_> = relative.iter().map(|p| p.to_string_lossy()).collect();
         Some(parts.join("/"))
-    }
-
-    fn modified_ms(metadata: &std::fs::Metadata) -> i64 {
-        metadata
-            .modified()
-            .ok()
-            .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
-            .map_or(0, |d| d.as_millis() as i64)
     }
 }

@@ -8,3 +8,7 @@ pub const SCAN_MAX_DEPTH: usize = 2;
 pub const OGG_PROBE_BYTES: usize = 4 * 1024;
 /// Bytes hashed from each end of a file when fingerprinting it.
 pub const FINGERPRINT_CHUNK: usize = 64 * 1024;
+/// Days a vanished track stays in the library (hidden) before it is deleted for good.
+pub const MISSING_RETENTION_DAYS: i64 = 90;
+/// Files whose database writes are grouped into one transaction during a scan.
+pub const SCAN_BATCH_FILES: usize = 200;

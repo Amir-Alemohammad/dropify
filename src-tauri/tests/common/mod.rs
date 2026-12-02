@@ -99,3 +99,6 @@ pub fn copy_fixture(name: &str, dest: &Path) {
     std::fs::create_dir_all(dest.parent().unwrap()).unwrap();
     std::fs::copy(fixture(name), dest).unwrap();
 }
+
+pub mod fake_clock;
+pub mod fake_metadata_source;
