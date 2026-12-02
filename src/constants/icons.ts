@@ -1,5 +1,8 @@
 import type { IconName } from "../types/ui";
 
+/** Default icon edge length in px. */
+export const ICON_DEFAULT_SIZE = 18;
+
 /** SVG path data on a 24x24 grid, ported from docs/design/prototype.html (circles written as arcs). */
 export const ICON_PATHS: Record<IconName, string> = {
   library: "M4 4v16M8 4v16M12 5l4 15M17 4.5l3 15",

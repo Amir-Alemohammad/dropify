@@ -1,12 +1,12 @@
-import { ICON_PATHS } from "../constants/icons";
+import { ICON_DEFAULT_SIZE, ICON_PATHS } from "../constants/icons";
 import type { IconProps } from "../types/ui";
 
-const DEFAULT_SIZE = 18;
-
-export function Icon({ name, label, size = DEFAULT_SIZE }: IconProps) {
+export function Icon({ name, label, size = ICON_DEFAULT_SIZE }: IconProps) {
   const a11y = label ? { role: "img", "aria-label": label } : { "aria-hidden": true };
   return (
     <svg
+      className="icon"
+      focusable="false"
       viewBox="0 0 24 24"
       width={size}
       height={size}

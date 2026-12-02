@@ -27,6 +27,14 @@ describe("Icon", () => {
     expect(svg.hasAttribute("aria-hidden")).toBe(false);
   });
 
+  it("does not shrink in flex rows and is not focusable", () => {
+    const { container } = render(<Icon name="play" />);
+    const svg = container.querySelector("svg")!;
+    expect(svg.getAttribute("class")).toBe("icon");
+    expect(svg.getAttribute("focusable")).toBe("false");
+    expect(svg.getAttribute("width")).toBe("18");
+  });
+
   it("uses the 1.8 line style and size prop", () => {
     const { container } = render(<Icon name="plus" size={24} />);
     const svg = container.querySelector("svg")!;
