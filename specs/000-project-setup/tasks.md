@@ -25,4 +25,5 @@ Plan: [plan.md](plan.md). Tags: `[assistant]` done by the assistant, `[owner]` d
 ## Notes
 
 - Idle memory baseline of the empty app (Task 5, `pnpm dev` debug build, about 2.5 minutes after launch, Ubuntu, WebKitGTK): `dropify` core RSS 158 MB, WebKitWebProcess RSS 196 MB, WebKitNetworkProcess RSS 55 MB (about 409 MB total). Dev mode (debug Rust build, Vite dev server) is not representative of a release build; re-measure with `pnpm build` for the real P4 figure.
+- Release baseline (final review, `pnpm tauri build --no-bundle`, binary `src-tauri/target/release/dropify`, 60 s after launch, window open, RSS from `ps`): `dropify` core 149 MB (152132 KB), WebKitWebProcess 181 MB (185860 KB), WebKitNetworkProcess 49 MB (49720 KB); total about 379 MB (387712 KB). This is well above the P4 target of 150 MB with the window open. RSS counts shared WebKitGTK/GTK library pages in every process, so the real private footprint is lower; no optimisation was attempted in spec 000. Measure PSS (`smem` or `/proc/<pid>/smaps_rollup`) and tackle this in a later spec.
 - Fixture tone-vbr.mp3 is 150 s (controller ruling R11, for spec 005 AC-005-6), not 30 s as the plan said.
