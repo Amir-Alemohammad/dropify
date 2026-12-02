@@ -1,8 +1,9 @@
-use tauri::{Builder, Wry};
+use tauri::{Builder, Manager, Wry};
 
-use super::AppState;
+use super::{AppState, Logger};
 use crate::commands;
 use crate::paths::AppPaths;
+use crate::settings::SettingsStore;
 
 /// Assembles the Tauri builder: state, setup hooks and (later) commands and plugins.
 #[derive(Debug, Default)]
@@ -18,9 +19,15 @@ impl AppBuilder {
             .setup(|app| {
                 let paths = AppPaths::from_env()?;
                 paths.ensure_dirs()?;
-                tauri::Manager::manage(app, AppState::new(paths));
+                app.manage(Logger::init(&paths)?);
+                let settings = SettingsStore::load(&paths);
+                app.manage(AppState::new(paths, settings));
                 Ok(())
             })
-            .invoke_handler(tauri::generate_handler![commands::app::app_version])
+            .invoke_handler(tauri::generate_handler![
+                commands::app::app_version,
+                commands::settings::get_settings,
+                commands::settings::update_settings,
+            ])
     }
 }

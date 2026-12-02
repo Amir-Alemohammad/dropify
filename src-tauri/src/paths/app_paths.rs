@@ -84,7 +84,8 @@ impl AppPaths {
             .filter(|path| path.is_absolute())
     }
 
-    fn home_dir() -> Result<PathBuf, AppError> {
+    /// The absolute `$HOME` directory.
+    pub fn home_dir() -> Result<PathBuf, AppError> {
         Self::absolute_env_path(HOME_VAR).ok_or_else(|| {
             AppError::Folder(format!(
                 "cannot locate application folders: {HOME_VAR} is unset or not an absolute path"

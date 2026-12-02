@@ -17,3 +17,9 @@ pub const ROOT_DATA_DIR: &str = "data";
 pub const ROOT_CONFIG_DIR: &str = "config";
 pub const ROOT_STATE_DIR: &str = "state";
 pub const ROOT_CACHE_DIR: &str = "cache";
+
+pub const SETTINGS_FILE_NAME: &str = "settings.toml";
+pub const SETTINGS_TEMP_EXTENSION: &str = "toml.tmp";
+pub const SETTINGS_BAD_EXTENSION: &str = "toml.bad";
+/// Default music folder, relative to `$HOME` (only a default; never created or read).
+pub const DEFAULT_WATCHED_SUBPATH: &str = "Downloads/Telegram Desktop";
