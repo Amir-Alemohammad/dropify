@@ -1,0 +1,27 @@
+# Spec 000 Project Setup: Tasks
+
+Plan: [plan.md](plan.md). Tags: `[assistant]` done by the assistant, `[owner]` done by the owner.
+
+## Before building
+
+- [ ] [owner] Install the missing build and check tools: `sudo apt install libasound2-dev playerctl pv inotify-tools`
+- [ ] [owner] Confirm the app ID `app.dropify.Dropify` and the system title bar (spec 000 open questions; saying nothing keeps the proposal)
+
+## Build
+
+- [ ] [assistant] Task 1: Scaffold Tauri 2 app, toolchain and lint (AC-000-1 window, AC-000-4)
+- [ ] [assistant] Task 2: Core module skeleton, AppPaths and AppBuilder (AC-000-2)
+- [ ] [assistant] Task 3: AppError, shared types export and the app_version command (AC-000-3, AC-000-5)
+- [ ] [assistant] Task 4: Logging and SettingsStore (AC-000-6)
+- [ ] [assistant] Task 5: Empty shell UI, EventEmitter and memory baseline (AC-000-1)
+- [ ] [assistant] Task 6: Audio test fixtures (used by specs 002, 003, 005)
+- [ ] [assistant] Task 7: README developer section
+
+## Review
+
+- [ ] [owner] Run `pnpm dev` and see the empty Dropify window with its version shown (AC-000-1, AC-000-5)
+- [ ] [owner] Check `~/.local/state/dropify/dropify.log` exists after a start (AC-000-6)
+
+## Notes
+
+- Idle memory baseline of the empty app (filled in by Task 5):

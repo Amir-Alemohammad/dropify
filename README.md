@@ -14,15 +14,16 @@ This repository holds the spec set (written first) and, later, the code (built s
   - `plan.md`: how it is built in this stack (Rust core + React UI).
   - `tasks.md`: an ordered checklist, each task tagged `[owner]` or `[assistant]`.
 - Numbering: 000-099 are first-release features; 100+ are later features.
-- `docs/design/` holds the design doc and the clickable prototype (`prototype.html`, also published at https://claude.ai/artifact/2ff5zFQpxCoF5jXP6Rq8fS).
-- `docs/open-questions.md` collects every question that only the owner can answer.
+- `docs/design/` holds the design doc, the shared interfaces every plan builds on (`interfaces.md`: modules, types, commands, events, tests), and the clickable prototype (`prototype.html`, also published at https://claude.ai/artifact/2ff5zFQpxCoF5jXP6Rq8fS).
+- `docs/open-questions.md` collects questions only the owner can answer; `docs/owner-answers.md` records the answers and where they were applied.
+- `docs/release-checklist.md` is the list of checks before each release (spec 010).
 
 Values marked "(proposed)" are the assistant's suggestions and wait for the owner to confirm them.
 
 ## Workflow
 
 1. The owner reviews each `spec.md` and answers `docs/open-questions.md`.
-2. For each approved spec, the assistant writes `plan.md`, then `tasks.md`.
+2. Each spec has a `plan.md` and `tasks.md`; the owner reviews them with the spec. Shared names come from `docs/design/interfaces.md`.
 3. Code is built task by task. A task is done when its acceptance criteria pass.
 4. A spec changes before the code does: if the code needs to differ, the spec is updated first.
 
@@ -41,14 +42,14 @@ dropify/
 
 | Spec | Title | Release | spec.md | plan.md | tasks.md |
 |---|---|---|---|---|---|
-| `000-project-setup` | Project setup | first | ready for review | — | — |
-| `001-design-system` | Design system | first | ready for review | — | — |
-| `002-library-scan` | Library scan and database | first | ready for review | — | — |
-| `003-names-and-tags` | Track names and tags | first | ready for review | — | — |
-| `004-folder-watcher` | Folder watcher | first | ready for review | — | — |
-| `005-playback-engine` | Playback engine | first | ready for review | — | — |
-| `006-library-views-and-search` | Library views and search | first | ready for review | — | — |
-| `007-playlists-and-likes` | Playlists and likes | first | ready for review | — | — |
-| `008-now-playing-and-queue` | Now playing bar and queue | first | ready for review | — | — |
-| `009-desktop-integration` | Ubuntu desktop integration | first | ready for review | — | — |
-| `010-packaging-and-release` | Packaging and release | first | ready for review | — | — |
+| `000-project-setup` | Project setup | first | ready for review | ready for review | ready for review |
+| `001-design-system` | Design system | first | ready for review | ready for review | ready for review |
+| `002-library-scan` | Library scan and database | first | ready for review | ready for review | ready for review |
+| `003-names-and-tags` | Track names and tags | first | ready for review | ready for review | ready for review |
+| `004-folder-watcher` | Folder watcher | first | ready for review | ready for review | ready for review |
+| `005-playback-engine` | Playback engine | first | ready for review | ready for review | ready for review |
+| `006-library-views-and-search` | Library views and search | first | ready for review | ready for review | ready for review |
+| `007-playlists-and-likes` | Playlists and likes | first | ready for review | ready for review | ready for review |
+| `008-now-playing-and-queue` | Now playing bar and queue | first | ready for review | ready for review | ready for review |
+| `009-desktop-integration` | Ubuntu desktop integration | first | ready for review | ready for review | ready for review |
+| `010-packaging-and-release` | Packaging and release | first | ready for review | ready for review | ready for review |

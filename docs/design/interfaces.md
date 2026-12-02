@@ -1,0 +1,194 @@
+# Shared interfaces
+
+The contract every plan builds on: module and class names, shared types, commands, events, database, test layout and fixtures. A plan that needs a change here updates this file in the same commit.
+
+## Rust core modules and classes (`src-tauri/src/`)
+
+| Module | Classes (structs with `impl`) | Spec |
+|---|---|---|
+| `app/` | `AppState` (holds `Arc`s of all services), `AppBuilder` (wires services, registers commands) | 000 |
+| `errors/` | `AppError` (enum, `thiserror`, serialises as `{ code, message }`) | 000 |
+| `events/` | `EventEmitter` (wraps `AppHandle::emit`), event name constants in `constants/events.rs` | 000 |
+| `settings/` | `SettingsStore` (TOML at `$XDG_CONFIG_HOME/dropify/settings.toml`) | 000, 009 |
+| `paths/` | `AppPaths` (data, config, state, cache folders from XDG) | 000 |
+| `db/` | `Database` (one `rusqlite::Connection` behind a `Mutex`), `Migrator`, `migrations/NNNN_name.sql` | 002 |
+| `library/` | `TrackRepository` (queries), `TrackMapper` (row to `Track`, display-name rule), `LibraryScanner`, `FolderWalker`, `Fingerprinter`, `LibraryService` (facade used by commands) | 002, 006 |
+| `metadata/` | `TagReader`, `TagWriter`, `NameParser`, `JunkTagFilter`, `CoverCache`, `KnownArtists` | 003 |
+| `watcher/` | `FolderWatcher`, `DownloadSettler`, `NewTrackAnnouncer` | 004 |
+| `player/` | `PlayerService` (facade, owns state), `PlayQueue`, `ShuffleOrder`, `AudioEngine` (rodio sink, own thread), `TrackDecoder` (symphonia source), `PlayerStateStore` (save and restore), `PlayHistory` | 005 |
+| `playlists/` | `PlaylistRepository`, `LikeRepository`, `PlaylistService` | 007 |
+| `search/` | `TextNormalizer` (also used by `KnownArtists` and artist grouping) | 006 |
+| `desktop/` | `MprisBridge`, `TrayMenu`, `Notifier`, `SuspendInhibitor`, `WindowLifecycle` | 009 |
+| `commands/` | one file per feature: `app.rs`, `library.rs`, `tags.rs`, `player.rs`, `playlists.rs`, `settings.rs` (thin: parse args, call a service, map errors) | all |
+| `types/` | shared structs and enums below, each deriving `Serialize`, `Deserialize`, `ts_rs::TS` | all |
+| `constants/` | `paths.rs`, `limits.rs`, `formats.rs`, `events.rs`, `timing.rs` | all |
+
+Rules (P9): `main.rs` only calls `dropify_lib::run()`. `lib.rs` only declares modules and calls `AppBuilder`. Services depend on traits where a test needs a fake (`AudioOutput`, `Clock`, `FileSystem` only where needed), not everywhere.
+
+## UI (`src/`)
+
+| Folder | Contents |
+|---|---|
+| `services/` | `TauriBridge` (single wrapper over `invoke` and `listen`), `LibraryService`, `TagService`, `PlayerService`, `PlaylistService`, `SettingsService` |
+| `state/` | `useLibraryStore`, `usePlayerStore`, `usePlaylistStore`, `useUiStore` (Zustand stores fed by events) |
+| `layout/` | `AppShell`, `Sidebar`, `ViewHeader`, `PlayerBar`, `QueueDrawer` |
+| `views/` | `TracksView` (All, Recent, Liked, NeedsTags, Artist, Playlist, all from one component with a `ViewSpec`), `ArtistsView`, `SettingsView`, `ChooseFolderView` |
+| `components/` | `TrackRow`, `TrackList`, `Cover`, `Icon`, `Badge`, `ContextMenu`, `TagEditorDialog`, `ConfirmInline`, `Toast`, `SeekBar`, `VolumeSlider` |
+| `types/` | `generated/` (from `ts-rs`), `view.ts` (`ViewSpec`), `ui.ts` |
+| `constants/` | `views.ts`, `sort.ts`, `shortcuts.ts`, `labels.ts` |
+| `utils/` | `formatDuration.ts`, `formatDate.ts`, `coverGradient.ts`, `initials.ts` |
+| `styles/` | `tokens.css`, `base.css`, `fonts.css`, one CSS file per component |
+
+State library: Zustand (small, no boilerplate). The UI never holds library or player state of its own beyond what events deliver (P5).
+
+## Shared types (`src-tauri/src/types/`, generated to `src/types/generated/`)
+
+```rust
+pub struct TrackId(pub i64);
+
+pub enum NameSource { Override, Tags, Guess, FileName }
+
+pub struct Track {
+    pub id: TrackId,
+    pub rel_path: String,          // relative to the watched folder
+    pub file_name: String,         // raw file name
+    pub format: AudioFormat,       // Mp3 | M4a | Flac | OggVorbis | Wav
+    pub duration_ms: u64,
+    pub title: Option<String>,     // display title after the rule
+    pub title_source: NameSource,
+    pub artist: Option<String>,    // display artist after the rule
+    pub artist_source: NameSource,
+    pub album: Option<String>,
+    pub cover_path: Option<String>,// absolute path in the cover cache
+    pub first_seen_at: i64,        // unix seconds
+    pub is_new: bool,
+    pub needs_tags: bool,
+    pub liked: bool,
+    pub play_count: u32,
+    pub last_error: Option<String>,
+}
+
+pub enum ContextKind { All, Recent, Liked, NeedsTags, Artist { name: String }, Playlist { id: i64 }, Search { query: String } }
+
+pub struct PlayContext { pub kind: ContextKind, pub label: String, pub track_ids: Vec<TrackId> }
+
+pub enum RepeatMode { Off, All, One }
+
+pub struct PlayerState {
+    pub current: Option<TrackId>,
+    pub playing: bool,
+    pub position_ms: u64,
+    pub duration_ms: u64,
+    pub volume: u8,                // 0-100
+    pub muted: bool,
+    pub shuffle: bool,
+    pub repeat: RepeatMode,
+    pub context_label: Option<String>,
+}
+
+pub struct QueueSnapshot { pub current: Option<TrackId>, pub up_next: Vec<TrackId>, pub then: Vec<TrackId>, pub then_total: u32 }
+
+pub struct Playlist { pub id: i64, pub name: String, pub track_ids: Vec<TrackId>, pub position: u32 }
+
+pub struct ScanReport { pub added: u32, pub updated: u32, pub missing: u32, pub restored: u32, pub total: u32, pub finished_at: i64 }
+
+pub struct FolderStatus { pub path: String, pub exists: bool, pub watching: bool, pub watch_error: Option<String>, pub counts_by_format: Vec<(AudioFormat, u32)>, pub last_scan_at: Option<i64> }
+
+pub struct TagEdit { pub track_id: TrackId, pub title: Option<String>, pub artist: Option<String>, pub write_to_file: bool }
+
+pub enum ThemeChoice { System, Light, Dark }
+
+pub struct Settings {
+    pub watched_folder: String,
+    pub theme: ThemeChoice,
+    pub keep_playing_when_closed: bool,   // default true
+    pub notify_new_downloads: bool,       // default true
+    pub notify_now_playing: bool,         // default false
+    pub show_tray_icon: bool,             // default true
+    pub inhibit_suspend: bool,            // default true
+    pub ui: UiPrefs,                      // spec 006; also restores the view after the WebView is recreated (spec 009)
+}
+
+pub struct UiPrefs { pub last_view: String, pub sort_by_view: HashMap<String, String>, pub scroll_by_view: HashMap<String, u32> }
+
+pub struct AppErrorPayload { pub code: String, pub message: String }
+```
+
+## Commands (UI to core)
+
+| Command | Args | Returns | Spec |
+|---|---|---|---|
+| `app_version` | — | `String` | 000 |
+| `get_settings` / `update_settings` | — / `Settings` | `Settings` | 000, 009 |
+| `get_folder_status` | — | `FolderStatus` | 002 |
+| `choose_folder` | `path: String` | `FolderStatus` | 002 |
+| `rescan` | — | `ScanReport` | 002 |
+| `list_tracks` | — | `Vec<Track>` (all present tracks) | 002 |
+| `get_track_details` | `id` | `TrackDetails` (format, bitrate, size, path, tag values, guessed values) | 003, 006 |
+| `save_tag_edit` | `TagEdit` | `Track` | 003 |
+| `reset_tag_edit` | `id` | `Track` | 003 |
+| `show_in_folder` | `id` | `()` | 006 |
+| `play_context` | `PlayContext`, `start: TrackId` | `PlayerState` | 005 |
+| `toggle_play` `play` `pause` `next` `previous` | — | `PlayerState` | 005 |
+| `seek` | `position_ms` | `PlayerState` | 005 |
+| `set_volume` `toggle_mute` `set_shuffle` `cycle_repeat` | value | `PlayerState` | 005 |
+| `play_next` `enqueue` | `ids: Vec<TrackId>` | `QueueSnapshot` | 005 |
+| `remove_up_next` `move_up_next` `clear_up_next` `jump_to` | index args | `QueueSnapshot` | 005, 008 |
+| `get_player_state` `get_queue` | — | `PlayerState` / `QueueSnapshot` | 005, 008 |
+| `toggle_like` | `id` | `Track` | 007 |
+| `list_playlists` | — | `Vec<Playlist>` | 007 |
+| `create_playlist` `rename_playlist` `delete_playlist` | name / id | `Playlist` / `()` | 007 |
+| `add_to_playlist` | `playlist_id`, `ids`, `allow_duplicates` | `AddResult { added, skipped_duplicates }` | 007 |
+| `remove_from_playlist` `move_in_playlist` `move_playlist` | indexes | `Playlist` | 007 |
+| `quit_app` | — | `()` | 009 |
+
+## Events (core to UI)
+
+| Event | Payload | When |
+|---|---|---|
+| `library:changed` | `Vec<Track>` changed or added, `Vec<TrackId>` removed | after scan, watcher, tag edit, like |
+| `library:scan-progress` | `{ seen, read }` | during scan, at most 10 per second |
+| `library:scan-finished` | `ScanReport` | scan done |
+| `library:new-tracks` | `Vec<TrackId>` (grouped over 10 s) | watcher found settled new files |
+| `folder:status` | `FolderStatus` | watcher starts, fails, recovers |
+| `player:state` | `PlayerState` | any change except position |
+| `player:position` | `{ position_ms }` | 4 per second while playing |
+| `player:queue` | `QueueSnapshot` | queue changes |
+| `player:error` | `{ track_id, message }` | a track failed to play |
+| `playlists:changed` | `Vec<Playlist>` | any playlist change |
+| `settings:changed` | `Settings` | settings changed |
+
+## Database
+
+`$XDG_DATA_HOME/dropify/library.db`, WAL mode, foreign keys on. Tables as in spec 002. Migrations:
+`0001_init.sql` (tracks, overrides, scans, schema_migrations) in spec 002; `0002_playlists_likes.sql` in spec 007; `0003_plays.sql` and `0004_player_state.sql` in spec 005. Only `Database` opens the file.
+
+## Tests and fixtures (P10)
+
+- Rust: integration tests, one file per class or feature, in `src-tauri/tests/<name>.rs`, run with `cargo test --test <name> -- --test-threads=1`. Shared helpers in `src-tauri/tests/common/mod.rs`.
+- UI: `src/**/__tests__/<Name>.test.ts(x)`, run with `pnpm vitest run <file> --no-file-parallelism`.
+- Audio fixtures: generated by `scripts/make-fixtures.sh` with `ffmpeg` (installed) into `src-tauri/tests/fixtures/audio/`: 3-second sine tones in MP3 (CBR and VBR), M4A (AAC), FLAC, OGG Vorbis, WAV, OGG Opus (must be skipped); tagged and untagged variants; one M4A with cover art; one truncated file. Files are small (under 100 KB each) and committed. Note: the scanner's 100 KB minimum (FR-002-2) is a constant overridable in tests.
+- No test ever reads or writes the owner's real `~/Downloads/Telegram Desktop` (P2). Manual checks on the real folder only read it.
+- System tools needed for manual checks: `playerctl` and `pv` (not installed; install task in spec 000), `ffprobe` and `mpv` (installed).
+- System libraries for building on Ubuntu 24.04: `libwebkit2gtk-4.1-dev`, `librsvg2-dev`, `libayatana-appindicator3-dev`, `build-essential` (installed); `libasound2-dev` (not installed; install task in spec 000).
+
+## Additions recorded from the plans (2026-12-02)
+
+Internal pieces the plans add. They do not cross to the UI unless noted.
+
+| Spec | Addition | Where |
+|---|---|---|
+| 000 | `Logger` | `app/` |
+| 001 | `ThemeController`, `BidiText` (UI) | `src/services/`, `src/components/` |
+| 002 | `TrackMetadataSource` trait (implemented by `TagReader`, faked in tests), `TrackMetadata`, `FileEntry`, `ScanLimits`, `TrackRow`, `OverrideRepository`; `EventSink` trait behind `EventEmitter` | `library/`, `events/` |
+| 002, 003 | Build order is interleaved: 002 Tasks 1-5, 003 Tasks 1-4, 002 Tasks 6-8, 003 Tasks 5-8. `LibraryScanner` calls `CoverCache::ensure` after reading a file. | — |
+| 003 | `TextNormalizer` is created here (in `search/`) because `KnownArtists` needs it; spec 006 extends it and adds a TypeScript twin tested against `docs/design/normalization-cases.json`. `DurationProbe`, `GuessedName`. | `search/`, `metadata/` |
+| 004 | `Clock`, `NewTrackNotifier` traits; `IGNORED_TEMP_PATTERNS`; uses `LibraryScanner::scan_one` and `mark_missing_path` (spec 002) | `watcher/`, `constants/` |
+| 005 | `EngineCommand`, `EngineEvent`, `SavedSession`, `DecodedInfo`, `PreviousAction`; `AudioOutput` trait (real and silent); `volume_curve.rs`; `PlayerService::play_external(path)` (used by spec 010) | `player/`, `types/` |
+| 006 | `Settings.ui` (`UiPrefs`, above, crosses to the UI); `FileManager` for "Show in folder" | `types/`, `desktop/` |
+| 007 | `AddResult` (crosses to the UI), `PLAYLIST_NAME_MAX`; `useRowReorder` hook | `types/`, `constants/`, `src/hooks/` |
+| 008 | `WindowTitle` | `desktop/` |
+| 009 | `ClosePolicy`, `MprisMetadataMapper`, `NotificationText`; `SuspendInhibitor` behind a `LoginManager` trait. View and scroll restore uses `Settings.ui`, no extra commands. | `desktop/` |
+| 010 | `OpenFileHandler`; scripts `set-version.mjs`, `check-bundle-config.mjs`, `measure-memory.sh` | `desktop/`, `scripts/` |
+
+Extra crates named by the plans: `xxhash-rust`, `walkdir`, `image`, `regex`, `unicode-normalization`, `directories`, `tauri-plugin-dialog`, `tauri-plugin-single-instance`, `tauri-plugin-notification`, `zbus`; UI: `@tanstack/react-virtual`.
