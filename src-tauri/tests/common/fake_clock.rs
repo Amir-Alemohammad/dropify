@@ -1,5 +1,6 @@
 use std::sync::atomic::{AtomicI64, Ordering};
 
+use dropify_lib::constants::timing::SECONDS_PER_DAY;
 use dropify_lib::library::Clock;
 
 /// Clock that only moves when told to.
@@ -11,7 +12,7 @@ impl FakeClock {
     }
 
     pub fn advance_days(&self, days: i64) {
-        self.0.fetch_add(days * 86_400, Ordering::SeqCst);
+        self.0.fetch_add(days * SECONDS_PER_DAY, Ordering::SeqCst);
     }
 }
 

@@ -2,10 +2,10 @@ use std::sync::Arc;
 
 use rusqlite::{params, Connection, OptionalExtension, Params};
 
-use super::TrackRow;
+use super::{TrackRow, TrackWrite};
 use crate::db::Database;
 use crate::errors::AppError;
-use crate::types::{FileEntry, ScanReport, TrackId, TrackMetadata, TrackWrite};
+use crate::types::{FileEntry, ScanReport, TrackId, TrackMetadata};
 
 /// Reads and writes `tracks` rows. Never touches the music files.
 pub struct TrackRepository {
@@ -60,6 +60,12 @@ impl TrackRepository {
                         meta,
                     } => Self::update_file_on(tx, *id, entry, fingerprint, meta)?,
                     TrackWrite::Restore { id, entry } => Self::restore_on(tx, *id, entry)?,
+                    TrackWrite::ReleasePath { id, new_path } => {
+                        tx.execute(
+                            "UPDATE tracks SET rel_path = ?1 WHERE id = ?2",
+                            params![new_path, id.0],
+                        )?;
+                    }
                 }
             }
             Ok(())
@@ -149,6 +155,16 @@ impl TrackRepository {
 
     pub fn list_present(&self) -> Result<Vec<TrackRow>, AppError> {
         self.query_all("WHERE t.missing_since IS NULL ORDER BY t.id", [])
+    }
+
+    pub fn count_present(&self) -> Result<u32, AppError> {
+        self.db.with_conn(|conn| {
+            Ok(conn.query_row(
+                "SELECT COUNT(*) FROM tracks WHERE missing_since IS NULL",
+                [],
+                |row| row.get(0),
+            )?)
+        })
     }
 
     pub fn get(&self, id: TrackId) -> Result<Option<TrackRow>, AppError> {

@@ -3,10 +3,9 @@ use std::path::{Path, PathBuf};
 
 use walkdir::{DirEntry, WalkDir};
 
-use super::file_stamp::FileStamp;
 use super::ogg_probe::OggProbe;
 use crate::errors::AppError;
-use crate::types::{AudioFormat, FileEntry, ScanLimits};
+use crate::types::{AudioFormat, FileEntry, FileStamp, ScanLimits};
 
 /// A walked file plus what is needed to drop duplicates reached through symlinks.
 struct Candidate {

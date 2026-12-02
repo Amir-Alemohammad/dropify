@@ -4,16 +4,17 @@ use std::sync::Arc;
 
 use tracing::warn;
 
+use super::read_file::ReadFile;
+use super::scan_tally::ScanTally;
 use super::{
-    Clock, FileStamp, Fingerprinter, FolderWalker, MissingPool, SystemClock, TrackMetadataSource,
-    TrackRepository, TrackRow, WriteBatch,
+    Clock, Fingerprinter, FolderWalker, MissingPool, ScanOptions, SystemClock, TrackMetadataSource,
+    TrackRepository, TrackRow, TrackWrite, WriteBatch,
 };
 use crate::constants::limits::MISSING_RETENTION_DAYS;
+use crate::constants::timing::SECONDS_PER_DAY;
 use crate::db::Database;
 use crate::errors::AppError;
-use crate::types::{FileEntry, ScanLimits, ScanReport, TrackId, TrackMetadata, TrackWrite};
-
-const SECONDS_PER_DAY: i64 = 86_400;
+use crate::types::{FileEntry, FileStamp, ScanLimits, ScanReport, TrackId};
 
 /// Brings the library table in line with the watched folder. Only reads the folder (P2);
 /// audio is read outside any database lock, and writes are committed in batches.
@@ -22,12 +23,7 @@ pub struct LibraryScanner {
     metadata: Arc<dyn TrackMetadataSource>,
     limits: ScanLimits,
     clock: Arc<dyn Clock>,
-}
-
-/// A file prepared for writing: its fingerprint and tag values.
-struct ReadFile {
-    fingerprint: String,
-    meta: TrackMetadata,
+    options: ScanOptions,
 }
 
 impl LibraryScanner {
@@ -41,7 +37,13 @@ impl LibraryScanner {
             metadata,
             limits,
             clock: Arc::new(SystemClock),
+            options: ScanOptions::default(),
         }
+    }
+
+    pub fn with_options(mut self, options: ScanOptions) -> Self {
+        self.options = options;
+        self
     }
 
     /// Replaces the real clock (tests).
@@ -59,19 +61,14 @@ impl LibraryScanner {
         let started_at = self.clock.now();
         let entries = FolderWalker::new(root, self.limits).walk()?;
         let mut known = self.index_present()?;
-        let mut report = ScanReport {
-            missing: self.mark_vanished(&entries, &known, started_at)?,
-            ..ScanReport::default()
-        };
+        let mut tally = ScanTally::new(self.mark_vanished(&entries, &known, started_at)?);
         let mut pool = MissingPool::new(self.repo.list_missing()?);
         let mut batch = WriteBatch::new(&self.repo, started_at);
         let total = entries.len() as u32;
-        let mut skipped = 0;
         for (index, entry) in entries.iter().enumerate() {
-            let writes = self.handle(entry, known.remove(&entry.rel_path), &mut pool, &mut report);
-            match writes {
-                Some(writes) => batch.push(writes),
-                None => skipped += 1,
+            let present = known.remove(&entry.rel_path);
+            if let Some(writes) = self.handle(entry, present, &mut pool, &mut tally) {
+                batch.push(writes);
             }
             batch.flush_if_full(index + 1)?;
             on_progress(index as u32 + 1, total);
@@ -79,8 +76,7 @@ impl LibraryScanner {
         batch.flush()?;
         self.repo
             .purge_missing_older_than(started_at - MISSING_RETENTION_DAYS * SECONDS_PER_DAY)?;
-        report.total = total - skipped;
-        report.finished_at = self.clock.now();
+        let report = tally.into_report(self.repo.count_present()?, self.clock.now());
         self.repo.record_scan(started_at, &report)?;
         Ok(report)
     }
@@ -94,13 +90,13 @@ impl LibraryScanner {
             .collect())
     }
 
-    /// Marks present tracks whose file is gone; returns how many.
+    /// Marks present tracks whose file is gone; returns their ids.
     fn mark_vanished(
         &self,
         entries: &[FileEntry],
         known: &HashMap<String, TrackRow>,
         now: i64,
-    ) -> Result<u32, AppError> {
+    ) -> Result<Vec<TrackId>, AppError> {
         let walked: HashSet<&str> = entries.iter().map(|e| e.rel_path.as_str()).collect();
         let vanished: Vec<TrackId> = known
             .values()
@@ -108,7 +104,7 @@ impl LibraryScanner {
             .map(|row| row.id)
             .collect();
         self.repo.mark_missing(&vanished, now)?;
-        Ok(vanished.len() as u32)
+        Ok(vanished)
     }
 
     /// Decides what one file needs. `None` means it was skipped this round.
@@ -117,51 +113,63 @@ impl LibraryScanner {
         entry: &FileEntry,
         present: Option<TrackRow>,
         pool: &mut MissingPool,
-        report: &mut ScanReport,
+        tally: &mut ScanTally,
     ) -> Option<Vec<TrackWrite>> {
         match present {
-            Some(row) if Self::is_unchanged(&row, entry) => Some(Vec::new()),
+            Some(row) if row.stamp() == entry.stamp() => Some(Vec::new()),
             Some(row) => {
                 let read = self.read_stable(entry)?;
-                report.updated += 1;
+                tally.updated();
                 Some(vec![Self::update(row.id, entry, read)])
             }
-            None => self.handle_new_path(entry, pool, report),
+            None => self.handle_new_path(entry, pool, tally),
         }
     }
 
-    /// A path with no present track: a returned file, a moved or renamed one, or a new one.
+    /// A path with no present track. In order: the same file back at its path, a moved or
+    /// renamed file (same content), a changed file at a missing track's path, a new file.
     fn handle_new_path(
         &self,
         entry: &FileEntry,
         pool: &mut MissingPool,
-        report: &mut ScanReport,
+        tally: &mut ScanTally,
     ) -> Option<Vec<TrackWrite>> {
         let read = self.read_stable(entry)?;
-        if let Some(row) = pool.take_by_path(&entry.rel_path) {
-            report.restored += 1;
-            let mut writes = Vec::new();
-            if row.fingerprint != read.fingerprint {
-                // Same track, new content: refresh it as well as restoring it.
-                writes.push(Self::update(row.id, entry, read));
-            }
+        if let Some(row) = pool.take_same_file(&entry.rel_path, &read.fingerprint) {
+            tally.restored(row.id);
+            return Some(vec![Self::restore(row.id, entry)]);
+        }
+        if let Some(row) = pool.take_by_fingerprint(&read.fingerprint) {
+            tally.restored(row.id);
+            let mut writes = Self::release(pool, &entry.rel_path);
             writes.push(Self::restore(row.id, entry));
             return Some(writes);
         }
-        if let Some(row) = pool.take_by_fingerprint(&read.fingerprint) {
-            report.restored += 1;
-            return Some(vec![Self::restore(row.id, entry)]);
+        if self.options.allow_path_reuse {
+            if let Some(row) = pool.take_by_path(&entry.rel_path) {
+                tally.restored(row.id);
+                return Some(vec![
+                    Self::update(row.id, entry, read),
+                    Self::restore(row.id, entry),
+                ]);
+            }
         }
-        report.added += 1;
-        Some(vec![TrackWrite::Insert {
+        tally.added();
+        let mut writes = Self::release(pool, &entry.rel_path);
+        writes.push(TrackWrite::Insert {
             entry: entry.clone(),
             fingerprint: read.fingerprint,
             meta: read.meta,
-        }])
+        });
+        Some(writes)
     }
 
-    fn is_unchanged(row: &TrackRow, entry: &FileEntry) -> bool {
-        row.size == entry.size && row.file_modified_at == entry.modified_at
+    /// Frees the path for a file that takes it while a missing track still sits there.
+    fn release(pool: &mut MissingPool, rel_path: &str) -> Vec<TrackWrite> {
+        pool.release_path(rel_path)
+            .map(|(id, new_path)| TrackWrite::ReleasePath { id, new_path })
+            .into_iter()
+            .collect()
     }
 
     /// Fingerprint and tags of a file, or `None` when it cannot be read or is still being
@@ -175,9 +183,8 @@ impl LibraryScanner {
             })
             .map_err(|error| warn!(path = %entry.rel_path, %error, "could not read file, skipped"))
             .ok()?;
-        let after = FileStamp::of(&entry.abs_path)?;
-        if after.size != entry.size || after.modified_at != entry.modified_at {
-            warn!(path = %entry.rel_path, "file changed while scanning, skipped this round");
+        if FileStamp::of(&entry.abs_path) != Some(entry.stamp()) {
+            warn!(path = %entry.rel_path, "file changed or vanished while scanning, skipped this round");
             return None;
         }
         Some(read)

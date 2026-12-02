@@ -4,13 +4,13 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use common::fake_clock::FakeClock;
 use common::fake_metadata_source::FakeMetadataSource;
 use common::{copy_fixture, fixture};
 use dropify_lib::db::Database;
-use dropify_lib::library::{LibraryScanner, TrackRepository};
+use dropify_lib::library::{Fingerprinter, LibraryScanner, ScanOptions, TrackRepository};
 use dropify_lib::types::{ScanLimits, ScanReport};
 use rusqlite::params;
 use tempfile::TempDir;
@@ -204,8 +204,8 @@ fn renamed_file_keeps_its_id_in_one_scan() {
     let id = h.id_at("old name.mp3");
     fs::rename(h.path("old name.mp3"), h.path("new name.mp3")).unwrap();
     let report = h.scan();
-    assert_eq!(report.added, 0);
-    assert_eq!(report.restored, 1);
+    assert_eq!((report.added, report.missing, report.restored), (0, 0, 1));
+    assert_eq!(report.total, 1);
     assert_eq!(h.present_paths(), vec!["new name.mp3"]);
     assert_eq!(h.id_at("new name.mp3"), id);
 }
@@ -225,6 +225,10 @@ fn file_back_at_its_old_path_with_new_content_is_the_same_track() {
     assert_eq!(row.id.0, id);
     assert_eq!(row.missing_since, None);
     assert_eq!(row.size, fs::metadata(h.path("a.mp3")).unwrap().len());
+    assert_eq!(
+        row.fingerprint,
+        Fingerprinter::fingerprint(&h.path("a.mp3")).unwrap()
+    );
 }
 
 #[test]
@@ -318,6 +322,7 @@ fn scanning_never_changes_the_folder() {
     seed_folder(&h);
     let before = snapshot(h.root());
     h.scan();
+    assert_eq!(snapshot(h.root()), before);
     fs::remove_file(h.path("tone.wav")).unwrap();
     let before_second = snapshot(h.root());
     h.scan();
@@ -358,6 +363,83 @@ fn thousand_files_scan_fast_and_rescan_faster() {
     let second = started.elapsed();
     eprintln!("first scan {first:?}, rescan {second:?}");
     assert_eq!(report.total, 1_000);
-    assert!(first.as_secs() < 20, "first scan took {first:?}");
-    assert!(second.as_secs() < 2, "rescan took {second:?}");
+    assert!(first < Duration::from_secs(20), "first scan took {first:?}");
+    assert!(second < Duration::from_secs(2), "rescan took {second:?}");
+}
+
+#[test]
+fn renamed_onto_a_missing_tracks_old_path_keeps_its_own_identity() {
+    let h = Harness::new();
+    h.add("tone-cbr.mp3", "x.mp3");
+    h.add("tone.flac", "y.mp3");
+    h.scan();
+    let (a, b) = (h.id_at("x.mp3"), h.id_at("y.mp3"));
+    h.db.with_conn(|c| {
+        c.execute(
+            "INSERT INTO overrides (track_id, title) VALUES (?1, 'Mine')",
+            params![b],
+        )?;
+        Ok(())
+    })
+    .unwrap();
+    fs::remove_file(h.path("x.mp3")).unwrap();
+    h.scan();
+    fs::rename(h.path("y.mp3"), h.path("x.mp3")).unwrap();
+    let report = h.scan();
+    assert_eq!((report.added, report.missing, report.restored), (0, 0, 1));
+    assert_eq!(report.total, 1);
+    let row = h.repo.find_by_rel_path("x.mp3").unwrap().unwrap();
+    assert_eq!(row.id.0, b);
+    assert_eq!(row.override_title.as_deref(), Some("Mine"));
+    let lost = h.repo.get(dropify_lib::types::TrackId(a)).unwrap().unwrap();
+    assert!(lost.missing_since.is_some());
+    assert_ne!(lost.rel_path, "x.mp3");
+}
+
+#[test]
+fn total_counts_present_tracks_even_when_an_update_is_skipped() {
+    let h = Harness::new();
+    h.add("tone-cbr.mp3", "a.mp3");
+    h.add("tone.flac", "b.flac");
+    h.scan();
+    h.add("tone-vbr.mp3", "a.mp3");
+    h.source.on_read(|path| {
+        use std::io::Write;
+        let mut file = fs::OpenOptions::new().append(true).open(path).unwrap();
+        file.write_all(b"more bytes").unwrap();
+    });
+    let report = h.scan();
+    assert_eq!((report.updated, report.total), (0, 2));
+}
+
+#[test]
+fn without_path_reuse_a_different_file_at_a_missing_path_is_a_new_track() {
+    let h = Harness::new();
+    h.add("tone-cbr.mp3", "x.mp3");
+    h.scan();
+    let old = h.id_at("x.mp3");
+    fs::remove_file(h.path("x.mp3")).unwrap();
+    h.scan();
+    h.add("tone.flac", "x.mp3");
+    let scanner = LibraryScanner::new(h.db.clone(), h.source.clone(), no_min_bytes())
+        .with_clock(h.clock.clone())
+        .with_options(ScanOptions {
+            allow_path_reuse: false,
+        });
+    let report = scanner.scan(h.root(), |_, _| {}).unwrap();
+    assert_eq!((report.added, report.restored), (1, 0));
+    assert_ne!(h.id_at("x.mp3"), old);
+    let old_row = h
+        .repo
+        .get(dropify_lib::types::TrackId(old))
+        .unwrap()
+        .unwrap();
+    assert!(old_row.missing_since.is_some());
+}
+
+fn no_min_bytes() -> ScanLimits {
+    ScanLimits {
+        min_bytes: 1,
+        ..ScanLimits::default()
+    }
 }

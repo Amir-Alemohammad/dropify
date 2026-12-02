@@ -1,6 +1,6 @@
 use rusqlite::Row;
 
-use crate::types::{AudioFormat, TrackId};
+use crate::types::{AudioFormat, FileStamp, TrackId};
 
 /// One `tracks` row joined with its `overrides` row. Internal: never sent to the UI.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -29,6 +29,18 @@ pub struct TrackRow {
 }
 
 impl TrackRow {
+    pub fn stamp(&self) -> FileStamp {
+        FileStamp {
+            size: self.size,
+            modified_at: self.file_modified_at,
+        }
+    }
+
+    /// Placeholder path for a missing track that gives its path up (paths are unique).
+    pub fn released_path(&self) -> String {
+        format!("{}\u{1}missing-{}", self.rel_path, self.id.0)
+    }
+
     /// Column list and join that [`TrackRow::from_row`] expects, in this order.
     pub const SELECT: &'static str = "SELECT t.id, t.rel_path, t.size, t.file_modified_at, \
         t.fingerprint, t.format, t.duration_ms, t.bitrate, t.tag_title, t.tag_artist, \

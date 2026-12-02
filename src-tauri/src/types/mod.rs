@@ -3,6 +3,7 @@
 mod app_error_payload;
 mod audio_format;
 mod file_entry;
+mod file_stamp;
 mod name_source;
 mod scan_limits;
 mod scan_report;
@@ -11,11 +12,11 @@ mod theme_choice;
 mod track;
 mod track_id;
 mod track_metadata;
-mod track_write;
 
 pub use app_error_payload::AppErrorPayload;
 pub use audio_format::AudioFormat;
 pub use file_entry::FileEntry;
+pub use file_stamp::FileStamp;
 pub use name_source::NameSource;
 pub use scan_limits::ScanLimits;
 pub use scan_report::ScanReport;
@@ -24,4 +25,3 @@ pub use theme_choice::ThemeChoice;
 pub use track::Track;
 pub use track_id::TrackId;
 pub use track_metadata::TrackMetadata;
-pub use track_write::TrackWrite;

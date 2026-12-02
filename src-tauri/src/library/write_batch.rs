@@ -1,7 +1,6 @@
-use super::TrackRepository;
+use super::{TrackRepository, TrackWrite};
 use crate::constants::limits::SCAN_BATCH_FILES;
 use crate::errors::AppError;
-use crate::types::TrackWrite;
 
 /// Collects scan writes and commits them one transaction per `SCAN_BATCH_FILES` files.
 pub struct WriteBatch<'a> {

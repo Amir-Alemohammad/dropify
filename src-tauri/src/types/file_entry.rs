@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use super::AudioFormat;
+use super::{AudioFormat, FileStamp};
 
 /// One audio file found under the watched folder.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -12,4 +12,13 @@ pub struct FileEntry {
     /// Milliseconds since the Unix epoch.
     pub modified_at: i64,
     pub format: AudioFormat,
+}
+
+impl FileEntry {
+    pub fn stamp(&self) -> FileStamp {
+        FileStamp {
+            size: self.size,
+            modified_at: self.modified_at,
+        }
+    }
 }
