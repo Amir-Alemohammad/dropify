@@ -38,11 +38,46 @@ dropify/
   specs/ decisions/ docs/   this spec set
 ```
 
+## Developing
+
+Prerequisites (Ubuntu 24.04):
+
+- Node 23.6 or newer, pnpm 11.1.1 or newer, and the Rust toolchain pinned in `rust-toolchain.toml` (rustup installs it on first use).
+- System packages: `sudo apt install libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev build-essential libasound2-dev`.
+- Tools used by later specs and the fixture script: `sudo apt install playerctl pv inotify-tools ffmpeg`.
+- Then run `pnpm install`.
+
+Commands:
+
+```
+pnpm dev         # start the app (Vite dev server + Tauri window)
+pnpm lint        # eslint, prettier check and tsc for the UI
+pnpm lint:rust   # clippy (warnings are errors) and cargo fmt --check
+pnpm types       # regenerate the shared TypeScript types in src/types/generated/
+```
+
+Run tests one file at a time. The whole suite is never run at once: this machine is memory-limited and a full or parallel run exhausts RAM (P10). Cargo builds are capped at 4 jobs in `.cargo/config.toml`.
+
+```
+# one Rust test file (files are in src-tauri/tests/)
+cargo test --manifest-path src-tauri/Cargo.toml --test app_paths -- --test-threads=1
+
+# one UI test file
+pnpm vitest run src/layout/__tests__/AppShell.test.tsx --no-file-parallelism
+```
+
+Audio fixtures for the Rust tests live in `src-tauri/tests/fixtures/audio/` and are committed. To regenerate them (needs ffmpeg), delete the files you want rebuilt and run `scripts/make-fixtures.sh src-tauri/tests/fixtures/audio`. Existing files are skipped.
+
+Where the app writes while running:
+
+- Logs: `~/.local/state/dropify/dropify.YYYY-MM-DD.log`
+- Settings: `~/.config/dropify/settings.toml`
+
 ## Status
 
 | Spec | Title | Release | spec.md | plan.md | tasks.md |
 |---|---|---|---|---|---|
-| `000-project-setup` | Project setup | first | ready for review | ready for review | ready for review |
+| `000-project-setup` | Project setup | first | ready for review | done | done |
 | `001-design-system` | Design system | first | ready for review | ready for review | ready for review |
 | `002-library-scan` | Library scan and database | first | ready for review | ready for review | ready for review |
 | `003-names-and-tags` | Track names and tags | first | ready for review | ready for review | ready for review |
