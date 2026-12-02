@@ -3,6 +3,7 @@
 pub mod db;
 pub mod events;
 pub mod formats;
+pub mod junk_tags;
 pub mod limits;
 pub mod logging;
 pub mod name_rules;
