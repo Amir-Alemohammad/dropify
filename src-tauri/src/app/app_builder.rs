@@ -1,7 +1,10 @@
+use std::sync::Arc;
+
 use tauri::{Builder, Manager, Wry};
 
 use super::{AppState, Logger};
 use crate::commands;
+use crate::events::EventEmitter;
 use crate::paths::AppPaths;
 use crate::settings::SettingsStore;
 
@@ -21,7 +24,11 @@ impl AppBuilder {
                 paths.ensure_dirs()?;
                 app.manage(Logger::init(&paths)?);
                 let settings = SettingsStore::load(&paths);
-                app.manage(AppState::new(paths, settings));
+                app.manage(AppState::new(
+                    paths,
+                    settings,
+                    EventEmitter::new(Arc::new(app.handle().clone())),
+                ));
                 Ok(())
             })
             .invoke_handler(tauri::generate_handler![

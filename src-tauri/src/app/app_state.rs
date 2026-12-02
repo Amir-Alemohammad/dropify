@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use crate::events::EventEmitter;
 use crate::paths::AppPaths;
 use crate::settings::SettingsStore;
 
@@ -8,13 +9,15 @@ use crate::settings::SettingsStore;
 pub struct AppState {
     pub paths: AppPaths,
     pub settings: Arc<SettingsStore>,
+    pub events: Arc<EventEmitter>,
 }
 
 impl AppState {
-    pub fn new(paths: AppPaths, settings: SettingsStore) -> Self {
+    pub fn new(paths: AppPaths, settings: SettingsStore, events: EventEmitter) -> Self {
         Self {
             paths,
             settings: Arc::new(settings),
+            events: Arc::new(events),
         }
     }
 }

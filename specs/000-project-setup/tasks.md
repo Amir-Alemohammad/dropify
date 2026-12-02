@@ -13,7 +13,7 @@ Plan: [plan.md](plan.md). Tags: `[assistant]` done by the assistant, `[owner]` d
 - [ ] [assistant] Task 2: Core module skeleton, AppPaths and AppBuilder (AC-000-2)
 - [ ] [assistant] Task 3: AppError, shared types export and the app_version command (AC-000-3, AC-000-5)
 - [ ] [assistant] Task 4: Logging and SettingsStore (AC-000-6)
-- [ ] [assistant] Task 5: Empty shell UI, EventEmitter and memory baseline (AC-000-1)
+- [x] [assistant] Task 5: Empty shell UI, EventEmitter and memory baseline (AC-000-1)
 - [ ] [assistant] Task 6: Audio test fixtures (used by specs 002, 003, 005)
 - [ ] [assistant] Task 7: README developer section
 
@@ -24,4 +24,4 @@ Plan: [plan.md](plan.md). Tags: `[assistant]` done by the assistant, `[owner]` d
 
 ## Notes
 
-- Idle memory baseline of the empty app (filled in by Task 5):
+- Idle memory baseline of the empty app (Task 5, `pnpm dev` debug build, about 2.5 minutes after launch, Ubuntu, WebKitGTK): `dropify` core RSS 158 MB, WebKitWebProcess RSS 196 MB, WebKitNetworkProcess RSS 55 MB (about 409 MB total). Dev mode (debug Rust build, Vite dev server) is not representative of a release build; re-measure with `pnpm build` for the real P4 figure.
