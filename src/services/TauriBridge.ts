@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 
 import { INTERNAL_ERROR_CODE } from "../constants/errors";
@@ -17,6 +17,11 @@ export class TauriBridge {
   /** Subscribes to a core event; resolves to the function that unsubscribes. */
   static async listen<T>(event: string, handler: (payload: T) => void): Promise<() => void> {
     return listen<T>(event, (message) => handler(message.payload));
+  }
+
+  /** URL the webview can load for a file inside the asset protocol scope (the cover cache). */
+  static assetUrl(path: string): string {
+    return convertFileSrc(path);
   }
 
   private static toPayload(failure: unknown): AppErrorPayload {

@@ -40,3 +40,19 @@ export interface BidiTextProps {
   as?: BidiTextTag;
   className?: string;
 }
+
+/** sm = queue item (34 px), md = track row (40 px), lg = now playing (52 px), artist = fluid circle. */
+export type CoverSize = "sm" | "md" | "lg" | "artist";
+
+export interface CoverProps {
+  /** Absolute path of a cached cover image; the generated gradient shows without it or if it fails to load. */
+  coverPath?: string;
+  /** Text the fallback gradient and initials come from (artist, or title when there is no artist). */
+  label: string;
+  size: CoverSize;
+}
+
+export interface CoverGradient {
+  from: string;
+  to: string;
+}

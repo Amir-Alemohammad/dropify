@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const invokeMock = vi.hoisted(() => vi.fn());
+const convertFileSrcMock = vi.hoisted(() => vi.fn());
 const listenMock = vi.hoisted(() => vi.fn());
 
-vi.mock("@tauri-apps/api/core", () => ({ invoke: invokeMock }));
+vi.mock("@tauri-apps/api/core", () => ({ invoke: invokeMock, convertFileSrc: convertFileSrcMock }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: listenMock }));
 
 import { TauriBridge } from "../TauriBridge";
@@ -59,5 +60,13 @@ describe("TauriBridge.listen", () => {
     expect(handler).toHaveBeenCalledWith(42);
     stop();
     expect(unlisten).toHaveBeenCalledOnce();
+  });
+});
+
+describe("TauriBridge.assetUrl", () => {
+  it("converts a file path with convertFileSrc", () => {
+    convertFileSrcMock.mockReturnValue("asset://localhost/x");
+    expect(TauriBridge.assetUrl("/home/u/.cache/dropify/covers/a.jpg")).toBe("asset://localhost/x");
+    expect(convertFileSrcMock).toHaveBeenCalledWith("/home/u/.cache/dropify/covers/a.jpg");
   });
 });

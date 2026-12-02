@@ -9,6 +9,7 @@ import "./styles/base.css";
 import "./styles/typography.css";
 import "./styles/bidi-text.css";
 import "./styles/icon.css";
+import "./styles/cover.css";
 import "./styles/layout.css";
 import "./styles/sidebar.css";
 import "./styles/player-bar.css";
