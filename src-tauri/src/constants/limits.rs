@@ -16,3 +16,5 @@ pub const SCAN_BATCH_FILES: usize = 200;
 pub const COVER_SIZE_PX: u32 = 256;
 /// JPEG quality (1-100) of a cached cover thumbnail.
 pub const COVER_JPEG_QUALITY: u8 = 85;
+/// Neutral dark background that transparent cover pixels are composited onto.
+pub const COVER_BACKGROUND_RGB: [u8; 3] = [24, 24, 24];

@@ -100,5 +100,6 @@ pub fn copy_fixture(name: &str, dest: &Path) {
     std::fs::copy(fixture(name), dest).unwrap();
 }
 
+pub mod embedded_picture;
 pub mod fake_clock;
 pub mod fake_metadata_source;

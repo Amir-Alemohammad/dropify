@@ -198,28 +198,34 @@ fn copies_file_fields_and_uses_placeholders_for_later_specs() {
 }
 
 #[test]
-fn cover_path_is_set_only_when_the_cached_file_exists() {
+fn cover_path_needs_both_the_flag_and_the_cached_file() {
     let dir = tempfile::TempDir::new().unwrap();
     let cache = CoverCache::new(dir.path());
-    let r = TrackRow {
-        has_cover: true,
-        ..row()
+    let cover_path = |has_cover: bool| {
+        let r = TrackRow {
+            has_cover,
+            fingerprint: "abc-123".into(),
+            ..row()
+        };
+        TrackMapper::to_track(&r, NOW, None, &cache).cover_path
     };
-    assert_eq!(
-        TrackMapper::to_track(&r, NOW, None, &cache).cover_path,
-        None
-    );
-    let file = cache.path_for("fp");
+    assert_eq!(cover_path(true), None, "flag set, no file");
+    assert_eq!(cover_path(false), None, "no flag, no file");
+    let file = cache.path_for("abc-123");
     std::fs::create_dir_all(file.parent().unwrap()).unwrap();
     std::fs::write(&file, b"jpg").unwrap();
-    let track = TrackMapper::to_track(&r, NOW, None, &cache);
-    assert_eq!(track.cover_path, Some(file.to_string_lossy().into_owned()));
-    let no_cover = TrackRow {
-        has_cover: false,
+    assert_eq!(cover_path(true), Some(file.to_string_lossy().into_owned()));
+    assert_eq!(cover_path(false), None, "file but no flag");
+}
+
+#[test]
+fn unsafe_fingerprint_gives_no_cover_path() {
+    let dir = tempfile::TempDir::new().unwrap();
+    let r = TrackRow {
+        has_cover: true,
+        fingerprint: "../x".into(),
         ..row()
     };
-    assert_eq!(
-        TrackMapper::to_track(&no_cover, NOW, None, &cache).cover_path,
-        None
-    );
+    let track = TrackMapper::to_track(&r, NOW, None, &CoverCache::new(dir.path()));
+    assert_eq!(track.cover_path, None);
 }

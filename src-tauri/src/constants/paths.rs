@@ -27,4 +27,4 @@ pub const DEFAULT_WATCHED_SUBPATH: &str = "Downloads/Telegram Desktop";
 /// Folder under the cache directory that holds cover thumbnails.
 pub const COVERS_DIR_NAME: &str = "covers";
 pub const COVER_EXTENSION: &str = "jpg";
-pub const COVER_TEMP_EXTENSION: &str = "jpg.tmp";
+pub const COVER_TEMP_EXTENSION: &str = "tmp";

@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use common::embedded_picture::{embed_picture, garbage_picture};
 use common::fake_clock::FakeClock;
 use common::fake_metadata_source::FakeMetadataSource;
 use common::{copy_fixture, fixture};
@@ -466,4 +467,28 @@ fn scan_with_a_cover_cache_writes_the_cover_for_cover_m4a() {
         .unwrap()
         .count();
     assert_eq!(covers, 1);
+}
+
+#[test]
+fn a_cover_that_cannot_be_cached_still_adds_the_track() {
+    let h = Harness::new();
+    let cache_dir = TempDir::new().unwrap();
+    let cache = Arc::new(CoverCache::new(cache_dir.path()));
+    let reader = Arc::new(TagReader::new(Arc::new(KnownArtists::new(Vec::new()))));
+    let limits = ScanLimits {
+        min_bytes: 1,
+        ..ScanLimits::default()
+    };
+    let scanner = LibraryScanner::new(h.db.clone(), reader, limits).with_cover_cache(cache.clone());
+    h.add("tone-cbr.mp3", "broken-cover.mp3");
+    embed_picture(&h.path("broken-cover.mp3"), garbage_picture());
+    let report = scanner.scan(h.root(), |_, _| {}).unwrap();
+    assert_eq!(report.added, 1);
+    let row = h
+        .repo
+        .find_by_rel_path("broken-cover.mp3")
+        .unwrap()
+        .unwrap();
+    assert!(row.has_cover);
+    assert!(cache.existing(&row.fingerprint).is_none());
 }
