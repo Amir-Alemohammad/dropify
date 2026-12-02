@@ -83,12 +83,12 @@
 - Modify: `src-tauri/src/app/app_builder.rs`, `src-tauri/src/app/app_state.rs`
 
 **Interfaces:**
-- Produces: `Logger::init` writes to `state_dir()/dropify.log`, daily rotation, keeps 7 files (FR-000-6), first line `Dropify <version> starting`. `SettingsStore::load(paths) -> SettingsStore` (defaults from `docs/design/interfaces.md`: watched folder `~/Downloads/Telegram Desktop`, theme System, keep playing true, notify new downloads true, notify now playing false, tray true, inhibit suspend true), `get() -> Settings`, `update(Settings) -> Result<Settings, AppError>` (atomic write: temp file then rename). Commands `get_settings`, `update_settings`; event `settings:changed`.
+- Produces: `Logger::init` writes to `state_dir()/dropify.YYYY-MM-DD.log`, daily rotation, keeps 7 files (FR-000-6), first line `Dropify <version> starting`. `SettingsStore::load(paths) -> SettingsStore` (defaults from `docs/design/interfaces.md`: watched folder `~/Downloads/Telegram Desktop`, theme System, keep playing true, notify new downloads true, notify now playing false, tray true, inhibit suspend true), `get() -> Settings`, `update(Settings) -> Result<Settings, AppError>` (atomic write: temp file then rename). Commands `get_settings`, `update_settings`; event `settings:changed`.
 
 - [ ] **Step 1:** Write `tests/settings_store.rs` (missing file gives defaults; update persists and reloads; a corrupt TOML file is renamed to `settings.toml.bad` and defaults are used) and `tests/logger.rs` (after `init` in a temp state dir, the log file exists and its first line contains the version).
 - [ ] **Step 2:** Run each test file alone: FAIL.
 - [ ] **Step 3:** Implement `Logger`, `SettingsStore`, the two commands and `SettingsService`.
-- [ ] **Step 4:** Run each test file alone: PASS. Start the app and confirm `~/.local/state/dropify/dropify.log` has the start line (AC-000-6).
+- [ ] **Step 4:** Run each test file alone: PASS. Start the app and confirm `~/.local/state/dropify/dropify.YYYY-MM-DD.log` has the start line (AC-000-6).
 - [ ] **Step 5:** Commit `feat(core): logging and settings store`.
 
 ### Task 5: Empty shell UI, EventEmitter and memory baseline

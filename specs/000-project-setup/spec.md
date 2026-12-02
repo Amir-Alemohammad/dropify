@@ -53,7 +53,7 @@ First release. Every other spec builds on it.
   ```
 - FR-000-4: Types sent between core and UI are defined once in Rust (`types/`) and generated into TypeScript (`src/types/generated/`) with `ts-rs` (proposed), so the two sides cannot drift.
 - FR-000-5: Every Tauri command returns `Result<T, AppError>`. `AppError` has a stable `code` and a plain-English `message` the UI can show.
-- FR-000-6: The core logs with `tracing` to `$XDG_STATE_HOME/dropify/dropify.log` (default `~/.local/state/dropify/dropify.log`), rotated daily, 7 files kept (proposed). Logs never contain more than file names and paths inside the watched folder.
+- FR-000-6: The core logs with `tracing` to `$XDG_STATE_HOME/dropify/dropify.YYYY-MM-DD.log` (default `~/.local/state/dropify/dropify.YYYY-MM-DD.log`), rotated daily, 7 files kept (proposed). Logs never contain more than file names and paths inside the watched folder.
 - FR-000-7: Developer commands (in `package.json` scripts and documented in `README.md`):
   - `pnpm tauri dev`: run the app with hot reload.
   - `pnpm lint`: ESLint + Prettier check for the UI; `cargo clippy -- -D warnings` and `cargo fmt --check` for the core.
@@ -87,7 +87,7 @@ First release. Every other spec builds on it.
 - AC-000-3: Changing a field of a shared Rust type and running the type generator changes the matching file in `src/types/generated/`.
 - AC-000-4: `cargo clippy -- -D warnings`, `cargo fmt --check` and `pnpm lint` all pass on the empty project.
 - AC-000-5: A sample command `app_version` returns the version from `Cargo.toml`, and the UI shows it in the settings or about area.
-- AC-000-6: After the app starts, `~/.local/state/dropify/dropify.log` contains a start line with the version.
+- AC-000-6: After the app starts, `~/.local/state/dropify/dropify.YYYY-MM-DD.log` contains a start line with the version.
 
 ## Open questions
 
