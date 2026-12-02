@@ -56,7 +56,7 @@ pnpm lint:rust   # types:check, clippy (warnings are errors) and cargo fmt --che
 pnpm types       # regenerate the shared TypeScript types in src/types/generated/
 ```
 
-Run tests one file at a time. The whole suite is never run at once: this machine is memory-limited and a full or parallel run exhausts RAM (one test file at a time; never the whole suite). Cargo builds are capped at 4 jobs in `.cargo/config.toml`.
+Run tests one file at a time. The whole suite is never run at once: this machine is memory-limited and a full or parallel run exhausts RAM (one test file at a time; never the whole suite). Cargo builds are capped at 2 jobs in `.cargo/config.toml`.
 
 ```
 # one Rust test file (files are in src-tauri/tests/)
