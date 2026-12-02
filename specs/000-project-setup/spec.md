@@ -57,7 +57,7 @@ First release. Every other spec builds on it.
 - FR-000-7: Developer commands (in `package.json` scripts and documented in `README.md`):
   - `pnpm tauri dev`: run the app with hot reload.
   - `pnpm lint`: ESLint + Prettier check for the UI; `cargo clippy -- -D warnings` and `cargo fmt --check` for the core.
-  - `pnpm test:ui <file>` and `cargo test --test <name> -- --test-threads=1`: run one test file. No script runs the whole suite (P10).
+  - `pnpm vitest run <file> --no-file-parallelism` and `cargo test --test <name> -- --test-threads=1`: run one test file. No script runs the whole suite (P10).
 - FR-000-8: Rust edition 2021 (or newer if stable), pinned in `rust-toolchain.toml`. Node and pnpm versions are pinned in `package.json` (`engines`, `packageManager`).
 - FR-000-9: `.gitignore` excludes `node_modules/`, `dist/`, `src-tauri/target/` and any local database or log files.
 - FR-000-10: The window opens at 1200 x 760 px, minimum 400 x 600 px, titled "Dropify", with the system title bar (proposed; a custom title bar is a later option).

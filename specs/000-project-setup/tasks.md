@@ -20,7 +20,7 @@ Plan: [plan.md](plan.md). Tags: `[assistant]` done by the assistant, `[owner]` d
 ## Review
 
 - [ ] [owner] Run `pnpm dev` and see the empty Dropify window with its version shown (AC-000-1, AC-000-5)
-- [ ] [owner] Check `~/.local/state/dropify/dropify.log` exists after a start (AC-000-6)
+- [ ] [owner] Check `~/.local/state/dropify/dropify.YYYY-MM-DD.log` exists after a start (AC-000-6)
 
 ## Notes
 

@@ -37,7 +37,7 @@
 - Modify: `.gitignore` (already ignores `node_modules/`, `dist/`, `src-tauri/target/`, `src-tauri/gen/`, `*.db`, `*.log`)
 
 **Interfaces:**
-- Produces: scripts `dev` (`tauri dev`), `build` (`tauri build`), `lint` (`eslint . && prettier --check . && tsc --noEmit`), `lint:rust` (`cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings && cargo fmt --manifest-path src-tauri/Cargo.toml --check`), `test:ui` (`vitest run --no-file-parallelism`, always called with one file), `types` (`cargo test --manifest-path src-tauri/Cargo.toml --test export_types -- --test-threads=1`).
+- Produces: scripts `dev` (`tauri dev`), `build` (`tauri build`), `lint` (`eslint . && prettier --check . && tsc --noEmit`), `lint:rust` (`cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings && cargo fmt --manifest-path src-tauri/Cargo.toml --check`), `types` (`cargo test --manifest-path src-tauri/Cargo.toml --test export_types -- --test-threads=1`).
 - Window config (FR-000-10): title `Dropify`, 1200 x 760, min 400 x 600, system decorations.
 
 - [ ] **Step 1:** Scaffold with `pnpm create tauri-app` settings equivalent to React + TypeScript + Vite, then move files to the layout above; pin every dependency to an exact version at least two weeks old (no `^` or `~`).
