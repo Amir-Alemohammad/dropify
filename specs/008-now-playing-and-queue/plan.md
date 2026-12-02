@@ -19,6 +19,10 @@
 - Shortcuts are ignored while focus is in a text field.
 - Tests one file at a time (P10).
 
+### Carried from spec 001
+
+- The overlay queue drawer at 1100 px and below needs Escape-to-close and focus handling.
+
 ## Review Focus
 
 1. **Seek drag versus position events:** no flicker or jump-back while 4 position events per second arrive during a drag (Task 2).

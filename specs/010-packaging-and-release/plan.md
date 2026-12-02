@@ -21,6 +21,10 @@
 - Installing with `sudo apt` is done by the owner (the assistant shows the command).
 - Tests one file at a time (P10).
 
+### Carried from spec 001
+
+- The bundle has no `.ico`/`.icns` while `targets` is "all".
+
 ## Review Focus
 
 1. **Open With outside the watched folder:** the file plays and is not added to the library (Task 2).
