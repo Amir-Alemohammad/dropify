@@ -1,6 +1,7 @@
 import { THEME_ATTRIBUTE, THEME_DARK, THEME_LIGHT } from "../constants/theme";
 import type { ThemeChoice } from "../types/generated/ThemeChoice";
 import type { ThemeSource } from "../types/theme";
+import { assertNever } from "../utils/assertNever";
 
 /** Keeps the root element's `data-theme` in line with the saved theme choice. */
 export class ThemeController {
@@ -18,15 +19,36 @@ export class ThemeController {
       case "Dark":
         this.root.setAttribute(THEME_ATTRIBUTE, THEME_DARK);
         break;
-      default:
+      case "System":
         this.root.removeAttribute(THEME_ATTRIBUTE);
+        break;
+      default:
+        return assertNever(choice);
     }
   }
 
-  /** Applies the saved choice, then follows changes; resolves to the function that stops following. */
+  /**
+   * Applies the saved choice, then follows changes; resolves to the function that stops following.
+   * Never rejects: on failure it logs and falls back to System so the app stays usable.
+   */
   async start(): Promise<() => void> {
-    const unsubscribe = await this.source.onThemeChanged((choice) => this.apply(choice));
-    this.apply(await this.source.loadTheme());
+    let changed = false;
+    let unsubscribe = () => {};
+    try {
+      unsubscribe = await this.source.onThemeChanged((choice) => {
+        changed = true;
+        this.apply(choice);
+      });
+      const saved = await this.source.loadTheme();
+      if (!changed) {
+        this.apply(saved);
+      }
+    } catch (failure) {
+      console.error("Theme could not be loaded; following the system theme.", failure);
+      if (!changed) {
+        this.apply("System");
+      }
+    }
     return unsubscribe;
   }
 }
