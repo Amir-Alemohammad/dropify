@@ -11,7 +11,7 @@ fi
 
 OUT="$1"
 SHORT_SECONDS=3
-LONG_SECONDS=30
+LONG_SECONDS=150
 BITEXACT=(-fflags +bitexact -flags:a +bitexact -map_metadata -1)
 WORK_DIR="$(mktemp -d)"
 trap 'rm -rf "$WORK_DIR"' EXIT
@@ -31,7 +31,7 @@ tone() {
 }
 
 tone "$SHORT_SECONDS" "$OUT/tone-cbr.mp3" -c:a libmp3lame -b:a 128k
-tone "$LONG_SECONDS" "$OUT/tone-vbr.mp3" -c:a libmp3lame -q:a 4
+tone "$LONG_SECONDS" "$OUT/tone-vbr.mp3" -c:a libmp3lame -q:a 9 -ac 1 -ar 22050
 tone "$SHORT_SECONDS" "$OUT/tone.m4a" -c:a aac -b:a 64k
 tone "$SHORT_SECONDS" "$OUT/tone.flac" -c:a flac
 tone "$SHORT_SECONDS" "$OUT/tone.ogg" -c:a libvorbis -q:a 2

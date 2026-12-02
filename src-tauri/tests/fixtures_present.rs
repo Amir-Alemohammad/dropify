@@ -2,7 +2,7 @@ use std::fs;
 use std::path::PathBuf;
 
 const DEFAULT_LIMIT: u64 = 100 * 1024;
-const VBR_LIMIT: u64 = 300 * 1024;
+const VBR_LIMIT: u64 = 1024 * 1024;
 const TRUNCATED_SIZE: u64 = 10 * 1024;
 
 const FIXTURES: &[(&str, u64)] = &[

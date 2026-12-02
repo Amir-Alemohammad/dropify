@@ -5,7 +5,7 @@ Small generated files in `audio/`, used by the Rust tests. All tones are 440 Hz 
 | File | Purpose |
 |---|---|
 | `tone-cbr.mp3` | 3 s MP3, constant 128k |
-| `tone-vbr.mp3` | 30 s MP3, VBR q4, for seek tests |
+| `tone-vbr.mp3` | 150 s MP3, VBR q9 mono 22 kHz, for seek tests (past 2:00) |
 | `tone.m4a` | 3 s AAC in M4A |
 | `tone.flac` | 3 s FLAC |
 | `tone.ogg` | 3 s OGG Vorbis |
