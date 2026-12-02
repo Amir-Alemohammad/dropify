@@ -1,22 +1,14 @@
+mod common;
+
 use std::fs;
 use std::os::unix::fs::symlink;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
+use common::{copy_fixture, fixture};
 use dropify_lib::library::FolderWalker;
 use dropify_lib::types::{AudioFormat, ScanLimits};
 
 const LOWERED_MIN_BYTES: u64 = 1024;
-
-fn fixture(name: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/fixtures/audio")
-        .join(name)
-}
-
-fn copy_fixture(name: &str, dest: &Path) {
-    fs::create_dir_all(dest.parent().unwrap()).unwrap();
-    fs::copy(fixture(name), dest).unwrap();
-}
 
 fn walker(root: &Path) -> FolderWalker {
     let limits = ScanLimits {

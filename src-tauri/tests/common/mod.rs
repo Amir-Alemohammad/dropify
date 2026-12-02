@@ -86,3 +86,16 @@ impl Drop for TempHome {
         let _ = std::fs::remove_dir_all(&self.root);
     }
 }
+
+/// Path of a file under `tests/fixtures/audio/`.
+pub fn fixture(name: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/audio")
+        .join(name)
+}
+
+/// Copies a fixture to `dest`, creating parent folders.
+pub fn copy_fixture(name: &str, dest: &Path) {
+    std::fs::create_dir_all(dest.parent().unwrap()).unwrap();
+    std::fs::copy(fixture(name), dest).unwrap();
+}
