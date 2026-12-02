@@ -50,6 +50,8 @@ impl TrackMapper {
         )
     }
 
+    /// A `None` artist reports `FileName` (there is no "none" source); the UI checks
+    /// `artist` first.
     fn pick_artist(row: &TrackRow) -> (Option<String>, NameSource) {
         Self::pick(
             [

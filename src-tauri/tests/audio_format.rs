@@ -29,3 +29,16 @@ fn unsupported_extensions_give_none() {
         assert_eq!(AudioFormat::from_extension(extension), None);
     }
 }
+
+#[test]
+fn db_string_round_trips_for_every_format() {
+    for format in [
+        AudioFormat::Mp3,
+        AudioFormat::M4a,
+        AudioFormat::Flac,
+        AudioFormat::OggVorbis,
+        AudioFormat::Wav,
+    ] {
+        assert_eq!(AudioFormat::from_db_str(format.as_db_str()), Some(format));
+    }
+}

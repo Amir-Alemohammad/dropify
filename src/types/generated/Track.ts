@@ -22,7 +22,11 @@ title: string | null, title_source: NameSource,
 /**
  * Display artist after the rule.
  */
-artist: string | null, artist_source: NameSource, album: string | null, 
+artist: string | null, 
+/**
+ * A `None` artist reports `FileName`; the UI checks `artist` first.
+ */
+artist_source: NameSource, album: string | null, 
 /**
  * Absolute path in the cover cache.
  */

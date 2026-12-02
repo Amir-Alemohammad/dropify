@@ -26,7 +26,7 @@ impl AudioFormat {
         }
     }
 
-    /// Stable lowercase name stored in the database.
+    /// Stable lowercase name stored in the database. Equal to the file extension on purpose.
     pub fn as_db_str(self) -> &'static str {
         match self {
             Self::Mp3 => "mp3",

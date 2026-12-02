@@ -52,19 +52,20 @@ impl TrackRepository {
         })
     }
 
-    /// Refreshes the file fields and tag values of a changed file. Overrides are kept.
+    /// Refreshes the file fields, fingerprint and tag values of a changed file. Overrides are kept.
     pub fn update_file(
         &self,
         id: TrackId,
         entry: &FileEntry,
+        fingerprint: &str,
         meta: &TrackMetadata,
     ) -> Result<(), AppError> {
         self.db.with_conn(|conn| {
             conn.execute(
                 "UPDATE tracks SET size = ?1, file_modified_at = ?2, format = ?3, \
                  duration_ms = ?4, bitrate = ?5, tag_title = ?6, tag_artist = ?7, \
-                 tag_album = ?8, has_cover = ?9, guessed_title = ?10, guessed_artist = ?11 \
-                 WHERE id = ?12",
+                 tag_album = ?8, has_cover = ?9, guessed_title = ?10, guessed_artist = ?11, \
+                 fingerprint = ?12 WHERE id = ?13",
                 params![
                     entry.size as i64,
                     entry.modified_at,
@@ -77,6 +78,7 @@ impl TrackRepository {
                     meta.has_cover,
                     meta.guessed_title,
                     meta.guessed_artist,
+                    fingerprint,
                     id.0,
                 ],
             )?;

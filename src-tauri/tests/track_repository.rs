@@ -88,7 +88,7 @@ fn update_file_replaces_file_and_tag_fields_but_keeps_first_seen() {
         ..TrackMetadata::default()
     };
 
-    repo.update_file(id, &entry("song.mp3", 777), &changed)
+    repo.update_file(id, &entry("song.mp3", 777), "fp1", &changed)
         .unwrap();
 
     let row = repo.get(id).unwrap().unwrap();
@@ -223,4 +223,18 @@ fn overrides_are_joined_into_the_row() {
 
     assert_eq!(row.override_title.as_deref(), Some("T"));
     assert_eq!(row.override_artist.as_deref(), Some("A"));
+}
+
+#[test]
+fn update_file_stores_the_new_fingerprint() {
+    let (_db, repo) = setup();
+    let id = insert(&repo, "song.mp3", "old");
+
+    repo.update_file(id, &entry("song.mp3", 500), "new", &metadata())
+        .unwrap();
+    mark_missing_at(&repo, id, NOW + 1);
+
+    let found = repo.find_missing_by_fingerprint("new").unwrap();
+    assert_eq!(found.iter().map(|r| r.id).collect::<Vec<_>>(), vec![id]);
+    assert!(repo.find_missing_by_fingerprint("old").unwrap().is_empty());
 }

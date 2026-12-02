@@ -19,6 +19,7 @@ pub struct Track {
     pub title_source: NameSource,
     /// Display artist after the rule.
     pub artist: Option<String>,
+    /// A `None` artist reports `FileName`; the UI checks `artist` first.
     pub artist_source: NameSource,
     pub album: Option<String>,
     /// Absolute path in the cover cache.
