@@ -23,6 +23,12 @@ pub enum AppError {
     Internal(String),
 }
 
+impl From<rusqlite::Error> for AppError {
+    fn from(error: rusqlite::Error) -> Self {
+        Self::Database(error.to_string())
+    }
+}
+
 impl AppError {
     /// Stable snake_case identifier the UI switches on.
     pub fn code(&self) -> &'static str {
