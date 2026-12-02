@@ -255,3 +255,26 @@ fn years_are_not_track_numbers() {
 fn persian_digit_only_name_has_no_guess() {
     assert_eq!(parse("۲۴۱۸۲۶۵۴۵۲.mp3"), expect(None, None));
 }
+
+#[test]
+fn leading_decimals_are_kept() {
+    assert_eq!(parse("2.5 Remix.mp3"), expect(None, Some("2.5 Remix")));
+    assert_eq!(parse("1.5x.mp3"), expect(None, Some("1.5x")));
+    assert_eq!(parse("3.14 Pi.mp3"), expect(None, Some("3.14 Pi")));
+}
+
+#[test]
+fn other_bracketed_markers_are_cut() {
+    assert_eq!(
+        parse("Example - Terror (Official Audio).mp3"),
+        expect(Some("Example"), Some("Terror"))
+    );
+    assert_eq!(
+        parse("Example - Terror [Lyric Video].mp3"),
+        expect(Some("Example"), Some("Terror"))
+    );
+    assert_eq!(
+        parse("Example - Terror (Audio).mp3"),
+        expect(Some("Example"), Some("Terror"))
+    );
+}

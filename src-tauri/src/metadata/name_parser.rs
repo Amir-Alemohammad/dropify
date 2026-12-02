@@ -90,7 +90,7 @@ impl NameParser {
     /// Step 5.
     fn remove_leading_ids(&self, name: &str) -> String {
         let name = self.patterns.leading_message_id.replace(name, "");
-        let name = self.patterns.leading_track_number.replace(&name, "");
+        let name = self.patterns.leading_track_number.replace(&name, "$1");
         self.patterns
             .leading_channel_handle
             .replace(&name, "")
