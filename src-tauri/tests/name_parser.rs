@@ -234,7 +234,13 @@ fn leading_track_number_with_dash_or_dot_is_removed() {
         expect(Some("Example"), Some("Terror"))
     );
     assert_eq!(parse("Example"), expect(None, Some("Terror")));
-    assert_eq!(parse("Example"), expect(None, Some("Terror")));
+    assert_eq!(parse("01- Terror.mp3"), expect(None, Some("Terror")));
+}
+
+#[test]
+fn number_joined_by_a_bare_dash_is_kept() {
+    assert_eq!(parse("Example"), expect(None, Some("Example")));
+    assert_eq!(parse("50-Cent.mp3"), expect(None, Some("50-Cent")));
 }
 
 #[test]

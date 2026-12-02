@@ -14,7 +14,7 @@ pub const BRACKET_ID: &str = r"[\s_]*\[(?:[A-Za-z0-9_-]{11}|\d{6,})\]";
 /// Leading Telegram message id with underscore (step 5).
 pub const LEADING_MESSAGE_ID: &str = r"^\d{6,}_";
 /// Leading track number "01. " (step 5).
-pub const LEADING_TRACK_NUMBER: &str = r"^\d{1,3}\s*[-.]\s*";
+pub const LEADING_TRACK_NUMBER: &str = r"^\d{1,3}(?:\s+-\s+|-\s+|\.\s*)";
 /// Leading channel handle "Example - " (step 5).
 pub const LEADING_CHANNEL_HANDLE: &str = r"^@\w+\s*-\s*";
 /// Trailing "-" plus six or more digits (step 6).
