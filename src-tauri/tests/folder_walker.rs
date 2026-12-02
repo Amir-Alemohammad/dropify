@@ -123,10 +123,27 @@ fn symlink_outside_the_root_is_skipped_and_inside_is_listed_once() {
     symlink(root.join("real.wav"), root.join("alias.wav")).unwrap();
     symlink(root, root.join("loop")).unwrap();
 
-    // The file and its in-root alias are one file: listed exactly once, under either name.
-    let listed = rel_paths(root);
-    assert_eq!(listed.len(), 1, "{listed:?}");
-    assert!(listed[0] == "real.wav" || listed[0] == "alias.wav");
+    assert_eq!(rel_paths(root), ["real.wav"]);
+}
+
+#[test]
+fn real_path_wins_when_the_alias_sorts_after_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    copy_fixture("tone.wav", &root.join("a-real.wav"));
+    symlink(root.join("a-real.wav"), root.join("z-alias.wav")).unwrap();
+
+    assert_eq!(rel_paths(root), ["a-real.wav"]);
+}
+
+#[test]
+fn alias_is_listed_when_its_target_is_out_of_reach() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    copy_fixture("tone.wav", &root.join("a/b/c/deep.wav"));
+    symlink(root.join("a/b/c/deep.wav"), root.join("alias.wav")).unwrap();
+
+    assert_eq!(rel_paths(root), ["alias.wav"]);
 }
 
 #[test]

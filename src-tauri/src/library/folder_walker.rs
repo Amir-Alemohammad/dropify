@@ -8,6 +8,13 @@ use super::ogg_probe::OggProbe;
 use crate::errors::AppError;
 use crate::types::{AudioFormat, FileEntry, ScanLimits};
 
+/// A walked file plus what is needed to drop duplicates reached through symlinks.
+struct Candidate {
+    entry: FileEntry,
+    canonical: PathBuf,
+    is_alias: bool,
+}
+
 /// Lists the audio files under a watched folder. Read-only: never changes anything on disk.
 pub struct FolderWalker {
     root: PathBuf,
@@ -28,8 +35,7 @@ impl FolderWalker {
             .root
             .canonicalize()
             .map_err(|e| AppError::Folder(format!("{}: {e}", self.root.display())))?;
-        let mut seen = HashSet::new();
-        let mut entries = Vec::new();
+        let mut candidates = Vec::new();
         // A file in the Nth folder level sits at walkdir depth N + 1.
         let walker = WalkDir::new(&self.root)
             .follow_links(true)
@@ -44,27 +50,40 @@ impl FolderWalker {
             if !dir_entry.file_type().is_file() {
                 continue;
             }
-            if let Some(entry) = self.to_entry(&dir_entry, &canonical_root, &mut seen) {
-                entries.push(entry);
+            if let Some(candidate) = self.to_candidate(&dir_entry, &canonical_root) {
+                candidates.push(candidate);
             }
         }
-        Ok(entries)
+        Ok(Self::dedupe(candidates))
+    }
+
+    /// One entry per real file: paths without symlinked components always win, and a symlink
+    /// alias is kept only when its target is not otherwise reached (first alias wins).
+    fn dedupe(candidates: Vec<Candidate>) -> Vec<FileEntry> {
+        let real: HashSet<PathBuf> = candidates
+            .iter()
+            .filter(|c| !c.is_alias)
+            .map(|c| c.canonical.clone())
+            .collect();
+        let mut aliased = HashSet::new();
+        candidates
+            .into_iter()
+            .filter(|c| {
+                !c.is_alias || (!real.contains(&c.canonical) && aliased.insert(c.canonical.clone()))
+            })
+            .map(|c| c.entry)
+            .collect()
     }
 
     fn is_hidden(entry: &DirEntry) -> bool {
         entry.depth() > 0 && entry.file_name().to_string_lossy().starts_with('.')
     }
 
-    fn to_entry(
-        &self,
-        dir_entry: &DirEntry,
-        canonical_root: &Path,
-        seen: &mut HashSet<PathBuf>,
-    ) -> Option<FileEntry> {
+    fn to_candidate(&self, dir_entry: &DirEntry, canonical_root: &Path) -> Option<Candidate> {
         let path = dir_entry.path();
         let format = AudioFormat::from_extension(path.extension()?.to_str()?)?;
         let canonical = path.canonicalize().ok()?;
-        if !canonical.starts_with(canonical_root) || !seen.insert(canonical) {
+        if !canonical.starts_with(canonical_root) {
             return None;
         }
         let metadata = dir_entry.metadata().ok()?;
@@ -74,12 +93,19 @@ impl FolderWalker {
         if format == AudioFormat::OggVorbis && OggProbe::is_opus(path) {
             return None;
         }
-        Some(FileEntry {
-            rel_path: self.rel_path(path)?,
+        let rel_path = self.rel_path(path)?;
+        let is_alias = canonical != canonical_root.join(&rel_path);
+        let entry = FileEntry {
+            rel_path,
             abs_path: path.to_path_buf(),
             size: metadata.len(),
             modified_at: Self::modified_ms(&metadata),
             format,
+        };
+        Some(Candidate {
+            entry,
+            canonical,
+            is_alias,
         })
     }
 
