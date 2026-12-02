@@ -25,6 +25,8 @@ rusqlite = { version = "=0.43.0", features = ["bundled"] }
 walkdir = "=2.5.0"
 regex = "=1.13.1"
 xxhash-rust = { version = "=0.8.21", features = ["xxh3"] }
+lofty = "=0.25.5"
+symphonia = { version = "=0.6.1", default-features = false, features = ["mp3", "aac", "isomp4", "flac", "vorbis", "ogg", "wav", "pcm"] }
 
 [dev-dependencies]
 tempfile = "=3.27.0"
