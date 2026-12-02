@@ -1,0 +1,92 @@
+use std::path::Path;
+
+use super::TrackRow;
+use crate::types::{NameSource, Track};
+
+/// Applies the display-name rule (ADR-0005) to turn a stored row into a [`Track`].
+pub struct TrackMapper;
+
+impl TrackMapper {
+    /// `previous_scan_at` is the last scan of the previous session (unix seconds); `None`
+    /// means no scan has ever finished, so nothing is new.
+    pub fn to_track(row: &TrackRow, _now: i64, previous_scan_at: Option<i64>) -> Track {
+        let file_name = Self::file_name(&row.rel_path);
+        let (title, title_source) = Self::pick_title(row, &file_name);
+        let (artist, artist_source) = Self::pick_artist(row);
+        let needs_tags = title_source == NameSource::FileName || artist.is_none();
+        Track {
+            id: row.id,
+            rel_path: row.rel_path.clone(),
+            file_name,
+            format: row.format,
+            duration_ms: row.duration_ms,
+            title,
+            title_source,
+            artist,
+            artist_source,
+            album: Self::usable(&row.tag_album),
+            cover_path: None,
+            first_seen_at: row.first_seen_at,
+            is_new: previous_scan_at.is_some_and(|at| row.first_seen_at > at),
+            needs_tags,
+            liked: false,
+            play_count: 0,
+            last_error: None,
+        }
+    }
+
+    fn pick_title(row: &TrackRow, file_name: &str) -> (Option<String>, NameSource) {
+        let stem = Path::new(file_name)
+            .file_stem()
+            .map(|s| s.to_string_lossy().into_owned())
+            .filter(|s| !s.trim().is_empty());
+        Self::pick(
+            [
+                (&row.override_title, NameSource::Override),
+                (&row.tag_title, NameSource::Tags),
+                (&row.guessed_title, NameSource::Guess),
+            ],
+            stem.map(|s| (s, NameSource::FileName)),
+        )
+    }
+
+    fn pick_artist(row: &TrackRow) -> (Option<String>, NameSource) {
+        Self::pick(
+            [
+                (&row.override_artist, NameSource::Override),
+                (&row.tag_artist, NameSource::Tags),
+                (&row.guessed_artist, NameSource::Guess),
+            ],
+            None,
+        )
+    }
+
+    /// First non-blank candidate wins; otherwise the fallback, or nothing sourced as a
+    /// file name (the source reported for a missing value).
+    fn pick(
+        candidates: [(&Option<String>, NameSource); 3],
+        fallback: Option<(String, NameSource)>,
+    ) -> (Option<String>, NameSource) {
+        for (value, source) in candidates {
+            if let Some(text) = Self::usable(value) {
+                return (Some(text), source);
+            }
+        }
+        match fallback {
+            Some((text, source)) => (Some(text), source),
+            None => (None, NameSource::FileName),
+        }
+    }
+
+    fn usable(value: &Option<String>) -> Option<String> {
+        value
+            .as_deref()
+            .map(str::trim)
+            .filter(|text| !text.is_empty())
+            .map(str::to_owned)
+    }
+
+    fn file_name(rel_path: &str) -> String {
+        rel_path.rsplit('/').next().unwrap_or(rel_path).to_owned()
+    }
+}

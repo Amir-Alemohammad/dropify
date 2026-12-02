@@ -1,0 +1,191 @@
+use dropify_lib::library::{TrackMapper, TrackRow};
+use dropify_lib::types::{AudioFormat, NameSource, TrackId};
+
+const NOW: i64 = 2_000;
+
+fn row() -> TrackRow {
+    TrackRow {
+        id: TrackId(7),
+        rel_path: "Sub/Artist - Song.mp3".into(),
+        size: 1,
+        file_modified_at: 0,
+        fingerprint: "fp".into(),
+        format: AudioFormat::Mp3,
+        duration_ms: 4_000,
+        bitrate: None,
+        tag_title: None,
+        tag_artist: None,
+        tag_album: None,
+        has_cover: false,
+        guessed_title: None,
+        guessed_artist: None,
+        override_title: None,
+        override_artist: None,
+        first_seen_at: 1_000,
+        missing_since: None,
+    }
+}
+
+fn some(text: &str) -> Option<String> {
+    Some(text.to_owned())
+}
+
+fn fully_named() -> TrackRow {
+    TrackRow {
+        override_title: some("O title"),
+        override_artist: some("O artist"),
+        tag_title: some("T title"),
+        tag_artist: some("T artist"),
+        guessed_title: some("G title"),
+        guessed_artist: some("G artist"),
+        ..row()
+    }
+}
+
+#[test]
+fn override_wins_over_tags_guess_and_file_name() {
+    let track = TrackMapper::to_track(&fully_named(), NOW, None);
+    assert_eq!(track.title.as_deref(), Some("O title"));
+    assert_eq!(track.title_source, NameSource::Override);
+    assert_eq!(track.artist.as_deref(), Some("O artist"));
+    assert_eq!(track.artist_source, NameSource::Override);
+    assert!(!track.needs_tags);
+}
+
+#[test]
+fn tags_win_over_guess_when_no_override() {
+    let r = TrackRow {
+        override_title: None,
+        override_artist: None,
+        ..fully_named()
+    };
+    let track = TrackMapper::to_track(&r, NOW, None);
+    assert_eq!(track.title.as_deref(), Some("T title"));
+    assert_eq!(track.title_source, NameSource::Tags);
+    assert_eq!(track.artist.as_deref(), Some("T artist"));
+    assert_eq!(track.artist_source, NameSource::Tags);
+}
+
+#[test]
+fn guess_wins_over_file_name_when_no_tags() {
+    let r = TrackRow {
+        tag_title: None,
+        tag_artist: None,
+        override_title: None,
+        override_artist: None,
+        ..fully_named()
+    };
+    let track = TrackMapper::to_track(&r, NOW, None);
+    assert_eq!(track.title.as_deref(), Some("G title"));
+    assert_eq!(track.title_source, NameSource::Guess);
+    assert_eq!(track.artist.as_deref(), Some("G artist"));
+    assert_eq!(track.artist_source, NameSource::Guess);
+    assert!(!track.needs_tags);
+}
+
+#[test]
+fn file_name_stem_is_the_last_title_fallback() {
+    let track = TrackMapper::to_track(&row(), NOW, None);
+    assert_eq!(track.file_name, "Artist - Song.mp3");
+    assert_eq!(track.title.as_deref(), Some("Artist - Song"));
+    assert_eq!(track.title_source, NameSource::FileName);
+}
+
+#[test]
+fn artist_has_no_file_name_fallback() {
+    let track = TrackMapper::to_track(&row(), NOW, None);
+    assert_eq!(track.artist, None);
+    assert_eq!(track.artist_source, NameSource::FileName);
+}
+
+#[test]
+fn empty_and_whitespace_fields_fall_through() {
+    let r = TrackRow {
+        override_title: some(""),
+        override_artist: some("   "),
+        tag_title: some("\t"),
+        tag_artist: some(""),
+        guessed_title: some("G title"),
+        guessed_artist: some("G artist"),
+        ..row()
+    };
+    let track = TrackMapper::to_track(&r, NOW, None);
+    assert_eq!(track.title.as_deref(), Some("G title"));
+    assert_eq!(track.title_source, NameSource::Guess);
+    assert_eq!(track.artist.as_deref(), Some("G artist"));
+    assert_eq!(track.artist_source, NameSource::Guess);
+}
+
+#[test]
+fn values_are_trimmed() {
+    let r = TrackRow {
+        tag_title: some("  Padded  "),
+        ..row()
+    };
+    assert_eq!(
+        TrackMapper::to_track(&r, NOW, None).title.as_deref(),
+        Some("Padded")
+    );
+}
+
+#[test]
+fn needs_tags_when_title_only_comes_from_the_file_name() {
+    let r = TrackRow {
+        tag_artist: some("Someone"),
+        ..row()
+    };
+    let track = TrackMapper::to_track(&r, NOW, None);
+    assert_eq!(track.title_source, NameSource::FileName);
+    assert!(track.needs_tags);
+}
+
+#[test]
+fn needs_tags_when_artist_is_missing() {
+    let r = TrackRow {
+        tag_title: some("Song"),
+        ..row()
+    };
+    assert!(TrackMapper::to_track(&r, NOW, None).needs_tags);
+}
+
+#[test]
+fn override_clears_needs_tags() {
+    let r = TrackRow {
+        override_title: some("Song"),
+        override_artist: some("Someone"),
+        ..row()
+    };
+    assert!(!TrackMapper::to_track(&r, NOW, None).needs_tags);
+}
+
+#[test]
+fn is_new_only_when_first_seen_after_previous_scan() {
+    let r = row(); // first_seen_at = 1_000
+    assert!(TrackMapper::to_track(&r, NOW, Some(999)).is_new);
+    assert!(!TrackMapper::to_track(&r, NOW, Some(1_000)).is_new);
+    assert!(!TrackMapper::to_track(&r, NOW, Some(1_500)).is_new);
+}
+
+#[test]
+fn nothing_is_new_before_the_first_ever_scan() {
+    assert!(!TrackMapper::to_track(&row(), NOW, None).is_new);
+}
+
+#[test]
+fn copies_file_fields_and_uses_placeholders_for_later_specs() {
+    let r = TrackRow {
+        tag_album: some("Album"),
+        ..row()
+    };
+    let track = TrackMapper::to_track(&r, NOW, None);
+    assert_eq!(track.id, TrackId(7));
+    assert_eq!(track.rel_path, "Sub/Artist - Song.mp3");
+    assert_eq!(track.format, AudioFormat::Mp3);
+    assert_eq!(track.duration_ms, 4_000);
+    assert_eq!(track.album.as_deref(), Some("Album"));
+    assert_eq!(track.first_seen_at, 1_000);
+    assert!(!track.liked);
+    assert_eq!(track.play_count, 0);
+    assert_eq!(track.cover_path, None);
+    assert_eq!(track.last_error, None);
+}

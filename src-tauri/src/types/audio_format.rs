@@ -25,4 +25,20 @@ impl AudioFormat {
             _ => None,
         }
     }
+
+    /// Stable lowercase name stored in the database.
+    pub fn as_db_str(self) -> &'static str {
+        match self {
+            Self::Mp3 => "mp3",
+            Self::M4a => "m4a",
+            Self::Flac => "flac",
+            Self::OggVorbis => "ogg",
+            Self::Wav => "wav",
+        }
+    }
+
+    /// Reads a name written by [`AudioFormat::as_db_str`].
+    pub fn from_db_str(name: &str) -> Option<Self> {
+        Self::from_extension(name)
+    }
 }

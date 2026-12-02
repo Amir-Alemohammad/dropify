@@ -3,13 +3,21 @@
 mod app_error_payload;
 mod audio_format;
 mod file_entry;
+mod name_source;
 mod scan_limits;
 mod settings;
 mod theme_choice;
+mod track;
+mod track_id;
+mod track_metadata;
 
 pub use app_error_payload::AppErrorPayload;
 pub use audio_format::AudioFormat;
 pub use file_entry::FileEntry;
+pub use name_source::NameSource;
 pub use scan_limits::ScanLimits;
 pub use settings::Settings;
 pub use theme_choice::ThemeChoice;
+pub use track::Track;
+pub use track_id::TrackId;
+pub use track_metadata::TrackMetadata;
