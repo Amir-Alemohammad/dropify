@@ -5,5 +5,7 @@ pub mod events;
 pub mod formats;
 pub mod limits;
 pub mod logging;
+pub mod name_rules;
 pub mod paths;
+pub mod text_normalization;
 pub mod timing;
