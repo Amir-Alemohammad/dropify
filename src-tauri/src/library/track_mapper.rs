@@ -1,6 +1,7 @@
 use std::path::Path;
 
 use super::TrackRow;
+use crate::metadata::CoverCache;
 use crate::types::{NameSource, Track};
 
 /// Applies the display-name rule (ADR-0005) to turn a stored row into a [`Track`].
@@ -8,8 +9,14 @@ pub struct TrackMapper;
 
 impl TrackMapper {
     /// `previous_scan_at` is the last scan of the previous session (unix seconds); `None`
-    /// means no scan has ever finished, so nothing is new.
-    pub fn to_track(row: &TrackRow, _now: i64, previous_scan_at: Option<i64>) -> Track {
+    /// means no scan has ever finished, so nothing is new. `covers` supplies the cached cover
+    /// file path.
+    pub fn to_track(
+        row: &TrackRow,
+        _now: i64,
+        previous_scan_at: Option<i64>,
+        covers: &CoverCache,
+    ) -> Track {
         let file_name = Self::file_name(&row.rel_path);
         let (title, title_source) = Self::pick_title(row, &file_name);
         let (artist, artist_source) = Self::pick_artist(row);
@@ -25,7 +32,7 @@ impl TrackMapper {
             artist,
             artist_source,
             album: Self::usable(&row.tag_album),
-            cover_path: None,
+            cover_path: Self::cover_path(row, covers),
             first_seen_at: row.first_seen_at,
             is_new: previous_scan_at.is_some_and(|at| row.first_seen_at > at),
             needs_tags,
@@ -33,6 +40,14 @@ impl TrackMapper {
             play_count: 0,
             last_error: None,
         }
+    }
+
+    /// Only tracks with an embedded picture can have a cached cover, so others skip the stat.
+    fn cover_path(row: &TrackRow, covers: &CoverCache) -> Option<String> {
+        row.has_cover
+            .then(|| covers.existing(&row.fingerprint))
+            .flatten()
+            .map(|path| path.to_string_lossy().into_owned())
     }
 
     fn pick_title(row: &TrackRow, file_name: &str) -> (Option<String>, NameSource) {

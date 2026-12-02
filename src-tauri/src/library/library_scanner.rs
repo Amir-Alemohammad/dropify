@@ -14,6 +14,7 @@ use crate::constants::limits::MISSING_RETENTION_DAYS;
 use crate::constants::timing::SECONDS_PER_DAY;
 use crate::db::Database;
 use crate::errors::AppError;
+use crate::metadata::CoverCache;
 use crate::types::{FileEntry, FileStamp, ScanLimits, ScanReport, TrackId};
 
 /// Brings the library table in line with the watched folder. Only reads the folder (P2);
@@ -24,6 +25,7 @@ pub struct LibraryScanner {
     limits: ScanLimits,
     clock: Arc<dyn Clock>,
     options: ScanOptions,
+    covers: Option<Arc<CoverCache>>,
 }
 
 impl LibraryScanner {
@@ -38,11 +40,18 @@ impl LibraryScanner {
             limits,
             clock: Arc::new(SystemClock),
             options: ScanOptions::default(),
+            covers: None,
         }
     }
 
     pub fn with_options(mut self, options: ScanOptions) -> Self {
         self.options = options;
+        self
+    }
+
+    /// Caches embedded covers while scanning.
+    pub fn with_cover_cache(mut self, covers: Arc<CoverCache>) -> Self {
+        self.covers = Some(covers);
         self
     }
 
@@ -187,7 +196,18 @@ impl LibraryScanner {
             warn!(path = %entry.rel_path, "file changed or vanished while scanning, skipped this round");
             return None;
         }
+        self.cache_cover(entry, &read);
         Some(read)
+    }
+
+    /// Caches the cover outside any database lock. A failure never skips the track.
+    fn cache_cover(&self, entry: &FileEntry, read: &ReadFile) {
+        let Some(covers) = self.covers.as_ref().filter(|_| read.meta.has_cover) else {
+            return;
+        };
+        if let Err(error) = covers.ensure(&read.fingerprint, &entry.abs_path) {
+            warn!(path = %entry.rel_path, %error, "could not cache cover");
+        }
     }
 
     fn update(id: TrackId, entry: &FileEntry, read: ReadFile) -> TrackWrite {

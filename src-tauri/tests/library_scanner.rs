@@ -11,6 +11,7 @@ use common::fake_metadata_source::FakeMetadataSource;
 use common::{copy_fixture, fixture};
 use dropify_lib::db::Database;
 use dropify_lib::library::{Fingerprinter, LibraryScanner, ScanOptions, TrackRepository};
+use dropify_lib::metadata::{CoverCache, KnownArtists, TagReader};
 use dropify_lib::types::{ScanLimits, ScanReport};
 use rusqlite::params;
 use tempfile::TempDir;
@@ -442,4 +443,27 @@ fn no_min_bytes() -> ScanLimits {
         min_bytes: 1,
         ..ScanLimits::default()
     }
+}
+
+#[test]
+fn scan_with_a_cover_cache_writes_the_cover_for_cover_m4a() {
+    let h = Harness::new();
+    let cache_dir = TempDir::new().unwrap();
+    let cache = Arc::new(CoverCache::new(cache_dir.path()));
+    let reader = Arc::new(TagReader::new(Arc::new(KnownArtists::new(Vec::new()))));
+    let limits = ScanLimits {
+        min_bytes: 1,
+        ..ScanLimits::default()
+    };
+    let scanner = LibraryScanner::new(h.db.clone(), reader, limits).with_cover_cache(cache.clone());
+    h.add("cover.m4a", "cover.m4a");
+    h.add("tone-cbr.mp3", "tone-cbr.mp3");
+    scanner.scan(h.root(), |_, _| {}).unwrap();
+    let with_cover = h.repo.find_by_rel_path("cover.m4a").unwrap().unwrap();
+    assert!(with_cover.has_cover);
+    assert!(cache.path_for(&with_cover.fingerprint).is_file());
+    let covers = fs::read_dir(cache_dir.path().join("covers"))
+        .unwrap()
+        .count();
+    assert_eq!(covers, 1);
 }

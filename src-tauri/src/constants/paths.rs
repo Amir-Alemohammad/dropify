@@ -23,3 +23,8 @@ pub const SETTINGS_TEMP_EXTENSION: &str = "toml.tmp";
 pub const SETTINGS_BAD_EXTENSION: &str = "toml.bad";
 /// Default music folder, relative to `$HOME` (only a default; never created or read).
 pub const DEFAULT_WATCHED_SUBPATH: &str = "Downloads/Telegram Desktop";
+
+/// Folder under the cache directory that holds cover thumbnails.
+pub const COVERS_DIR_NAME: &str = "covers";
+pub const COVER_EXTENSION: &str = "jpg";
+pub const COVER_TEMP_EXTENSION: &str = "jpg.tmp";

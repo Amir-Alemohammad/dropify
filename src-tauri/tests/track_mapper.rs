@@ -1,4 +1,5 @@
 use dropify_lib::library::{TrackMapper, TrackRow};
+use dropify_lib::metadata::CoverCache;
 use dropify_lib::types::{AudioFormat, NameSource, TrackId};
 
 const NOW: i64 = 2_000;
@@ -26,6 +27,10 @@ fn row() -> TrackRow {
     }
 }
 
+fn covers() -> CoverCache {
+    CoverCache::new(std::path::Path::new("/nonexistent-cache"))
+}
+
 fn some(text: &str) -> Option<String> {
     Some(text.to_owned())
 }
@@ -44,7 +49,7 @@ fn fully_named() -> TrackRow {
 
 #[test]
 fn override_wins_over_tags_guess_and_file_name() {
-    let track = TrackMapper::to_track(&fully_named(), NOW, None);
+    let track = TrackMapper::to_track(&fully_named(), NOW, None, &covers());
     assert_eq!(track.title.as_deref(), Some("O title"));
     assert_eq!(track.title_source, NameSource::Override);
     assert_eq!(track.artist.as_deref(), Some("O artist"));
@@ -59,7 +64,7 @@ fn tags_win_over_guess_when_no_override() {
         override_artist: None,
         ..fully_named()
     };
-    let track = TrackMapper::to_track(&r, NOW, None);
+    let track = TrackMapper::to_track(&r, NOW, None, &covers());
     assert_eq!(track.title.as_deref(), Some("T title"));
     assert_eq!(track.title_source, NameSource::Tags);
     assert_eq!(track.artist.as_deref(), Some("T artist"));
@@ -75,7 +80,7 @@ fn guess_wins_over_file_name_when_no_tags() {
         override_artist: None,
         ..fully_named()
     };
-    let track = TrackMapper::to_track(&r, NOW, None);
+    let track = TrackMapper::to_track(&r, NOW, None, &covers());
     assert_eq!(track.title.as_deref(), Some("G title"));
     assert_eq!(track.title_source, NameSource::Guess);
     assert_eq!(track.artist.as_deref(), Some("G artist"));
@@ -85,7 +90,7 @@ fn guess_wins_over_file_name_when_no_tags() {
 
 #[test]
 fn file_name_stem_is_the_last_title_fallback() {
-    let track = TrackMapper::to_track(&row(), NOW, None);
+    let track = TrackMapper::to_track(&row(), NOW, None, &covers());
     assert_eq!(track.file_name, "Artist - Song.mp3");
     assert_eq!(track.title.as_deref(), Some("Artist - Song"));
     assert_eq!(track.title_source, NameSource::FileName);
@@ -93,7 +98,7 @@ fn file_name_stem_is_the_last_title_fallback() {
 
 #[test]
 fn artist_has_no_file_name_fallback() {
-    let track = TrackMapper::to_track(&row(), NOW, None);
+    let track = TrackMapper::to_track(&row(), NOW, None, &covers());
     assert_eq!(track.artist, None);
     assert_eq!(track.artist_source, NameSource::FileName);
 }
@@ -109,7 +114,7 @@ fn empty_and_whitespace_fields_fall_through() {
         guessed_artist: some("G artist"),
         ..row()
     };
-    let track = TrackMapper::to_track(&r, NOW, None);
+    let track = TrackMapper::to_track(&r, NOW, None, &covers());
     assert_eq!(track.title.as_deref(), Some("G title"));
     assert_eq!(track.title_source, NameSource::Guess);
     assert_eq!(track.artist.as_deref(), Some("G artist"));
@@ -123,7 +128,9 @@ fn values_are_trimmed() {
         ..row()
     };
     assert_eq!(
-        TrackMapper::to_track(&r, NOW, None).title.as_deref(),
+        TrackMapper::to_track(&r, NOW, None, &covers())
+            .title
+            .as_deref(),
         Some("Padded")
     );
 }
@@ -134,7 +141,7 @@ fn needs_tags_when_title_only_comes_from_the_file_name() {
         tag_artist: some("Someone"),
         ..row()
     };
-    let track = TrackMapper::to_track(&r, NOW, None);
+    let track = TrackMapper::to_track(&r, NOW, None, &covers());
     assert_eq!(track.title_source, NameSource::FileName);
     assert!(track.needs_tags);
 }
@@ -145,7 +152,7 @@ fn needs_tags_when_artist_is_missing() {
         tag_title: some("Song"),
         ..row()
     };
-    assert!(TrackMapper::to_track(&r, NOW, None).needs_tags);
+    assert!(TrackMapper::to_track(&r, NOW, None, &covers()).needs_tags);
 }
 
 #[test]
@@ -155,20 +162,20 @@ fn override_clears_needs_tags() {
         override_artist: some("Someone"),
         ..row()
     };
-    assert!(!TrackMapper::to_track(&r, NOW, None).needs_tags);
+    assert!(!TrackMapper::to_track(&r, NOW, None, &covers()).needs_tags);
 }
 
 #[test]
 fn is_new_only_when_first_seen_after_previous_scan() {
     let r = row(); // first_seen_at = 1_000
-    assert!(TrackMapper::to_track(&r, NOW, Some(999)).is_new);
-    assert!(!TrackMapper::to_track(&r, NOW, Some(1_000)).is_new);
-    assert!(!TrackMapper::to_track(&r, NOW, Some(1_500)).is_new);
+    assert!(TrackMapper::to_track(&r, NOW, Some(999), &covers()).is_new);
+    assert!(!TrackMapper::to_track(&r, NOW, Some(1_000), &covers()).is_new);
+    assert!(!TrackMapper::to_track(&r, NOW, Some(1_500), &covers()).is_new);
 }
 
 #[test]
 fn nothing_is_new_before_the_first_ever_scan() {
-    assert!(!TrackMapper::to_track(&row(), NOW, None).is_new);
+    assert!(!TrackMapper::to_track(&row(), NOW, None, &covers()).is_new);
 }
 
 #[test]
@@ -177,7 +184,7 @@ fn copies_file_fields_and_uses_placeholders_for_later_specs() {
         tag_album: some("Album"),
         ..row()
     };
-    let track = TrackMapper::to_track(&r, NOW, None);
+    let track = TrackMapper::to_track(&r, NOW, None, &covers());
     assert_eq!(track.id, TrackId(7));
     assert_eq!(track.rel_path, "Sub/Artist - Song.mp3");
     assert_eq!(track.format, AudioFormat::Mp3);
@@ -188,4 +195,31 @@ fn copies_file_fields_and_uses_placeholders_for_later_specs() {
     assert_eq!(track.play_count, 0);
     assert_eq!(track.cover_path, None);
     assert_eq!(track.last_error, None);
+}
+
+#[test]
+fn cover_path_is_set_only_when_the_cached_file_exists() {
+    let dir = tempfile::TempDir::new().unwrap();
+    let cache = CoverCache::new(dir.path());
+    let r = TrackRow {
+        has_cover: true,
+        ..row()
+    };
+    assert_eq!(
+        TrackMapper::to_track(&r, NOW, None, &cache).cover_path,
+        None
+    );
+    let file = cache.path_for("fp");
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(&file, b"jpg").unwrap();
+    let track = TrackMapper::to_track(&r, NOW, None, &cache);
+    assert_eq!(track.cover_path, Some(file.to_string_lossy().into_owned()));
+    let no_cover = TrackRow {
+        has_cover: false,
+        ..row()
+    };
+    assert_eq!(
+        TrackMapper::to_track(&no_cover, NOW, None, &cache).cover_path,
+        None
+    );
 }

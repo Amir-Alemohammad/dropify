@@ -12,3 +12,7 @@ pub const FINGERPRINT_CHUNK: usize = 64 * 1024;
 pub const MISSING_RETENTION_DAYS: i64 = 90;
 /// Files whose database writes are grouped into one transaction during a scan.
 pub const SCAN_BATCH_FILES: usize = 200;
+/// Longest side (pixels) of a cached cover thumbnail.
+pub const COVER_SIZE_PX: u32 = 256;
+/// JPEG quality (1-100) of a cached cover thumbnail.
+pub const COVER_JPEG_QUALITY: u8 = 85;
