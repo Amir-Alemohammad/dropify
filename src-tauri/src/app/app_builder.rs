@@ -24,13 +24,22 @@ impl AppBuilder {
         builder
             .setup(|app| {
                 let state = Self::create_state(app)?;
+                let library = state.library.clone();
                 app.manage(state);
+                if let Ok(service) = library.service() {
+                    service.start();
+                }
                 Ok(())
             })
+            .plugin(tauri_plugin_dialog::init())
             .invoke_handler(tauri::generate_handler![
                 commands::app::app_version,
                 commands::settings::get_settings,
                 commands::settings::update_settings,
+                commands::library::get_folder_status,
+                commands::library::choose_folder,
+                commands::library::rescan,
+                commands::library::list_tracks,
             ])
     }
 

@@ -5,7 +5,7 @@ use rusqlite::{params, Connection, OptionalExtension, Params};
 use super::{TrackRow, TrackWrite};
 use crate::db::Database;
 use crate::errors::AppError;
-use crate::types::{FileEntry, ScanReport, TrackId, TrackMetadata};
+use crate::types::{AudioFormat, FileEntry, ScanReport, TrackId, TrackMetadata};
 
 /// Reads and writes `tracks` rows. Never touches the music files.
 pub struct TrackRepository {
@@ -164,6 +164,43 @@ impl TrackRepository {
                 [],
                 |row| row.get(0),
             )?)
+        })
+    }
+
+    /// Present tracks per format, only formats that occur, ordered by format name.
+    pub fn count_present_by_format(&self) -> Result<Vec<(AudioFormat, u32)>, AppError> {
+        self.db.with_conn(|conn| {
+            let mut stmt = conn.prepare(
+                "SELECT format, COUNT(*) FROM tracks WHERE missing_since IS NULL \
+                 GROUP BY format ORDER BY format",
+            )?;
+            let rows = stmt.query_map([], |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, u32>(1)?))
+            })?;
+            let mut counts = Vec::new();
+            for row in rows {
+                let (name, count) = row?;
+                if let Some(format) = AudioFormat::from_db_str(&name) {
+                    counts.push((format, count));
+                }
+            }
+            Ok(counts)
+        })
+    }
+
+    /// Distinct non-blank artist names of present tracks: tag artists plus override artists.
+    pub fn distinct_present_artists(&self) -> Result<Vec<String>, AppError> {
+        self.db.with_conn(|conn| {
+            let mut stmt = conn.prepare(
+                "SELECT t.tag_artist FROM tracks t WHERE t.missing_since IS NULL \
+                   AND TRIM(COALESCE(t.tag_artist, '')) <> '' \
+                 UNION \
+                 SELECT o.artist FROM overrides o JOIN tracks t ON t.id = o.track_id \
+                   WHERE t.missing_since IS NULL AND TRIM(COALESCE(o.artist, '')) <> '' \
+                 ORDER BY 1",
+            )?;
+            let rows = stmt.query_map([], |row| row.get::<_, String>(0))?;
+            Ok(rows.collect::<Result<Vec<_>, _>>()?)
         })
     }
 

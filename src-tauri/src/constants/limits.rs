@@ -18,3 +18,5 @@ pub const COVER_SIZE_PX: u32 = 256;
 pub const COVER_JPEG_QUALITY: u8 = 85;
 /// Neutral dark background that transparent cover pixels are composited onto.
 pub const COVER_BACKGROUND_RGB: [u8; 3] = [24, 24, 24];
+/// Most `library:scan-progress` events sent to the UI per second (the last one always goes out).
+pub const SCAN_PROGRESS_MAX_PER_SEC: u32 = 10;
