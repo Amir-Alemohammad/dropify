@@ -1,6 +1,7 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
+import { useLibraryStore } from "./state/useLibraryStore";
 import { TauriThemeSource } from "./services/TauriThemeSource";
 import { ThemeController } from "./services/ThemeController";
 import "./styles/fonts.css";
@@ -14,8 +15,14 @@ import "./styles/cover.css";
 import "./styles/layout.css";
 import "./styles/sidebar.css";
 import "./styles/player-bar.css";
+import "./styles/folder-box.css";
 
 void new ThemeController(document.documentElement, new TauriThemeSource()).start();
+
+void useLibraryStore
+  .getState()
+  .start()
+  .catch((failure) => console.error("Library could not be loaded.", failure));
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>

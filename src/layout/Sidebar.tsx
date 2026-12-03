@@ -2,6 +2,8 @@ import { AboutLine } from "../components/AboutLine";
 import { Icon } from "../components/Icon";
 import { BRAND_MARK, BRAND_NAME, NAV_ITEMS, PLAYLISTS_HEADING } from "../constants/layout";
 
+import { FolderBox } from "./FolderBox";
+
 export function Sidebar() {
   return (
     <nav className="side" aria-label="Sidebar">
@@ -22,6 +24,7 @@ export function Sidebar() {
         ))}
       </ul>
       <p className="t-label pl-section">{PLAYLISTS_HEADING}</p>
+      <FolderBox />
       <AboutLine />
     </nav>
   );
