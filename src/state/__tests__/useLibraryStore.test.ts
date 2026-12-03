@@ -113,6 +113,69 @@ describe("useLibraryStore", () => {
     expect(unsubscribe).toHaveBeenCalledTimes(4);
   });
 
+  function captureSubscriptions() {
+    const handlers: Record<string, (payload: never) => void> = {};
+    const unsubscribe = vi.fn();
+    const subscribe = (name: string) => async (handler: (payload: never) => void) => {
+      handlers[name] = handler;
+      return unsubscribe;
+    };
+    service.onChanged.mockImplementation(subscribe("changed"));
+    service.onScanProgress.mockImplementation(subscribe("progress"));
+    service.onScanFinished.mockImplementation(subscribe("finished"));
+    service.onFolderStatus.mockImplementation(subscribe("status"));
+    return { handlers, unsubscribe };
+  }
+
+  it("removes its listeners when the initial load fails, and can start again", async () => {
+    const { unsubscribe } = captureSubscriptions();
+    service.folderStatus.mockRejectedValueOnce({ code: "internal", message: "boom" });
+    service.listTracks.mockResolvedValue([]);
+
+    await expect(useLibraryStore.getState().start()).rejects.toBeDefined();
+    expect(unsubscribe).toHaveBeenCalledTimes(4);
+
+    service.folderStatus.mockResolvedValue(folder);
+    const stop = await useLibraryStore.getState().start();
+    expect(service.onChanged).toHaveBeenCalledTimes(2);
+    stop();
+  });
+
+  it("subscribes once when started twice", async () => {
+    captureSubscriptions();
+    service.folderStatus.mockResolvedValue(folder);
+    service.listTracks.mockResolvedValue([]);
+
+    const [first, second] = [
+      useLibraryStore.getState().start(),
+      useLibraryStore.getState().start(),
+    ];
+    const stop = await first;
+    await second;
+
+    expect(service.onChanged).toHaveBeenCalledTimes(1);
+    stop();
+  });
+
+  it("keeps events that arrive while the snapshot loads", async () => {
+    const { handlers } = captureSubscriptions();
+    let resolveTracks: (tracks: Track[]) => void = () => {};
+    service.folderStatus.mockResolvedValue(folder);
+    service.listTracks.mockReturnValue(new Promise((resolve) => (resolveTracks = resolve)));
+
+    const starting = useLibraryStore.getState().start();
+    await vi.waitFor(() => expect(handlers.changed).toBeDefined());
+    handlers.changed({ changed: [track(2, "live")], removed: [1] } as never);
+    handlers.status({ ...folder, path: "/newer" } as never);
+    resolveTracks([track(1, "a")]);
+    const stop = await starting;
+
+    const state = useLibraryStore.getState();
+    expect(state.order).toEqual([2]);
+    expect(state.folder?.path).toBe("/newer");
+    stop();
+  });
+
   it("returns the scan report and clears scanning, also when the scan fails", async () => {
     service.rescan.mockResolvedValueOnce(report);
     await expect(useLibraryStore.getState().rescan()).resolves.toEqual(report);

@@ -72,4 +72,17 @@ describe("ChooseFolderView", () => {
 
     expect((await screen.findByRole("alert")).textContent).toContain("Not a folder");
   });
+
+  it.each([
+    ["a plain string", "dialog failed"],
+    ["an Error", new Error("dialog crashed")],
+  ])("shows a message when the picker rejects with %s", async (_name, rejection) => {
+    const picker: FolderPicker = { pick: vi.fn().mockRejectedValue(rejection) };
+    render(<ChooseFolderView picker={picker} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Choose folder" }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toMatch(/dialog (failed|crashed)/);
+  });
 });

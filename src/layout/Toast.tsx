@@ -6,19 +6,20 @@ import { useUiStore } from "../state/useUiStore";
 /** Short status message that dismisses itself. */
 export function Toast() {
   const toast = useUiStore((state) => state.toast);
+  const toastId = toast?.id ?? null;
   const clearToast = useUiStore((state) => state.clearToast);
 
   useEffect(() => {
-    if (toast === null) {
+    if (toastId === null) {
       return;
     }
     const timer = setTimeout(clearToast, TOAST_DURATION_MS);
     return () => clearTimeout(timer);
-  }, [toast, clearToast]);
+  }, [toastId, clearToast]);
 
   return toast === null ? null : (
     <div className="toast" role="status">
-      {toast}
+      {toast.text}
     </div>
   );
 }

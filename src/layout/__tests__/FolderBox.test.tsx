@@ -58,6 +58,6 @@ describe("FolderBox", () => {
 
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Rescan" })));
 
-    await waitFor(() => expect(useUiStore.getState().toast).toBe(message));
+    await waitFor(() => expect(useUiStore.getState().toast?.text).toBe(message));
   });
 });

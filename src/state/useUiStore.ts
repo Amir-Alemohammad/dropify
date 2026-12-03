@@ -7,6 +7,6 @@ export const useUiStore = create<UiState>((set) => ({
   toast: null,
   toggleQueue: () => set((state) => ({ queueOpen: !state.queueOpen })),
   closeQueue: () => set({ queueOpen: false }),
-  showToast: (message) => set({ toast: message }),
+  showToast: (text) => set((state) => ({ toast: { id: (state.toast?.id ?? 0) + 1, text } })),
   clearToast: () => set({ toast: null }),
 }));

@@ -2,7 +2,7 @@ import { BidiText } from "../components/BidiText";
 import { FORMAT_LABELS } from "../constants/library";
 import { useLibraryStore } from "../state/useLibraryStore";
 import { useUiStore } from "../state/useUiStore";
-import type { AppErrorPayload } from "../types/generated/AppErrorPayload";
+import { errorMessage } from "../utils/errorMessage";
 import { formatScanTime } from "../utils/formatScanTime";
 import { rescanMessage } from "../utils/rescanMessage";
 
@@ -22,7 +22,7 @@ export function FolderBox() {
     try {
       showToast(rescanMessage(await rescan()));
     } catch (error) {
-      showToast((error as AppErrorPayload).message);
+      showToast(errorMessage(error));
     }
   }
 

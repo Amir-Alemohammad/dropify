@@ -4,8 +4,8 @@ import { BidiText } from "../components/BidiText";
 import { Icon } from "../components/Icon";
 import { TauriFolderPicker } from "../services/TauriFolderPicker";
 import { useLibraryStore } from "../state/useLibraryStore";
-import type { AppErrorPayload } from "../types/generated/AppErrorPayload";
 import type { FolderPicker } from "../types/library";
+import { errorMessage } from "../utils/errorMessage";
 
 const defaultPicker: FolderPicker = new TauriFolderPicker();
 
@@ -23,7 +23,7 @@ export function ChooseFolderView({ picker = defaultPicker }: { picker?: FolderPi
         await chooseFolder(path);
       }
     } catch (error) {
-      setFailure((error as AppErrorPayload).message);
+      setFailure(errorMessage(error));
     }
   }
 

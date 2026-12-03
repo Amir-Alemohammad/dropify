@@ -19,9 +19,10 @@ import "./styles/folder-box.css";
 
 void new ThemeController(document.documentElement, new TauriThemeSource()).start();
 
-void useLibraryStore
+useLibraryStore
   .getState()
   .start()
+  .then((stop) => window.addEventListener("pagehide", stop))
   .catch((failure) => console.error("Library could not be loaded.", failure));
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
