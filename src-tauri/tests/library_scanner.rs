@@ -439,6 +439,33 @@ fn without_path_reuse_a_different_file_at_a_missing_path_is_a_new_track() {
     assert!(old_row.missing_since.is_some());
 }
 
+#[test]
+fn without_path_reuse_a_different_file_at_a_present_path_replaces_the_track() {
+    let h = Harness::new();
+    h.add("tone-cbr.mp3", "x.mp3");
+    h.scan();
+    let old = h.id_at("x.mp3");
+    fs::remove_file(h.path("x.mp3")).unwrap();
+    h.add("tone.flac", "x.mp3");
+    let scanner = LibraryScanner::new(h.db.clone(), h.source.clone(), no_min_bytes())
+        .with_clock(h.clock.clone())
+        .with_options(ScanOptions {
+            allow_path_reuse: false,
+        });
+    let report = scanner.scan(h.root(), |_, _| {}).unwrap();
+    assert_eq!(
+        (report.added, report.updated, report.missing, report.total),
+        (1, 0, 1, 1)
+    );
+    assert_ne!(h.id_at("x.mp3"), old);
+    let old_row = h
+        .repo
+        .get(dropify_lib::types::TrackId(old))
+        .unwrap()
+        .unwrap();
+    assert!(old_row.missing_since.is_some());
+}
+
 fn no_min_bytes() -> ScanLimits {
     ScanLimits {
         min_bytes: 1,

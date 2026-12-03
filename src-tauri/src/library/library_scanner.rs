@@ -128,11 +128,47 @@ impl LibraryScanner {
             Some(row) if row.stamp() == entry.stamp() => Some(Vec::new()),
             Some(row) => {
                 let read = self.read_stable(entry)?;
+                if self.is_other_file(&row, &read) {
+                    return self.replace_present(row, entry, read, tally);
+                }
                 tally.updated();
                 Some(vec![Self::update(row.id, entry, read)])
             }
             None => self.handle_new_path(entry, pool, tally),
         }
+    }
+
+    /// With path reuse off, a changed file whose content is not the track's is another file.
+    fn is_other_file(&self, row: &TrackRow, read: &ReadFile) -> bool {
+        !self.options.allow_path_reuse && read.fingerprint != row.fingerprint
+    }
+
+    /// The present track at this path is gone (marked missing, path released) and the file
+    /// there is a new track.
+    fn replace_present(
+        &self,
+        row: TrackRow,
+        entry: &FileEntry,
+        read: ReadFile,
+        tally: &mut ScanTally,
+    ) -> Option<Vec<TrackWrite>> {
+        self.repo
+            .mark_missing(&[row.id], self.clock.now())
+            .map_err(|error| warn!(path = %entry.rel_path, %error, "could not mark track missing"))
+            .ok()?;
+        tally.vanished(row.id);
+        tally.added();
+        Some(vec![
+            TrackWrite::ReleasePath {
+                id: row.id,
+                new_path: row.released_path(),
+            },
+            TrackWrite::Insert {
+                entry: entry.clone(),
+                fingerprint: read.fingerprint,
+                meta: read.meta,
+            },
+        ])
     }
 
     /// A path with no present track. In order: the same file back at its path, a moved or

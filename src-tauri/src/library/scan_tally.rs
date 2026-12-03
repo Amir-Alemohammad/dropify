@@ -17,6 +17,10 @@ impl ScanTally {
         }
     }
 
+    pub fn vanished(&mut self, id: TrackId) {
+        self.vanished.insert(id);
+    }
+
     pub fn added(&mut self) {
         self.report.added += 1;
     }

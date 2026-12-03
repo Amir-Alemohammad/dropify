@@ -6,6 +6,7 @@ use crate::types::ScanReport;
 #[derive(Default)]
 struct GateState {
     running: bool,
+    waiting: usize,
     finished_runs: u64,
     last: Option<Result<ScanReport, String>>,
 }
@@ -21,6 +22,11 @@ pub struct ScanGate {
 impl ScanGate {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Requests currently blocked behind a running scan.
+    pub fn waiting(&self) -> usize {
+        self.lock().waiting
     }
 
     /// Runs `scan`, unless one is already running: then waits for it and returns its report
@@ -42,17 +48,21 @@ impl ScanGate {
         scan: impl FnOnce() -> Result<ScanReport, AppError>,
     ) -> Result<ScanReport, AppError> {
         let mut state = self.lock();
+        state.waiting += 1;
         while state.running {
             state = self.wait(state);
         }
+        state.waiting -= 1;
         self.lead(state, scan)
     }
 
     fn join(&self, mut state: MutexGuard<'_, GateState>) -> Result<ScanReport, AppError> {
         let joined_run = state.finished_runs;
+        state.waiting += 1;
         while state.finished_runs == joined_run {
             state = self.wait(state);
         }
+        state.waiting -= 1;
         match state.last.clone() {
             Some(Ok(report)) => Ok(report),
             Some(Err(message)) => Err(AppError::Internal(format!(

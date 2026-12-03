@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use common::copy_fixture;
 use common::fake_metadata_source::FakeMetadataSource;
@@ -300,6 +300,18 @@ fn choose_folder_rejects_relative_and_missing_paths() {
     assert_eq!(h.settings.get(), before);
 }
 
+/// Blocks until `count` requests wait behind the running scan (no fixed sleep).
+fn wait_for_waiting(service: &LibraryService, count: usize) {
+    let deadline = Instant::now() + WAIT;
+    while service.waiting_scans() < count {
+        assert!(
+            Instant::now() < deadline,
+            "requests never queued behind the scan"
+        );
+        thread::yield_now();
+    }
+}
+
 struct ArtistSource;
 
 impl TrackMetadataSource for ArtistSource {
@@ -418,7 +430,7 @@ fn a_rescan_during_a_scan_waits_for_it_and_returns_its_report() {
         let service = h.service.clone();
         thread::spawn(move || service.rescan())
     };
-    thread::sleep(Duration::from_millis(200));
+    wait_for_waiting(&h.service, 1);
     release.send(()).unwrap();
 
     let first = first.join().unwrap().unwrap();
@@ -445,7 +457,7 @@ fn choose_folder_during_a_scan_runs_after_it() {
         let path = path_str(other.path());
         thread::spawn(move || service.choose_folder(&path))
     };
-    thread::sleep(Duration::from_millis(200));
+    wait_for_waiting(&h.service, 1);
     release.send(()).unwrap();
     release.send(()).unwrap();
 
@@ -499,4 +511,61 @@ fn a_state_without_a_database_gives_the_stored_error_from_library_commands() {
     let error = state.library.service().err().unwrap();
     assert!(matches!(&error, AppError::Database(m) if m == "disk is read-only"));
     assert_eq!(error.code(), "database");
+}
+
+#[test]
+fn choose_folder_to_another_folder_does_not_take_over_a_present_track_by_path() {
+    let h = Harness::new();
+    h.add("tone-cbr.mp3", "a.mp3");
+    h.service.rescan().unwrap();
+    let first_id = h.service.list_tracks().unwrap()[0].id;
+    let other = other_folder_with("tagged.mp3", "a.mp3");
+
+    h.service.choose_folder(&path_str(other.path())).unwrap();
+
+    let tracks = h.service.list_tracks().unwrap();
+    assert_eq!(tracks.len(), 1);
+    assert_ne!(tracks[0].id, first_id);
+}
+
+#[test]
+fn requests_queued_behind_a_scan_cannot_rescan_the_old_folder_or_skip_reuse_off() {
+    let h = Harness::new();
+    h.add("tone-cbr.mp3", "a.mp3");
+    h.service.rescan().unwrap();
+    let first_id = h.service.list_tracks().unwrap()[0].id;
+    h.add("tone.wav", "z.wav");
+    let other = other_folder_with("tagged.mp3", "a.mp3");
+    let (_gate, entered, release) = ReadGate::install(&h.source);
+    let scans_before = h.sink.count(LIBRARY_SCAN_FINISHED);
+
+    let parked = {
+        let service = h.service.clone();
+        thread::spawn(move || service.rescan())
+    };
+    entered.recv_timeout(WAIT).unwrap();
+    let choose = {
+        let service = h.service.clone();
+        let path = path_str(other.path());
+        thread::spawn(move || service.choose_folder(&path))
+    };
+    wait_for_waiting(&h.service, 1);
+    let queued_rescan = {
+        let service = h.service.clone();
+        thread::spawn(move || service.rescan())
+    };
+    wait_for_waiting(&h.service, 2);
+    release.send(()).unwrap();
+    release.send(()).unwrap();
+
+    let parked = parked.join().unwrap().unwrap();
+    assert_eq!(queued_rescan.join().unwrap().unwrap(), parked);
+    choose.join().unwrap().unwrap();
+    // One scan of the old folder (parked, joined by the rescan) and one of the new folder.
+    assert_eq!(h.sink.count(LIBRARY_SCAN_FINISHED), scans_before + 2);
+    assert_eq!(h.watched(), other.path());
+    let tracks = h.service.list_tracks().unwrap();
+    assert_eq!(tracks.len(), 1);
+    assert_eq!(tracks[0].rel_path, "a.mp3");
+    assert_ne!(tracks[0].id, first_id);
 }

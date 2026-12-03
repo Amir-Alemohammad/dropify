@@ -1,4 +1,5 @@
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::thread::{self, JoinHandle};
 
@@ -23,6 +24,9 @@ pub struct LibraryService {
     status: Arc<FolderStatusReader>,
     runner: ScanRunner,
     gate: ScanGate,
+    /// A different folder was chosen and no scan of it has finished yet. Only touched inside
+    /// the gate, so it never changes while a scan runs.
+    first_scan_pending: AtomicBool,
 }
 
 impl LibraryService {
@@ -43,6 +47,7 @@ impl LibraryService {
             catalog,
             status,
             gate: ScanGate::new(),
+            first_scan_pending: AtomicBool::new(false),
         }
     }
 
@@ -77,23 +82,40 @@ impl LibraryService {
         self.status.read()
     }
 
-    /// Scans the watched folder. During a running scan this waits for it and returns its report.
-    pub fn rescan(&self) -> Result<ScanReport, AppError> {
-        let folder = self.watched_folder()?;
-        self.gate
-            .run_or_join(|| self.runner.run(&folder, ScanOptions::default()))
+    /// Requests waiting behind a running scan (for tests and diagnostics).
+    pub fn waiting_scans(&self) -> usize {
+        self.gate.waiting()
     }
 
-    /// Makes `path` the watched folder (nothing is cleared) and scans it. A different folder
-    /// is scanned with path reuse off, so its files never take over another folder's tracks.
+    /// Scans the watched folder. During a running scan this waits for it and returns its report.
+    pub fn rescan(&self) -> Result<ScanReport, AppError> {
+        self.gate.run_or_join(|| {
+            let folder = self.watched_folder()?;
+            self.scan_folder(&folder)
+        })
+    }
+
+    /// Makes `path` the watched folder (nothing is cleared) and scans it. Until a scan of a
+    /// different folder has finished, scans run with path reuse off, so its files never take
+    /// over another folder's tracks. The switch happens inside the gate, after any running scan.
     pub fn choose_folder(&self, path: &str) -> Result<FolderStatus, AppError> {
         let folder = Self::validated_folder(path)?;
-        let options = ScanOptions {
-            allow_path_reuse: !self.save_folder(path)?,
-        };
-        self.gate
-            .run_after_current(|| self.runner.run(&folder, options))?;
+        self.gate.run_after_current(|| {
+            if self.save_folder(path)? {
+                self.first_scan_pending.store(true, Ordering::SeqCst);
+            }
+            self.scan_folder(&folder)
+        })?;
         self.folder_status()
+    }
+
+    fn scan_folder(&self, folder: &Path) -> Result<ScanReport, AppError> {
+        let options = ScanOptions {
+            allow_path_reuse: !self.first_scan_pending.load(Ordering::SeqCst),
+        };
+        let report = self.runner.run(folder, options)?;
+        self.first_scan_pending.store(false, Ordering::SeqCst);
+        Ok(report)
     }
 
     /// Stores `path` as the watched folder; true when that changed it.
