@@ -1,17 +1,10 @@
 use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
 
+use super::exclusive_run::ExclusiveRun;
+use super::gate_state::GateState;
+use super::running_scan::RunningScan;
 use crate::errors::AppError;
 use crate::types::ScanReport;
-
-#[derive(Default)]
-struct GateState {
-    running: bool,
-    /// The running work is an exclusive one (an edit), which scans cannot join.
-    exclusive: bool,
-    waiting: usize,
-    finished_runs: u64,
-    last: Option<Result<ScanReport, String>>,
-}
 
 /// Lets one scan, or one exclusive edit, run at a time. The scan itself runs outside the gate's lock, so nothing
 /// else (such as listing tracks) ever waits for it.
@@ -117,6 +110,23 @@ impl ScanGate {
         result
     }
 
+    /// Called by [`RunningScan`] when a scan ends: frees the gate and keeps its outcome.
+    pub(super) fn finish_scan(&self, outcome: Option<Result<ScanReport, String>>) {
+        let mut state = self.lock();
+        state.running = false;
+        state.finished_runs += 1;
+        state.last = outcome;
+        self.changed.notify_all();
+    }
+
+    /// Called by [`ExclusiveRun`] when an exclusive edit ends: frees the gate.
+    pub(super) fn finish_exclusive(&self) {
+        let mut state = self.lock();
+        state.running = false;
+        state.exclusive = false;
+        self.changed.notify_all();
+    }
+
     fn wait<'a>(&self, state: MutexGuard<'a, GateState>) -> MutexGuard<'a, GateState> {
         self.changed
             .wait(state)
@@ -125,35 +135,5 @@ impl ScanGate {
 
     fn lock(&self) -> MutexGuard<'_, GateState> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-}
-
-/// Marks the gate free when dropped, also if the scan panicked, and wakes the waiters.
-struct RunningScan<'a> {
-    gate: &'a ScanGate,
-    outcome: Option<Result<ScanReport, String>>,
-}
-
-impl Drop for RunningScan<'_> {
-    fn drop(&mut self) {
-        let mut state = self.gate.lock();
-        state.running = false;
-        state.finished_runs += 1;
-        state.last = self.outcome.take();
-        self.gate.changed.notify_all();
-    }
-}
-
-/// Frees the gate when an exclusive edit ends, also if it panicked, and wakes the waiters.
-struct ExclusiveRun<'a> {
-    gate: &'a ScanGate,
-}
-
-impl Drop for ExclusiveRun<'_> {
-    fn drop(&mut self) {
-        let mut state = self.gate.lock();
-        state.running = false;
-        state.exclusive = false;
-        self.gate.changed.notify_all();
     }
 }

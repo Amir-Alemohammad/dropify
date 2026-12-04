@@ -8,12 +8,10 @@ use lofty::probe::Probe;
 use lofty::tag::{Accessor, Tag};
 
 use super::{DurationProbe, JunkTagFilter, KnownArtists, LegacyTextRepair, NameParser};
+use crate::constants::text_repair::REPLACEMENT_CHAR;
 use crate::errors::AppError;
 use crate::library::TrackMetadataSource;
 use crate::types::TrackMetadata;
-
-/// Replacement character that lossy text decoding leaves behind.
-const REPLACEMENT_CHAR: char = '\u{FFFD}';
 
 /// Production `TrackMetadataSource`: tags through lofty, duration fallback
 /// through `DurationProbe`, guessed names through `NameParser`

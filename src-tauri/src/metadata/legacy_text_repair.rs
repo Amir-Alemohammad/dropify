@@ -1,16 +1,7 @@
 use encoding_rs::WINDOWS_1256;
 
-const LATIN1_START: char = '\u{80}';
-const LATIN1_END: char = '\u{FF}';
-const ARABIC_SCRIPT: [std::ops::RangeInclusive<char>; 3] = [
-    '\u{0600}'..='\u{06FF}',
-    '\u{FB50}'..='\u{FDFF}',
-    '\u{FE70}'..='\u{FEFF}',
-];
-const ARABIC_YEH: char = '\u{064A}';
-const PERSIAN_YEH: char = '\u{06CC}';
-const ARABIC_KAF: char = '\u{0643}';
-const PERSIAN_KEHEH: char = '\u{06A9}';
+use crate::constants::text_normalization::{ARABIC_KAF, ARABIC_YEH, PERSIAN_KAF, PERSIAN_YEH};
+use crate::constants::text_repair::{ARABIC_SCRIPT, LATIN1_END, LATIN1_START};
 
 /// Repairs Persian and Arabic text that older taggers stored as windows-1256
 /// bytes in a field labelled Latin-1 (spec 003 FR-003-2, ruling R40).
@@ -67,7 +58,7 @@ impl LegacyTextRepair {
             .chars()
             .map(|c| match c {
                 ARABIC_YEH => PERSIAN_YEH,
-                ARABIC_KAF => PERSIAN_KEHEH,
+                ARABIC_KAF => PERSIAN_KAF,
                 other => other,
             })
             .collect()

@@ -5,6 +5,7 @@ mod duration_probe;
 mod first_packet_decoder;
 mod junk_patterns;
 mod junk_tag_filter;
+mod known_artist;
 mod known_artists;
 mod legacy_text_repair;
 mod name_parser;

@@ -4,15 +4,9 @@ use std::path::{Path, PathBuf};
 use walkdir::{DirEntry, WalkDir};
 
 use super::ogg_probe::OggProbe;
+use super::walk_candidate::WalkCandidate;
 use crate::errors::AppError;
 use crate::types::{AudioFormat, FileEntry, FileStamp, ScanLimits};
-
-/// A walked file plus what is needed to drop duplicates reached through symlinks.
-struct Candidate {
-    entry: FileEntry,
-    canonical: PathBuf,
-    is_alias: bool,
-}
 
 /// Lists the audio files under a watched folder. Read-only: never changes anything on disk.
 pub struct FolderWalker {
@@ -58,7 +52,7 @@ impl FolderWalker {
 
     /// One entry per real file: paths without symlinked components always win, and a symlink
     /// alias is kept only when its target is not otherwise reached (first alias wins).
-    fn dedupe(candidates: Vec<Candidate>) -> Vec<FileEntry> {
+    fn dedupe(candidates: Vec<WalkCandidate>) -> Vec<FileEntry> {
         let real: HashSet<PathBuf> = candidates
             .iter()
             .filter(|c| !c.is_alias)
@@ -78,7 +72,7 @@ impl FolderWalker {
         entry.depth() > 0 && entry.file_name().to_string_lossy().starts_with('.')
     }
 
-    fn to_candidate(&self, dir_entry: &DirEntry, canonical_root: &Path) -> Option<Candidate> {
+    fn to_candidate(&self, dir_entry: &DirEntry, canonical_root: &Path) -> Option<WalkCandidate> {
         let path = dir_entry.path();
         let format = AudioFormat::from_extension(path.extension()?.to_str()?)?;
         let canonical = path.canonicalize().ok()?;
@@ -101,7 +95,7 @@ impl FolderWalker {
             modified_at: FileStamp::modified_ms(&metadata),
             format,
         };
-        Some(Candidate {
+        Some(WalkCandidate {
             entry,
             canonical,
             is_alias,

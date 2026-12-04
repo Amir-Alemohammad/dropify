@@ -1,9 +1,11 @@
 //! Library scanning, indexing and track queries.
 
 mod clock;
+mod exclusive_run;
 mod fingerprinter;
 mod folder_status_reader;
 mod folder_walker;
+mod gate_state;
 mod known_artists_sync;
 mod library_deps;
 mod library_handle;
@@ -14,6 +16,7 @@ mod ogg_probe;
 mod override_repository;
 mod progress_throttle;
 mod read_file;
+mod running_scan;
 mod scan_gate;
 mod scan_options;
 mod scan_runner;
@@ -30,6 +33,7 @@ mod track_metadata_source;
 mod track_repository;
 mod track_row;
 mod track_write;
+mod walk_candidate;
 mod write_batch;
 
 pub use clock::Clock;

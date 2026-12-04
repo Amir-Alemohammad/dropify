@@ -1,3 +1,4 @@
+use super::known_artist::KnownArtist;
 use crate::search::TextNormalizer;
 use std::collections::HashSet;
 use std::sync::RwLock;
@@ -7,12 +8,6 @@ use std::sync::RwLock;
 #[derive(Debug, Default)]
 pub struct KnownArtists {
     entries: RwLock<Vec<KnownArtist>>,
-}
-
-#[derive(Debug)]
-struct KnownArtist {
-    normalized: String,
-    display: String,
 }
 
 impl KnownArtists {
