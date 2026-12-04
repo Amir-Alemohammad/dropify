@@ -80,6 +80,13 @@ impl CoverCache {
         }
     }
 
+    /// [`Self::ensure`] for callers that go on either way: a failure is only logged.
+    pub fn ensure_or_warn(&self, fingerprint: &str, abs_path: &Path) {
+        if let Err(error) = self.ensure(fingerprint, abs_path) {
+            warn!(path = %abs_path.display(), %error, "could not cache cover");
+        }
+    }
+
     /// Reads only the pictures (no audio properties); front cover first,
     /// else the first picture of the first tag that has one.
     fn read_picture(abs_path: &Path) -> Result<Option<Picture>, AppError> {

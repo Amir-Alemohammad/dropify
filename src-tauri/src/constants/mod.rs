@@ -8,6 +8,7 @@ pub mod limits;
 pub mod logging;
 pub mod name_rules;
 pub mod paths;
+pub mod settings;
 pub mod tag_writing;
 pub mod text_normalization;
 pub mod text_repair;

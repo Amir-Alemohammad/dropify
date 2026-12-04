@@ -1,6 +1,8 @@
-use std::sync::Mutex;
+use std::path::Path;
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use super::settings_file::SettingsFile;
+use crate::constants::settings::WATCHED_FOLDER_CHANGE_MESSAGE;
 use crate::errors::AppError;
 use crate::paths::AppPaths;
 use crate::types::Settings;
@@ -27,9 +29,29 @@ impl SettingsStore {
     /// Validates, persists and then adopts `settings`; returns the stored value.
     pub fn update(&self, settings: Settings) -> Result<Settings, AppError> {
         Self::validate(&settings)?;
+        self.store(&mut self.lock(), settings)
+    }
+
+    /// Like [`Self::update`], but refuses a different watched folder (checked under the same
+    /// lock, so a folder switch cannot slip in between). Only `choose_folder` switches it.
+    pub fn update_same_folder(&self, settings: Settings) -> Result<Settings, AppError> {
+        Self::validate(&settings)?;
         let mut current = self.lock();
+        if Path::new(&current.watched_folder) != Path::new(&settings.watched_folder) {
+            return Err(AppError::InvalidInput(
+                WATCHED_FOLDER_CHANGE_MESSAGE.to_owned(),
+            ));
+        }
+        self.store(&mut current, settings)
+    }
+
+    fn store(
+        &self,
+        current: &mut MutexGuard<'_, Settings>,
+        settings: Settings,
+    ) -> Result<Settings, AppError> {
         self.file.save(&settings)?;
-        *current = settings.clone();
+        **current = settings.clone();
         Ok(settings)
     }
 
@@ -42,9 +64,7 @@ impl SettingsStore {
         Ok(())
     }
 
-    fn lock(&self) -> std::sync::MutexGuard<'_, Settings> {
-        self.current
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    fn lock(&self) -> MutexGuard<'_, Settings> {
+        self.current.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }

@@ -5,7 +5,7 @@ use tracing::warn;
 
 use super::{
     Clock, FolderStatusReader, KnownArtistsSync, LibraryDeps, LibraryScanner, ProgressThrottle,
-    ScanOptions, TickClock, TrackCatalog, TrackMetadataSource, TrackRepository,
+    ScanOptions, TickClock, TrackCatalog, TrackMetadataSource,
 };
 use crate::constants::events::{
     FOLDER_STATUS, LIBRARY_CHANGED, LIBRARY_SCAN_FINISHED, LIBRARY_SCAN_PROGRESS,
@@ -42,10 +42,7 @@ impl ScanRunner {
             db: deps.db.clone(),
             metadata: deps.metadata.clone(),
             covers: deps.covers.clone(),
-            known_artists: KnownArtistsSync::new(
-                TrackRepository::new(deps.db.clone()),
-                deps.known_artists.clone(),
-            ),
+            known_artists: KnownArtistsSync::new(deps.db.clone(), deps.known_artists.clone()),
             limits: deps.limits,
             clock: deps.clock.clone(),
             tick_clock: deps.tick_clock.clone(),
@@ -55,7 +52,9 @@ impl ScanRunner {
         }
     }
 
-    /// Scans `root`, then publishes the outcome. The folder status goes out even on failure.
+    /// Scans `root`, then publishes the outcome. Guesses re-derived by a known-artist refresh
+    /// count as changes, since `before` is taken first. The folder status goes out even on
+    /// failure.
     pub fn run(&self, root: &Path, options: ScanOptions) -> Result<ScanReport, AppError> {
         let result = self.scan_and_publish(root, options);
         self.publish_status();
@@ -63,8 +62,8 @@ impl ScanRunner {
     }
 
     fn scan_and_publish(&self, root: &Path, options: ScanOptions) -> Result<ScanReport, AppError> {
-        self.known_artists.refresh();
         let before = self.catalog.all()?;
+        self.known_artists.refresh();
         let report = self.scan(root, options)?;
         self.known_artists.refresh();
         self.events.emit(LIBRARY_SCAN_FINISHED, &report);

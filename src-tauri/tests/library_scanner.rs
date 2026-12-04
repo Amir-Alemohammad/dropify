@@ -519,3 +519,22 @@ fn a_cover_that_cannot_be_cached_still_adds_the_track() {
     assert!(row.has_cover);
     assert!(cache.existing(&row.fingerprint).is_none());
 }
+
+#[test]
+fn a_wiped_cover_cache_is_rebuilt_for_unchanged_tracks_on_the_next_scan() {
+    let h = Harness::new();
+    let cache_dir = TempDir::new().unwrap();
+    let cache = Arc::new(CoverCache::new(cache_dir.path()));
+    let reader = Arc::new(TagReader::new(Arc::new(KnownArtists::new(Vec::new()))));
+    let scanner =
+        LibraryScanner::new(h.db.clone(), reader, no_min_bytes()).with_cover_cache(cache.clone());
+    h.add("cover.m4a", "cover.m4a");
+    scanner.scan(h.root(), |_, _| {}).unwrap();
+    let row = h.repo.find_by_rel_path("cover.m4a").unwrap().unwrap();
+    fs::remove_dir_all(cache_dir.path().join("covers")).unwrap();
+
+    let report = scanner.scan(h.root(), |_, _| {}).unwrap();
+
+    assert_eq!((report.added, report.updated), (0, 0));
+    assert!(cache.existing(&row.fingerprint).is_some());
+}

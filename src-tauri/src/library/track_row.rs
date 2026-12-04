@@ -36,6 +36,11 @@ impl TrackRow {
         }
     }
 
+    /// The file's own name, the last part of `rel_path`.
+    pub fn file_name(&self) -> &str {
+        self.rel_path.rsplit('/').next().unwrap_or(&self.rel_path)
+    }
+
     /// Placeholder path for a missing track that gives its path up (paths are unique).
     pub fn released_path(&self) -> String {
         format!("{}\u{1}missing-{}", self.rel_path, self.id.0)

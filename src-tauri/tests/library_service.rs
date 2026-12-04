@@ -19,11 +19,11 @@ use dropify_lib::events::{EventEmitter, EventSink};
 use dropify_lib::library::{
     LibraryDeps, LibraryService, ProgressThrottle, TickClock, TrackMetadataSource,
 };
-use dropify_lib::metadata::{CoverCache, KnownArtists};
+use dropify_lib::metadata::{CoverCache, KnownArtists, TagReader};
 use dropify_lib::paths::AppPaths;
 use dropify_lib::settings::SettingsStore;
 use dropify_lib::types::{
-    LibraryChanged, ScanLimits, ScanProgress, ScanReport, Settings, TrackMetadata,
+    LibraryChanged, NameSource, ScanLimits, ScanProgress, ScanReport, Settings, TrackMetadata,
 };
 use serde_json::Value;
 use tempfile::TempDir;
@@ -81,11 +81,16 @@ struct Harness {
 impl Harness {
     fn new() -> Self {
         let source = Arc::new(FakeMetadataSource::default());
-        Self::build(source.clone(), source)
+        let metadata = source.clone();
+        Self::build(move |_| metadata, source)
     }
 
-    /// `metadata` feeds the service; `source` is the recording fake the tests inspect.
-    fn build(metadata: Arc<dyn TrackMetadataSource>, source: Arc<FakeMetadataSource>) -> Self {
+    /// `make_metadata` gets the known artists and returns the service's metadata source;
+    /// `source` is the recording fake the tests inspect.
+    fn build(
+        make_metadata: impl FnOnce(Arc<KnownArtists>) -> Arc<dyn TrackMetadataSource>,
+        source: Arc<FakeMetadataSource>,
+    ) -> Self {
         let music = TempDir::new().unwrap();
         let home = TempDir::new().unwrap();
         let paths = AppPaths::with_root(home.path());
@@ -104,7 +109,7 @@ impl Harness {
             Arc::new(Database::open_in_memory().unwrap()),
             settings.clone(),
             EventEmitter::new(sink.clone()),
-            metadata,
+            make_metadata(known.clone()),
             Arc::new(CoverCache::new(&paths.cache_dir().join("covers"))),
             known.clone(),
         );
@@ -327,7 +332,7 @@ impl TrackMetadataSource for ArtistSource {
 
 #[test]
 fn scan_refreshes_known_artists_from_the_present_tracks() {
-    let h = Harness::build(Arc::new(ArtistSource), Arc::default());
+    let h = Harness::build(|_| Arc::new(ArtistSource), Arc::default());
     h.add("tone.flac", "a.flac");
     assert_eq!(h.known.match_prefix("Daft Punk Around"), None);
 
@@ -337,6 +342,32 @@ fn scan_refreshes_known_artists_from_the_present_tracks() {
         h.known.match_prefix("Daft Punk Around").as_deref(),
         Some("Daft Punk")
     );
+}
+
+#[test]
+fn a_file_scanned_before_its_artist_was_known_gets_the_split_in_the_same_scan() {
+    let h = Harness::build(|known| Arc::new(TagReader::new(known)), Arc::default());
+    h.add("tagged.mp3", "tagged.mp3");
+    h.add("tone-cbr.mp3", "Example");
+
+    h.service.rescan().unwrap();
+
+    let guessed = h
+        .service
+        .list_tracks()
+        .unwrap()
+        .into_iter()
+        .find(|track| track.file_name == "Example")
+        .unwrap();
+    assert_eq!(guessed.artist.as_deref(), Some("Example"));
+    assert_eq!(guessed.artist_source, NameSource::Guess);
+    let published: Vec<LibraryChanged> = h
+        .sink
+        .payloads(LIBRARY_CHANGED)
+        .into_iter()
+        .map(|value| serde_json::from_value(value).unwrap())
+        .collect();
+    assert!(published.last().unwrap().changed.contains(&guessed));
 }
 
 struct FakeTicks(Mutex<u64>);

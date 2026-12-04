@@ -125,7 +125,10 @@ impl LibraryScanner {
         tally: &mut ScanTally,
     ) -> Option<Vec<TrackWrite>> {
         match present {
-            Some(row) if row.stamp() == entry.stamp() => Some(Vec::new()),
+            Some(row) if row.stamp() == entry.stamp() => {
+                self.recache_missing_cover(&row, entry);
+                Some(Vec::new())
+            }
             Some(row) => {
                 let read = self.read_stable(entry)?;
                 if self.is_other_file(&row, &read) {
@@ -238,11 +241,19 @@ impl LibraryScanner {
 
     /// Caches the cover outside any database lock. A failure never skips the track.
     fn cache_cover(&self, entry: &FileEntry, read: &ReadFile) {
-        let Some(covers) = self.covers.as_ref().filter(|_| read.meta.has_cover) else {
+        if let Some(covers) = self.covers.as_ref().filter(|_| read.meta.has_cover) {
+            covers.ensure_or_warn(&read.fingerprint, &entry.abs_path);
+        }
+    }
+
+    /// An unchanged track whose cached cover is gone (a cleared cache, or a fingerprint that
+    /// a tag write changed) gets it back. Costs one stat when the cover is there.
+    fn recache_missing_cover(&self, row: &TrackRow, entry: &FileEntry) {
+        let Some(covers) = self.covers.as_ref().filter(|_| row.has_cover) else {
             return;
         };
-        if let Err(error) = covers.ensure(&read.fingerprint, &entry.abs_path) {
-            warn!(path = %entry.rel_path, %error, "could not cache cover");
+        if covers.existing(&row.fingerprint).is_none() {
+            covers.ensure_or_warn(&row.fingerprint, &entry.abs_path);
         }
     }
 

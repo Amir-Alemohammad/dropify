@@ -74,12 +74,20 @@ impl TrackEditor {
         self.file_writer.write(edit.track_id, title, artist)
     }
 
-    /// Refreshes the known artists, sends the changed track and returns it.
+    /// Refreshes the known artists, sends the changed track (plus any track whose guessed
+    /// name the refresh changed) and returns it.
     fn publish(&self, id: TrackId) -> Result<Track, AppError> {
-        self.known_artists.refresh();
+        let reguessed = self.known_artists.refresh();
         let track = self.catalog.track(id)?;
+        let mut changed = vec![track.clone()];
+        changed.extend(
+            reguessed
+                .into_iter()
+                .filter(|other| *other != id)
+                .filter_map(|other| self.catalog.track(other).ok()),
+        );
         self.events
-            .emit(LIBRARY_CHANGED, &LibraryChanged::all(vec![track.clone()]));
+            .emit(LIBRARY_CHANGED, &LibraryChanged::all(changed));
         Ok(track)
     }
 

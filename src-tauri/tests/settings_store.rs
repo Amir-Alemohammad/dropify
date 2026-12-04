@@ -1,9 +1,10 @@
 mod common;
 
 use common::TempHome;
+use dropify_lib::errors::AppError;
 use dropify_lib::paths::AppPaths;
 use dropify_lib::settings::SettingsStore;
-use dropify_lib::types::ThemeChoice;
+use dropify_lib::types::{Settings, ThemeChoice};
 
 fn paths_in(home: &TempHome) -> AppPaths {
     let paths = AppPaths::with_root(home.path());
@@ -99,4 +100,46 @@ fn corrupt_file_is_renamed_and_defaults_are_used() {
         std::fs::read_to_string(paths.config_dir().join("settings.toml.bad")).expect("bad file"),
         "theme = = broken"
     );
+}
+
+#[test]
+fn update_same_folder_saves_other_settings_but_refuses_another_folder() {
+    let home = TempHome::new();
+    let paths = paths_in(&home);
+    let store = SettingsStore::load(&paths);
+    let current = store.get();
+
+    let themed = store
+        .update_same_folder(Settings {
+            theme: ThemeChoice::Dark,
+            ..current.clone()
+        })
+        .unwrap();
+    let moved = store.update_same_folder(Settings {
+        watched_folder: "/somewhere/else".to_owned(),
+        ..current.clone()
+    });
+
+    assert_eq!(themed.theme, ThemeChoice::Dark);
+    match moved {
+        Err(AppError::InvalidInput(message)) => assert!(message.contains("choose_folder")),
+        other => panic!("expected InvalidInput, got {other:?}"),
+    }
+    let stored = SettingsStore::load(&paths).get();
+    assert_eq!(stored.watched_folder, current.watched_folder);
+    assert_eq!(stored.theme, ThemeChoice::Dark);
+}
+
+#[test]
+fn update_same_folder_accepts_the_same_folder_spelled_with_a_trailing_slash() {
+    let home = TempHome::new();
+    let store = SettingsStore::load(&paths_in(&home));
+    let current = store.get();
+
+    let saved = store.update_same_folder(Settings {
+        watched_folder: format!("{}/", current.watched_folder),
+        ..current
+    });
+
+    assert!(saved.is_ok(), "{saved:?}");
 }

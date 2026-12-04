@@ -17,13 +17,18 @@ impl KnownArtists {
         }
     }
 
-    /// Swaps the whole list, for example after a scan.
-    pub fn replace(&self, names: Vec<String>) {
+    /// Swaps the whole list, for example after a scan. True when the list changed.
+    pub fn replace(&self, names: Vec<String>) -> bool {
         let entries = Self::build(names);
-        *self
+        let mut current = self
             .entries
             .write()
-            .unwrap_or_else(|poisoned| poisoned.into_inner()) = entries;
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if *current == entries {
+            return false;
+        }
+        *current = entries;
+        true
     }
 
     /// The display spelling of the longest known artist that `name` starts

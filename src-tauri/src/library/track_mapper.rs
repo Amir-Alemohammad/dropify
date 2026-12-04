@@ -17,7 +17,7 @@ impl TrackMapper {
         previous_scan_at: Option<i64>,
         covers: &CoverCache,
     ) -> Track {
-        let file_name = Self::file_name(&row.rel_path);
+        let file_name = row.file_name().to_owned();
         let (title, title_source) = Self::pick_title(row, &file_name);
         let (artist, artist_source) = Self::pick_artist(row);
         let needs_tags = title_source == NameSource::FileName || artist.is_none();
@@ -101,9 +101,5 @@ impl TrackMapper {
             .map(str::trim)
             .filter(|text| !text.is_empty())
             .map(str::to_owned)
-    }
-
-    fn file_name(rel_path: &str) -> String {
-        rel_path.rsplit('/').next().unwrap_or(rel_path).to_owned()
     }
 }

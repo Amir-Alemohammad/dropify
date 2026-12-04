@@ -1,6 +1,10 @@
 mod common;
 
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex};
+use std::thread;
+use std::time::{Duration, Instant};
 
 use common::copy_fixture;
 use common::fake_metadata_source::FakeMetadataSource;
@@ -8,8 +12,8 @@ use dropify_lib::constants::events::LIBRARY_CHANGED;
 use dropify_lib::db::Database;
 use dropify_lib::errors::AppError;
 use dropify_lib::events::{EventEmitter, EventSink};
-use dropify_lib::library::{LibraryDeps, LibraryService, OverrideRepository};
-use dropify_lib::metadata::{CoverCache, KnownArtists};
+use dropify_lib::library::{LibraryDeps, LibraryService, OverrideRepository, TrackMetadataSource};
+use dropify_lib::metadata::{CoverCache, KnownArtists, TagReader};
 use dropify_lib::paths::AppPaths;
 use dropify_lib::settings::SettingsStore;
 use dropify_lib::types::{
@@ -42,17 +46,42 @@ impl EventSink for RecordingSink {
     }
 }
 
+const WAIT: Duration = Duration::from_secs(10);
+const STALE_MESSAGE: &str = "Couldn't save into the file: it changed since the last scan. \
+     Rescan and try again. Your change is saved in Dropify.";
+
 struct Harness {
     _home: TempDir,
     music: TempDir,
     db: Arc<Database>,
     sink: Arc<RecordingSink>,
     known: Arc<KnownArtists>,
-    service: LibraryService,
+    source: Arc<FakeMetadataSource>,
+    settings: Arc<SettingsStore>,
+    service: Arc<LibraryService>,
 }
 
 impl Harness {
     fn new() -> Self {
+        let source = Arc::new(FakeMetadataSource::default());
+        let metadata = source.clone();
+        Self::build(move |_| metadata, source)
+    }
+
+    /// The real tag reader (tags, covers, guesses), sharing the harness's known artists.
+    fn with_tag_reader() -> Self {
+        Self::build(
+            |known| Arc::new(TagReader::new(known)),
+            Arc::new(FakeMetadataSource::default()),
+        )
+    }
+
+    /// `make_metadata` gets the known artists and returns the service's metadata source;
+    /// `source` is the recording fake the tests inspect.
+    fn build(
+        make_metadata: impl FnOnce(Arc<KnownArtists>) -> Arc<dyn TrackMetadataSource>,
+        source: Arc<FakeMetadataSource>,
+    ) -> Self {
         let music = TempDir::new().unwrap();
         let home = TempDir::new().unwrap();
         let paths = AppPaths::with_root(home.path());
@@ -70,13 +99,13 @@ impl Harness {
         let known = Arc::new(KnownArtists::default());
         let mut deps = LibraryDeps::new(
             db.clone(),
-            settings,
+            settings.clone(),
             EventEmitter::new(sink.clone()),
-            Arc::new(FakeMetadataSource::default()),
+            make_metadata(known.clone()),
             Arc::new(CoverCache::new(&paths.cache_dir().join("covers"))),
             known.clone(),
         );
-        deps.backup_dir = paths.cache_dir().join("tag-backups");
+        deps.backup_dir = paths.tag_backup_dir();
         deps.limits = ScanLimits {
             min_bytes: 1,
             ..ScanLimits::default()
@@ -87,7 +116,26 @@ impl Harness {
             db,
             sink,
             known,
-            service: LibraryService::new(deps),
+            source,
+            settings,
+            service: Arc::new(LibraryService::new(deps)),
+        }
+    }
+
+    fn track_named(&self, file_name: &str) -> Track {
+        self.service
+            .list_tracks()
+            .unwrap()
+            .into_iter()
+            .find(|track| track.file_name == file_name)
+            .unwrap()
+    }
+
+    fn wait_for_waiting_scans(&self, count: usize) {
+        let started = Instant::now();
+        while self.service.waiting_scans() < count {
+            assert!(started.elapsed() < WAIT, "no scan started waiting");
+            thread::sleep(Duration::from_millis(5));
         }
     }
 
@@ -106,6 +154,7 @@ impl Harness {
         (self.service.list_tracks().unwrap().remove(0), path)
     }
 
+    /// Saves "Song" by "Singer" and asks for it to be written into the file.
     fn edit_writing(&self, id: TrackId) -> Result<Track, AppError> {
         self.service.save_tag_edit(TagEdit {
             track_id: id,
@@ -308,4 +357,161 @@ fn a_failed_file_write_keeps_the_override_and_still_publishes() {
     assert_eq!(details.override_title.as_deref(), Some("Song"));
     assert_eq!(h.written_at(track.id), None);
     assert_eq!(h.sink.payloads(LIBRARY_CHANGED).len(), before + 1);
+}
+
+#[test]
+fn writing_into_a_file_with_a_cover_keeps_its_cover() {
+    let h = Harness::with_tag_reader();
+    let (track, _) = h.scanned_copy("cover.m4a");
+    assert!(track.cover_path.is_some());
+
+    let saved = h.edit_writing(track.id).unwrap();
+
+    let cover = saved.cover_path.clone().expect("a cover after the write");
+    assert_ne!(
+        Some(&cover),
+        track.cover_path.as_ref(),
+        "the write changes the fingerprint"
+    );
+    assert!(std::path::Path::new(&cover).is_file());
+    h.service.rescan().unwrap();
+    assert_eq!(h.service.list_tracks().unwrap(), vec![saved]);
+}
+
+#[test]
+fn a_file_replaced_since_the_scan_is_not_written_and_the_override_is_kept() {
+    let h = Harness::new();
+    let (track, path) = h.scanned_copy("tone-cbr.mp3");
+    std::fs::copy(common::fixture("tagged.mp3"), &path).unwrap();
+    let replaced = std::fs::read(&path).unwrap();
+
+    let result = h.edit_writing(track.id);
+
+    match result {
+        Err(error @ AppError::TagWrite(_)) => assert_eq!(error.to_string(), STALE_MESSAGE),
+        other => panic!("expected TagWrite, got {other:?}"),
+    }
+    assert_eq!(std::fs::read(&path).unwrap(), replaced);
+    let details = h.service.track_details(track.id).unwrap();
+    assert_eq!(details.override_title.as_deref(), Some("Song"));
+    assert_eq!(h.written_at(track.id), None);
+}
+
+#[test]
+fn a_folder_switched_behind_the_library_never_gets_another_song_written() {
+    let h = Harness::new();
+    let (track, _) = h.scanned_copy("tone-cbr.mp3");
+    let other = TempDir::new().unwrap();
+    let same_name = other.path().join("tone-cbr.mp3");
+    copy_fixture("tagged.mp3", &same_name);
+    let current = h.settings.get();
+    h.settings
+        .update(Settings {
+            watched_folder: other.path().to_string_lossy().into_owned(),
+            ..current
+        })
+        .unwrap();
+
+    let result = h.edit_writing(track.id);
+
+    assert_eq!(result.unwrap_err().to_string(), STALE_MESSAGE);
+    assert_eq!(
+        std::fs::read(&same_name).unwrap(),
+        std::fs::read(common::fixture("tagged.mp3")).unwrap()
+    );
+}
+
+#[test]
+fn a_file_with_only_a_new_modification_time_is_still_written() {
+    let h = Harness::new();
+    let (track, path) = h.scanned_copy("tone-cbr.mp3");
+    let a_day_ago = std::time::SystemTime::now() - Duration::from_secs(86_400);
+    std::fs::File::options()
+        .write(true)
+        .open(&path)
+        .unwrap()
+        .set_modified(a_day_ago)
+        .unwrap();
+
+    h.edit_writing(track.id).unwrap();
+
+    assert!(h.written_at(track.id).is_some());
+}
+
+#[test]
+fn an_artist_saved_on_one_track_splits_the_guessed_name_of_another() {
+    let h = Harness::new();
+    copy_fixture("tone.flac", &h.music.path().join("a.flac"));
+    copy_fixture("tone.flac", &h.music.path().join("Singer Tune.flac"));
+    h.service.rescan().unwrap();
+    assert_eq!(h.track_named("Singer Tune.flac").artist, None);
+    let edited = h.track_named("a.flac");
+
+    h.edit(edited.id, Some("Song"), Some("Singer"));
+
+    let guessed = h.track_named("Singer Tune.flac");
+    assert_eq!(guessed.artist.as_deref(), Some("Singer"));
+    assert_eq!(guessed.artist_source, NameSource::Guess);
+    let sent = h.sink.payloads(LIBRARY_CHANGED);
+    let delta: LibraryChanged = serde_json::from_value(sent.last().unwrap().clone()).unwrap();
+    assert!(delta.changed.contains(&guessed), "{:?}", delta.changed);
+}
+
+/// Blocks the first metadata read (the refresh after a tag write) until released.
+struct BlockedRead {
+    armed: AtomicBool,
+    started: Mutex<Sender<()>>,
+    release: Mutex<Receiver<()>>,
+}
+
+impl BlockedRead {
+    fn install(source: &FakeMetadataSource) -> (Receiver<()>, Sender<()>) {
+        let (started_tx, started_rx) = channel();
+        let (release_tx, release_rx) = channel();
+        let blocked = Arc::new(Self {
+            armed: AtomicBool::new(true),
+            started: Mutex::new(started_tx),
+            release: Mutex::new(release_rx),
+        });
+        source.on_read(move |_| blocked.block_once());
+        (started_rx, release_tx)
+    }
+
+    fn block_once(&self) {
+        if self.armed.swap(false, Ordering::SeqCst) {
+            self.started.lock().unwrap().send(()).unwrap();
+            self.release.lock().unwrap().recv_timeout(WAIT).unwrap();
+        }
+    }
+}
+
+#[test]
+fn a_rescan_asked_for_during_a_file_write_waits_for_it_and_keeps_the_edit() {
+    let h = Harness::new();
+    let (track, _) = h.scanned_copy("tone-cbr.mp3");
+    let (started, release) = BlockedRead::install(&h.source);
+    let service = h.service.clone();
+    let edit = thread::spawn(move || {
+        service.save_tag_edit(TagEdit {
+            track_id: track.id,
+            title: Some("Song".to_owned()),
+            artist: Some("Singer".to_owned()),
+            write_to_file: true,
+        })
+    });
+    started.recv_timeout(WAIT).unwrap();
+    let service = h.service.clone();
+    let scan = thread::spawn(move || service.rescan());
+    h.wait_for_waiting_scans(1);
+    assert!(!scan.is_finished(), "the scan must wait for the edit");
+
+    release.send(()).unwrap();
+    let saved = edit.join().unwrap().unwrap();
+    let report = scan.join().unwrap().unwrap();
+
+    assert_eq!((report.added, report.updated), (0, 0));
+    assert_eq!(h.service.list_tracks().unwrap(), vec![saved.clone()]);
+    let last: LibraryChanged =
+        serde_json::from_value(h.sink.payloads(LIBRARY_CHANGED).last().unwrap().clone()).unwrap();
+    assert_eq!(last.changed, vec![saved]);
 }

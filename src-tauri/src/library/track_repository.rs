@@ -5,7 +5,7 @@ use rusqlite::{params, Connection, OptionalExtension, Params};
 use super::{TrackRow, TrackWrite};
 use crate::db::Database;
 use crate::errors::AppError;
-use crate::types::{AudioFormat, FileEntry, ScanReport, TrackId, TrackMetadata};
+use crate::types::{AudioFormat, FileEntry, GuessedName, ScanReport, TrackId, TrackMetadata};
 
 /// Reads and writes `tracks` rows. Never touches the music files.
 pub struct TrackRepository {
@@ -201,6 +201,22 @@ impl TrackRepository {
             )?;
             let rows = stmt.query_map([], |row| row.get::<_, String>(0))?;
             Ok(rows.collect::<Result<Vec<_>, _>>()?)
+        })
+    }
+
+    /// Stores new guessed names, all in one transaction.
+    pub fn update_guesses(&self, guesses: &[(TrackId, GuessedName)]) -> Result<(), AppError> {
+        if guesses.is_empty() {
+            return Ok(());
+        }
+        self.db.with_tx(|tx| {
+            let mut stmt = tx.prepare(
+                "UPDATE tracks SET guessed_title = ?1, guessed_artist = ?2 WHERE id = ?3",
+            )?;
+            for (id, guess) in guesses {
+                stmt.execute(params![guess.title, guess.artist, id.0])?;
+            }
+            Ok(())
         })
     }
 

@@ -48,10 +48,7 @@ impl LibraryService {
         let editor = TrackEditor::new(
             OverrideRepository::new(deps.db.clone()),
             catalog.clone(),
-            KnownArtistsSync::new(
-                TrackRepository::new(deps.db.clone()),
-                deps.known_artists.clone(),
-            ),
+            KnownArtistsSync::new(deps.db.clone(), deps.known_artists.clone()),
             deps.events.clone(),
             gate.clone(),
             TrackFileWriter::new(
@@ -59,6 +56,7 @@ impl LibraryService {
                 TrackRepository::new(deps.db.clone()),
                 OverrideRepository::new(deps.db.clone()),
                 deps.metadata.clone(),
+                deps.covers.clone(),
                 deps.settings.clone(),
                 deps.clock.clone(),
             ),
