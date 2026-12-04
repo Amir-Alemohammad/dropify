@@ -30,6 +30,9 @@
 
 - Run spec 003 Task 8 Steps 1-4 (the AC-003-4 to AC-003-8 in-app checks) once the track list can open `TagEditorDialog`. They were deferred by ruling R51 because no list existed to open the dialog.
 - Open owner question (R50): with "Also save into the file", only changed fields or existing overrides are written into the file, never untouched guessed values. Confirm this with the owner.
+- `update_settings` rejects a changed `watched_folder` with `InvalidInput`; `choose_folder` is the only way to switch folders. Any settings save (for example from a UI prefs service) must merge onto the latest settings and send the current folder unchanged.
+- During the in-app write checks, count how many real files the tag writer refuses because lofty's strict read fails (for example zero-length ID3v2 frames). If refusals are common, plan a fix.
+- Known minor: an MP3 whose ID3v2 tag sits after junk bytes gets a second tag at the front holding only title and artist, which hides the old tag's other fields (they are not erased).
 
 ## Review Focus
 
