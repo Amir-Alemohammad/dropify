@@ -538,7 +538,6 @@ fn a_state_without_a_database_gives_the_stored_error_from_library_commands() {
         Err(AppError::Database("disk is read-only".to_owned())),
     );
 
-    assert!(state.database.is_none());
     let error = state.library.service().err().unwrap();
     assert!(matches!(&error, AppError::Database(m) if m == "disk is read-only"));
     assert_eq!(error.code(), "database");

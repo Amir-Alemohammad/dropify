@@ -147,8 +147,7 @@ fn restore_brings_track_back_with_same_id_and_new_location() {
     let id = insert(&repo, "old/song.mp3", "fp1");
     mark_missing_at(&repo, id, NOW + 1);
 
-    repo.restore(id, &entry("new/song.mp3", 600), NOW + 2)
-        .unwrap();
+    repo.restore(id, &entry("new/song.mp3", 600)).unwrap();
 
     let row = repo.get(id).unwrap().unwrap();
     assert_eq!(row.rel_path, "new/song.mp3");

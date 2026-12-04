@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use tracing::warn;
 
-use super::{Clock, TrackDetailsMapper, TrackMapper, TrackRepository, TrackRow};
+use super::{TrackDetailsMapper, TrackMapper, TrackRepository, TrackRow};
 use crate::db::Database;
 use crate::errors::AppError;
 use crate::metadata::CoverCache;
@@ -14,12 +14,11 @@ use crate::types::{Track, TrackDetails, TrackId};
 pub struct TrackCatalog {
     repo: TrackRepository,
     covers: Arc<CoverCache>,
-    clock: Arc<dyn Clock>,
     previous_scan_at: Option<i64>,
 }
 
 impl TrackCatalog {
-    pub fn new(db: Arc<Database>, covers: Arc<CoverCache>, clock: Arc<dyn Clock>) -> Self {
+    pub fn new(db: Arc<Database>, covers: Arc<CoverCache>) -> Self {
         let repo = TrackRepository::new(db);
         let previous_scan_at = repo.last_scan_at().unwrap_or_else(|error| {
             warn!(%error, "cannot read the last scan time");
@@ -28,7 +27,6 @@ impl TrackCatalog {
         Self {
             repo,
             covers,
-            clock,
             previous_scan_at,
         }
     }
@@ -68,6 +66,6 @@ impl TrackCatalog {
     }
 
     fn to_track(&self, row: &TrackRow) -> Track {
-        TrackMapper::to_track(row, self.clock.now(), self.previous_scan_at, &self.covers)
+        TrackMapper::to_track(row, self.previous_scan_at, &self.covers)
     }
 }

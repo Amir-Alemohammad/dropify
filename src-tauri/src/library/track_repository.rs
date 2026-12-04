@@ -17,7 +17,9 @@ impl TrackRepository {
         Self { db }
     }
 
-    /// Adds a newly found file; `now` (unix seconds) becomes its `first_seen_at`.
+    /// Adds a newly found file; `now` (unix seconds) becomes its `first_seen_at`. The scanner
+    /// inserts through [`Self::apply`]; this single-file form is for the watcher's
+    /// `scan_one` (spec 004).
     pub fn insert(
         &self,
         entry: &FileEntry,
@@ -72,11 +74,14 @@ impl TrackRepository {
         })
     }
 
+    /// The track at `rel_path`, present or missing. For the watcher's `scan_one` and
+    /// `mark_missing_path` (spec 004).
     pub fn find_by_rel_path(&self, rel_path: &str) -> Result<Option<TrackRow>, AppError> {
         self.query_optional("WHERE t.rel_path = ?1", params![rel_path])
     }
 
-    /// Missing tracks with this fingerprint: candidates for a moved or renamed file.
+    /// Missing tracks with this fingerprint: candidates for a moved or renamed file. The
+    /// scanner matches through `MissingPool`; this is for the watcher's `scan_one` (spec 004).
     pub fn find_missing_by_fingerprint(
         &self,
         fingerprint: &str,
@@ -99,8 +104,9 @@ impl TrackRepository {
         })
     }
 
-    /// Brings a missing track back at its (possibly new) path, keeping its id.
-    pub fn restore(&self, id: TrackId, entry: &FileEntry, _now: i64) -> Result<(), AppError> {
+    /// Brings a missing track back at its (possibly new) path, keeping its id. For the
+    /// watcher's `scan_one` (spec 004); the scanner restores through [`Self::apply`].
+    pub fn restore(&self, id: TrackId, entry: &FileEntry) -> Result<(), AppError> {
         self.db.with_conn(|conn| Self::restore_on(conn, id, entry))
     }
 

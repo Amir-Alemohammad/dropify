@@ -11,12 +11,7 @@ impl TrackMapper {
     /// `previous_scan_at` is the last scan of the previous session (unix seconds); `None`
     /// means no scan has ever finished, so nothing is new. `covers` supplies the cached cover
     /// file path.
-    pub fn to_track(
-        row: &TrackRow,
-        _now: i64,
-        previous_scan_at: Option<i64>,
-        covers: &CoverCache,
-    ) -> Track {
+    pub fn to_track(row: &TrackRow, previous_scan_at: Option<i64>, covers: &CoverCache) -> Track {
         let file_name = row.file_name().to_owned();
         let (title, title_source) = Self::pick_title(row, &file_name);
         let (artist, artist_source) = Self::pick_artist(row);

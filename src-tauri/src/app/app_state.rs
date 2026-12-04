@@ -13,9 +13,7 @@ pub struct AppState {
     pub paths: AppPaths,
     pub settings: Arc<SettingsStore>,
     pub events: EventEmitter,
-    /// `None` when the database could not be opened; `database_error` then says why.
-    pub database: Option<Arc<Database>>,
-    pub database_error: Option<String>,
+    /// The library, or the reason the database could not be opened.
     pub library: LibraryHandle,
 }
 
@@ -27,30 +25,19 @@ impl AppState {
         database: Result<Database, AppError>,
     ) -> Self {
         let settings = Arc::new(settings);
-        let (database, database_error, library) = match database {
-            Ok(database) => {
-                let database = Arc::new(database);
-                let deps = LibraryDeps::production(
-                    database.clone(),
-                    settings.clone(),
-                    events.clone(),
-                    &paths,
-                );
-                let library = LibraryHandle::ready(LibraryService::new(deps));
-                (Some(database), None, library)
-            }
-            Err(error) => {
-                let message = Self::database_message(error);
-                let library = LibraryHandle::unavailable(message.clone());
-                (None, Some(message), library)
-            }
+        let library = match database {
+            Ok(database) => LibraryHandle::ready(LibraryService::new(LibraryDeps::production(
+                Arc::new(database),
+                settings.clone(),
+                events.clone(),
+                &paths,
+            ))),
+            Err(error) => LibraryHandle::unavailable(Self::database_message(error)),
         };
         Self {
             paths,
             settings,
             events,
-            database,
-            database_error,
             library,
         }
     }
