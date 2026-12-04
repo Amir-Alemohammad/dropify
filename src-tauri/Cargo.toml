@@ -33,3 +33,11 @@ symphonia = { version = "=0.6.1", default-features = false, features = ["mp3", "
 
 [dev-dependencies]
 tempfile = "=3.27.0"
+
+# Keep the build cache small: line tables only for Dropify (readable backtraces),
+# no debug info for dependencies.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
