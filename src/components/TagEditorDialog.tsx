@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { TAG_EDITOR_LABELS as LABELS } from "../constants/labels";
 import { useModalFocus } from "../hooks/useModalFocus";
+import { TagEditBuilder } from "../services/TagEditBuilder";
 import { TagService } from "../services/TagService";
 import { LibrarySelectors } from "../state/librarySelectors";
 import { useLibraryStore } from "../state/useLibraryStore";
@@ -13,11 +14,10 @@ import { GuessedHint } from "./GuessedHint";
 
 const ARTIST_LIST_ID = "tag-editor-artists";
 
-const blankToNull = (text: string): string | null => (text.trim() === "" ? null : text.trim());
-
 /** Modal editor for one track's title and artist, with optional write into the file. */
 export function TagEditorDialog({ trackId, onClose }: TagEditorDialogProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
+  const titleRef = useRef<HTMLInputElement>(null);
   const [details, setDetails] = useState<TrackDetails | null>(null);
   const [fields, setFields] = useState<TagFields>({ title: "", artist: "" });
   const [writeToFile, setWriteToFile] = useState(false);
@@ -32,7 +32,7 @@ export function TagEditorDialog({ trackId, onClose }: TagEditorDialogProps) {
       .then((loaded) => {
         if (current) {
           setDetails(loaded);
-          setFields({ title: loaded.track.title ?? "", artist: loaded.track.artist ?? "" });
+          setFields(TagEditBuilder.initialFields(loaded));
         }
       })
       .catch((failure) => current && setError(errorMessage(failure)));
@@ -42,6 +42,11 @@ export function TagEditorDialog({ trackId, onClose }: TagEditorDialogProps) {
   }, [trackId]);
 
   useModalFocus(dialogRef);
+  useEffect(() => {
+    if (details) {
+      titleRef.current?.focus();
+    }
+  }, [details]);
 
   async function run(action: () => Promise<unknown>) {
     setBusy(true);
@@ -55,15 +60,22 @@ export function TagEditorDialog({ trackId, onClose }: TagEditorDialogProps) {
     }
   }
 
-  const save = () =>
-    run(() =>
-      TagService.save({
-        track_id: trackId,
-        title: blankToNull(fields.title),
-        artist: blankToNull(fields.artist),
-        write_to_file: writeToFile,
-      }),
-    );
+  function save() {
+    if (!details) {
+      return;
+    }
+    if (!writeToFile && TagEditBuilder.isUnchanged(details, fields)) {
+      onClose();
+      return;
+    }
+    void run(() => TagService.save(TagEditBuilder.build(details, fields, writeToFile)));
+  }
+
+  function cancel() {
+    if (!busy) {
+      onClose();
+    }
+  }
 
   const track = details?.track;
 
@@ -75,7 +87,7 @@ export function TagEditorDialog({ trackId, onClose }: TagEditorDialogProps) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="tag-editor-heading"
-        onKeyDown={(event) => event.key === "Escape" && onClose()}
+        onKeyDown={(event) => event.key === "Escape" && cancel()}
       >
         <h2 id="tag-editor-heading" className="dialog-heading">
           {LABELS.heading}
@@ -89,6 +101,7 @@ export function TagEditorDialog({ trackId, onClose }: TagEditorDialogProps) {
             {LABELS.title} <GuessedHint visible={track?.title_source === "Guess"} />
           </span>
           <input
+            ref={titleRef}
             dir="auto"
             value={fields.title}
             disabled={!details}
@@ -134,14 +147,14 @@ export function TagEditorDialog({ trackId, onClose }: TagEditorDialogProps) {
           >
             {LABELS.reset}
           </button>
-          <button type="button" onClick={onClose}>
+          <button type="button" disabled={busy} onClick={cancel}>
             {LABELS.cancel}
           </button>
           <button
             type="button"
             className="dialog-primary"
             disabled={busy || !details}
-            onClick={() => void save()}
+            onClick={save}
           >
             {busy ? LABELS.saving : LABELS.save}
           </button>

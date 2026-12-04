@@ -90,7 +90,7 @@ describe("TagEditorDialog", () => {
     expect(TagService.save).toHaveBeenCalledWith({
       track_id: 7,
       title: "New",
-      artist: "Mehdi",
+      artist: null,
       write_to_file: false,
     });
   });
@@ -147,6 +147,7 @@ describe("TagEditorDialog", () => {
     vi.mocked(TagService.save).mockRejectedValue({ code: "tag_write", message });
     const onClose = await open();
 
+    fireEvent.click(screen.getByLabelText("Also save into the file"));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
     expect((await screen.findByRole("alert")).textContent).toBe(message);
@@ -163,20 +164,83 @@ describe("TagEditorDialog", () => {
     expect(TagService.reset).toHaveBeenCalledWith(7);
   });
 
-  it("keeps Tab focus inside the dialog and returns focus to the opener", async () => {
+  it("wraps Tab from the last control to the first, and Shift+Tab back", async () => {
+    await open();
+    const dialog = screen.getByRole("dialog");
+    const first = screen.getByDisplayValue("Artist - Song.mp3");
+    const save = screen.getByRole("button", { name: "Save" });
+
+    save.focus();
+    fireEvent.keyDown(save, { key: "Tab" });
+    expect(document.activeElement).toBe(first);
+
+    fireEvent.keyDown(first, { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(save);
+    expect(dialog.contains(document.activeElement)).toBe(true);
+  });
+
+  it("returns focus to the opener on unmount", async () => {
     const opener = document.createElement("button");
     document.body.append(opener);
     opener.focus();
     const { unmount } = render(<TagEditorDialog trackId={7} onClose={vi.fn()} />);
     await screen.findByDisplayValue("Song");
 
-    const cancel = screen.getByRole("button", { name: "Cancel" });
-    cancel.focus();
-    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Tab" });
-    expect(screen.getByRole("dialog").contains(document.activeElement)).toBe(true);
-
     unmount();
+
     expect(document.activeElement).toBe(opener);
     opener.remove();
+  });
+
+  it("focuses Title once the details load", async () => {
+    await open();
+
+    expect(document.activeElement).toBe(screen.getByLabelText("Title"));
+  });
+
+  it("closes without calling the service when nothing changed and the box is unticked", async () => {
+    const onClose = await open();
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(onClose).toHaveBeenCalled();
+    expect(TagService.save).not.toHaveBeenCalled();
+  });
+
+  it("creates no override for an untouched field, so editing Title leaves Artist alone", async () => {
+    vi.mocked(TagService.save).mockResolvedValue(track(7, "Mehdi"));
+    await open();
+
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "New" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(TagService.save).toHaveBeenCalled());
+    expect(vi.mocked(TagService.save).mock.calls[0][0].artist).toBeNull();
+  });
+
+  it("keeps an existing override for an untouched field", async () => {
+    vi.mocked(TagService.details).mockResolvedValue({
+      ...details(),
+      override_artist: "Mehdi",
+    });
+    vi.mocked(TagService.save).mockResolvedValue(track(7, "Mehdi"));
+    await open();
+
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "New" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(TagService.save).toHaveBeenCalled());
+    expect(vi.mocked(TagService.save).mock.calls[0][0].artist).toBe("Mehdi");
+  });
+
+  it("ignores Escape and Cancel while a save is in flight", async () => {
+    vi.mocked(TagService.save).mockReturnValue(new Promise(() => {}));
+    const onClose = await open();
+
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "New" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+
+    expect(onClose).not.toHaveBeenCalled();
   });
 });
