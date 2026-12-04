@@ -6,6 +6,7 @@ use crate::constants::paths::{
     HOME_VAR, ROOT_CACHE_DIR, ROOT_CONFIG_DIR, ROOT_DATA_DIR, ROOT_STATE_DIR, XDG_CACHE_HOME_VAR,
     XDG_CONFIG_HOME_VAR, XDG_DATA_HOME_VAR, XDG_STATE_HOME_VAR,
 };
+use crate::constants::tag_writing::TAG_BACKUP_DIR_NAME;
 use crate::errors::AppError;
 
 /// The four per-user directories Dropify writes to.
@@ -54,6 +55,11 @@ impl AppPaths {
 
     pub fn cache_dir(&self) -> &Path {
         &self.cache_dir
+    }
+
+    /// Where copies of files are kept while their tags are written (FR-003-9).
+    pub fn tag_backup_dir(&self) -> PathBuf {
+        self.cache_dir.join(TAG_BACKUP_DIR_NAME)
     }
 
     /// Creates all four directories.

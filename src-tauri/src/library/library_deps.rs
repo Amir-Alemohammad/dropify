@@ -62,7 +62,7 @@ impl LibraryDeps {
         let metadata = Arc::new(TagReader::new(known_artists.clone()));
         let covers = Arc::new(CoverCache::new(paths.cache_dir()));
         let mut deps = Self::new(db, settings, events, metadata, covers, known_artists);
-        deps.backup_dir = paths.cache_dir().join(TAG_BACKUP_DIR_NAME);
+        deps.backup_dir = paths.tag_backup_dir();
         deps
     }
 }

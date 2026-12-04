@@ -36,7 +36,8 @@ impl TagWriter {
         artist: Option<&str>,
     ) -> Result<(), AppError> {
         Self::ensure_writable(abs_path)?;
-        let backup = TagBackup::create(&self.backup_dir, abs_path).map_err(Self::failed)?;
+        let backup =
+            TagBackup::create(&self.backup_dir, abs_path).map_err(AppError::tag_write_failed)?;
         match self.write_and_verify(abs_path, title, artist) {
             Ok(()) => {
                 backup.discard();
@@ -44,7 +45,7 @@ impl TagWriter {
             }
             Err(error) => {
                 backup.restore(&error)?;
-                Err(Self::failed(error))
+                Err(AppError::tag_write_failed(error))
             }
         }
     }
@@ -72,11 +73,7 @@ impl TagWriter {
             {
                 Err(AppError::tag_write_read_only())
             }
-            Err(error) => Err(Self::failed(error)),
+            Err(error) => Err(AppError::tag_write_failed(error)),
         }
-    }
-
-    fn failed(error: impl std::fmt::Display) -> AppError {
-        AppError::tag_write_failed(error)
     }
 }

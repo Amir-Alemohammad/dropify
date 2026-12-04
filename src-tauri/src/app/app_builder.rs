@@ -8,6 +8,7 @@ use crate::constants::db::DB_FILE_NAME;
 use crate::db::Database;
 use crate::errors::AppError;
 use crate::events::EventEmitter;
+use crate::metadata::TagBackupOrphans;
 use crate::paths::AppPaths;
 use crate::settings::SettingsStore;
 
@@ -60,6 +61,7 @@ impl AppBuilder {
         let paths = AppPaths::from_env()?;
         paths.ensure_dirs()?;
         app.manage(LoggerSlot::new(Logger::init(&paths)?));
+        TagBackupOrphans::new(paths.tag_backup_dir()).log();
         let settings = SettingsStore::load(&paths);
         let events = EventEmitter::new(Arc::new(app.handle().clone()));
         let database = Database::open(&paths.data_dir().join(DB_FILE_NAME));

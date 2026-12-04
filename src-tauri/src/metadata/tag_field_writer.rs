@@ -1,7 +1,8 @@
 use std::fs::File;
+use std::io::{Read, Seek};
 use std::path::Path;
 
-use lofty::config::{ParseOptions, WriteOptions};
+use lofty::config::{ParseOptions, ParsingMode, WriteOptions};
 use lofty::file::{AudioFile, FileType};
 use lofty::flac::FlacFile;
 use lofty::id3::v2::{Id3v2Tag, Id3v2Version};
@@ -13,6 +14,10 @@ use lofty::ogg::{OggPictureStorage, OpusFile, VorbisFile};
 use lofty::probe::Probe;
 use lofty::tag::{Accessor, TagExt};
 
+use super::TrimmedFile;
+use crate::constants::tag_writing::{
+    TAG_WRITE_UNREADABLE_TAGS_REASON, TAG_WRITE_UNSUPPORTED_REASON,
+};
 use crate::errors::AppError;
 
 /// Sets the title and artist in a file's own tag (created when missing), keeping every other
@@ -26,7 +31,8 @@ impl TagFieldWriter {
     pub fn write(path: &Path, title: Option<&str>, artist: Option<&str>) -> Result<(), AppError> {
         match Self::file_type(path)? {
             FileType::Mpeg => {
-                let mut mpeg = Self::parse::<MpegFile>(path)?;
+                let mut mpeg =
+                    Self::read_strictly::<MpegFile>(path, &mut TrimmedFile::without_id3v1(path)?)?;
                 Self::save_id3v2(path, mpeg.remove_id3v2(), title, artist)
             }
             FileType::Wav => {
@@ -46,9 +52,10 @@ impl TagFieldWriter {
                 let mut opus = Self::parse::<OpusFile>(path)?;
                 Self::save_vorbis(path, Some(opus.remove_vorbis_comments()), title, artist)
             }
-            other => Err(AppError::tag_write_failed(format!(
-                "tags cannot be written into {other:?} files"
-            ))),
+            other => {
+                tracing::warn!(file_type = ?other, "no tag write path for this file type");
+                Err(AppError::tag_write(TAG_WRITE_UNSUPPORTED_REASON))
+            }
         }
     }
 
@@ -66,8 +73,26 @@ impl TagFieldWriter {
     where
         F::Properties: Sized,
     {
-        let mut file = File::open(path)?;
-        F::read_from(&mut file, ParseOptions::new()).map_err(Self::decode_error)
+        Self::read_strictly(path, &mut File::open(path)?)
+    }
+
+    /// Reads the tags strictly: a lenient read drops a field it cannot parse, and rewriting
+    /// the tag would then lose it. A file that does not read completely is refused untouched.
+    /// Audio properties are not read; the writer does not need them.
+    fn read_strictly<F: AudioFile>(
+        path: &Path,
+        reader: &mut (impl Read + Seek),
+    ) -> Result<F, AppError>
+    where
+        F::Properties: Sized,
+    {
+        let options = ParseOptions::new()
+            .read_properties(false)
+            .parsing_mode(ParsingMode::Strict);
+        F::read_from(reader, options).map_err(|error| {
+            tracing::warn!(file = %path.display(), %error, "tags not readable strictly");
+            AppError::tag_write(TAG_WRITE_UNREADABLE_TAGS_REASON)
+        })
     }
 
     /// FLAC keeps its pictures beside the comments; saving the comments alone would drop
@@ -130,6 +155,6 @@ impl TagFieldWriter {
     }
 
     fn write_error(error: impl std::fmt::Display) -> AppError {
-        AppError::TagWrite(error.to_string())
+        AppError::tag_write(error.to_string())
     }
 }

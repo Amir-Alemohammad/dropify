@@ -1,43 +1,55 @@
 use std::fs::{self, File, OpenOptions, Permissions};
-use std::io::{self, Read};
+use std::io::{self, Read, Write};
+use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use crate::constants::tag_writing::{
+    TAG_BACKUP_COMPARE_CHUNK, TAG_BACKUP_MODE, TAG_BACKUP_SIDECAR_EXTENSION,
+};
 use crate::errors::AppError;
 
-const COMPARE_CHUNK: usize = 64 * 1024;
-/// The copy is private to the user, whatever the original's mode is.
-const BACKUP_MODE: u32 = 0o600;
-
-/// A copy of a file, made before it is changed: `<backup dir>/<file name>.<timestamp>`.
+/// A copy of a file, made before it is changed: `<backup dir>/<file name>.<timestamp>.<n>`,
+/// with `<copy>.path` beside it holding the original's full path. Both are on disk (synced)
+/// before the original is touched, so a copy left by a crash can be matched to its file.
 ///
 /// The copy puts the original back when it is dropped without `discard` or `restore`, so a
 /// panic while the file is being changed still restores it.
 pub struct TagBackup {
     original: PathBuf,
     copy: PathBuf,
+    sidecar: PathBuf,
     modified: Option<SystemTime>,
     permissions: Option<Permissions>,
     finished: bool,
 }
 
 impl TagBackup {
-    /// Copies the file under a name no other backup has. A failed copy leaves nothing behind.
+    /// The sidecar that records the original path of `copy`.
+    pub fn sidecar_of(copy: &Path) -> PathBuf {
+        let mut name = copy.as_os_str().to_owned();
+        name.push(format!(".{TAG_BACKUP_SIDECAR_EXTENSION}"));
+        PathBuf::from(name)
+    }
+
+    /// Copies the file under a name no other backup has, records where it came from, and
+    /// syncs both to disk. A failed backup leaves nothing behind.
     pub fn create(backup_dir: &Path, original: &Path) -> Result<Self, AppError> {
         fs::create_dir_all(backup_dir)?;
         let name = original.file_name().unwrap_or_default().to_string_lossy();
-        let (mut target, copy) = Self::open_unique(backup_dir, &name)?;
-        let copied = File::open(original).and_then(|mut source| io::copy(&mut source, &mut target));
-        if let Err(error) = copied {
-            drop(target);
+        let (target, copy) = Self::open_unique(backup_dir, &name)?;
+        let sidecar = Self::sidecar_of(&copy);
+        if let Err(error) = Self::fill(target, original, &sidecar, backup_dir) {
             let _ = fs::remove_file(&copy);
+            let _ = fs::remove_file(&sidecar);
             return Err(error.into());
         }
         let metadata = fs::metadata(original).ok();
         Ok(Self {
             original: original.to_path_buf(),
             copy,
+            sidecar,
             modified: metadata.as_ref().and_then(|m| m.modified().ok()),
             permissions: metadata.map(|m| m.permissions()),
             finished: false,
@@ -58,8 +70,9 @@ impl TagBackup {
     pub fn restore(mut self, cause: &AppError) -> Result<(), AppError> {
         self.finished = true;
         let rewritten = self.put_back_content().map_err(|error| {
-            AppError::tag_write_failed(format!(
-                "{cause}; the original could not be restored ({error}); its copy is at {}",
+            AppError::tag_write(format!(
+                "{}; the original could not be restored ({error}); its copy is at {}",
+                cause.reason(),
                 self.copy.display()
             ))
         })?;
@@ -71,9 +84,10 @@ impl TagBackup {
         self.remove_copy();
         metadata.map_err(|error| {
             tracing::warn!(file = %self.original.display(), %error, "restored content, not metadata");
-            AppError::tag_write_failed(format!(
-                "{cause}; the original content was restored, but its permissions or \
-                 modification time were not ({error})"
+            AppError::tag_write(format!(
+                "{}; the original content was restored, but its permissions or \
+                 modification time were not ({error})",
+                cause.reason()
             ))
         })
     }
@@ -116,7 +130,10 @@ impl TagBackup {
     }
 
     fn same_bytes(mut first: File, mut second: File) -> io::Result<bool> {
-        let (mut a, mut b) = (vec![0; COMPARE_CHUNK], vec![0; COMPARE_CHUNK]);
+        let (mut a, mut b) = (
+            vec![0; TAG_BACKUP_COMPARE_CHUNK],
+            vec![0; TAG_BACKUP_COMPARE_CHUNK],
+        );
         loop {
             let read = first.read(&mut a)?;
             if read == 0 {
@@ -129,16 +146,21 @@ impl TagBackup {
         }
     }
 
+    /// Copies the bytes, writes the sidecar, and syncs both files and the folder entry.
+    fn fill(mut target: File, original: &Path, sidecar: &Path, dir: &Path) -> io::Result<()> {
+        io::copy(&mut File::open(original)?, &mut target)?;
+        target.sync_all()?;
+        let mut record = Self::open_private(sidecar)?;
+        record.write_all(original.as_os_str().as_bytes())?;
+        record.sync_all()?;
+        File::open(dir)?.sync_all()
+    }
+
     fn open_unique(dir: &Path, name: &str) -> io::Result<(File, PathBuf)> {
         let stamp = Self::timestamp();
         for attempt in 0u32.. {
             let path = dir.join(format!("{name}.{stamp}.{attempt}"));
-            match OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .mode(BACKUP_MODE)
-                .open(&path)
-            {
+            match Self::open_private(&path) {
                 Ok(file) => return Ok((file, path)),
                 Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
                 Err(error) => return Err(error),
@@ -147,9 +169,20 @@ impl TagBackup {
         unreachable!("the attempt counter does not run out")
     }
 
+    fn open_private(path: &Path) -> io::Result<File> {
+        OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(TAG_BACKUP_MODE)
+            .open(path)
+    }
+
+    /// Deletes the copy and its sidecar.
     fn remove_copy(&self) {
-        if let Err(error) = fs::remove_file(&self.copy) {
-            tracing::warn!(backup = %self.copy.display(), %error, "cannot delete the tag backup");
+        for file in [&self.copy, &self.sidecar] {
+            if let Err(error) = fs::remove_file(file) {
+                tracing::warn!(backup = %file.display(), %error, "cannot delete the tag backup");
+            }
         }
     }
 

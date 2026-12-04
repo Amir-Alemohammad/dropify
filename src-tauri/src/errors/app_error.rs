@@ -1,7 +1,7 @@
 use serde::{Serialize, Serializer};
 
 use crate::constants::tag_writing::{
-    TAG_WRITE_FAILED_PREFIX, TAG_WRITE_FAILED_SUFFIX, TAG_WRITE_READ_ONLY_MESSAGE,
+    TAG_WRITE_FAILED_PREFIX, TAG_WRITE_FAILED_SUFFIX, TAG_WRITE_READ_ONLY_REASON,
 };
 use crate::types::AppErrorPayload;
 
@@ -18,7 +18,8 @@ pub enum AppError {
     InvalidInput(String),
     #[error("could not decode audio: {0}")]
     Decode(String),
-    #[error("{0}")]
+    /// Holds only the reason; the message adds the "Couldn't save into the file" frame once.
+    #[error("{}{}{}", TAG_WRITE_FAILED_PREFIX, .0, TAG_WRITE_FAILED_SUFFIX)]
     TagWrite(String),
     #[error("music folder problem: {0}")]
     Folder(String),
@@ -33,16 +34,31 @@ impl From<rusqlite::Error> for AppError {
 }
 
 impl AppError {
-    /// A tag write that failed for `reason`; the message is what the UI shows.
-    pub fn tag_write_failed(reason: impl std::fmt::Display) -> Self {
-        Self::TagWrite(format!(
-            "{TAG_WRITE_FAILED_PREFIX}{reason}{TAG_WRITE_FAILED_SUFFIX}"
-        ))
+    /// A tag write that failed for `reason`. A `TagWrite` error passes through unchanged, so
+    /// the message is never framed twice.
+    pub fn tag_write_failed(reason: impl Into<AppError>) -> Self {
+        match reason.into() {
+            tag_write @ Self::TagWrite(_) => tag_write,
+            other => Self::TagWrite(other.to_string()),
+        }
+    }
+
+    /// A tag write that failed for a plain-text `reason`.
+    pub fn tag_write(reason: impl Into<String>) -> Self {
+        Self::TagWrite(reason.into())
     }
 
     /// A tag write refused because the file cannot be written to.
     pub fn tag_write_read_only() -> Self {
-        Self::TagWrite(TAG_WRITE_READ_ONLY_MESSAGE.to_owned())
+        Self::tag_write(TAG_WRITE_READ_ONLY_REASON)
+    }
+
+    /// The failure without the tag-write frame, for embedding in a longer reason.
+    pub fn reason(&self) -> String {
+        match self {
+            Self::TagWrite(reason) => reason.clone(),
+            other => other.to_string(),
+        }
     }
 
     /// Stable snake_case identifier the UI switches on.

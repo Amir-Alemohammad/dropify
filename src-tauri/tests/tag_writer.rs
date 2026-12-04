@@ -6,7 +6,9 @@ use std::sync::Arc;
 
 use common::copy_fixture;
 use dropify_lib::errors::AppError;
-use dropify_lib::metadata::{DurationProbe, ReadBackVerifier, TagWriter, WriteVerifier};
+use dropify_lib::metadata::{
+    DurationProbe, ReadBackVerifier, TagBackupOrphans, TagWriter, WriteVerifier,
+};
 use lofty::config::{ParseOptions, WriteOptions};
 use lofty::file::{AudioFile, TaggedFileExt};
 use lofty::mp4::Mp4File;
@@ -47,9 +49,28 @@ impl Sandbox {
         TagWriter::new(self.backups())
     }
 
+    /// Backup copies, without their `.path` sidecars.
+    fn backup_copies(&self) -> Vec<PathBuf> {
+        backup_copies_in(&self.backups())
+    }
+
     fn backup_count(&self) -> usize {
+        self.backup_copies().len()
+    }
+
+    /// Every file in the backup folder, sidecars included.
+    fn backup_files(&self) -> usize {
         fs::read_dir(self.backups()).map_or(0, Iterator::count)
     }
+}
+
+fn backup_copies_in(dir: &Path) -> Vec<PathBuf> {
+    fs::read_dir(dir).map_or(Vec::new(), |entries| {
+        entries
+            .map(|entry| entry.unwrap().path())
+            .filter(|path| path.extension().is_none_or(|ext| ext != "path"))
+            .collect()
+    })
 }
 
 /// Reads by content: an Opus stream sits in an `.ogg` file, which lofty takes for Vorbis.
@@ -145,6 +166,8 @@ impl WriteVerifier for CorruptingVerifier {
     }
 }
 
+/// Its ID3v1 tail has an empty year, which lofty's strict read refuses; the writer hides the
+/// ID3v1 tag from that read because it never rewrites it.
 #[test]
 fn writing_an_mp3_keeps_the_version_the_other_frames_and_the_audio() {
     let sandbox = Sandbox::new();
@@ -310,13 +333,166 @@ fn a_failed_restore_keeps_the_backup_and_the_original_error() {
 
     let message = result.unwrap_err().to_string();
     assert!(message.contains("boom") && message.contains("could not be restored"));
+    assert_eq!(
+        message.matches("Couldn't save into the file").count(),
+        1,
+        "{message}"
+    );
     assert_eq!(sandbox.backup_count(), 1);
-    let backup = fs::read_dir(sandbox.backups())
-        .unwrap()
-        .next()
-        .unwrap()
+    let backup = sandbox.backup_copies().remove(0);
+    assert_eq!(fs::read(backup).unwrap(), original);
+}
+
+#[test]
+fn a_backup_left_by_a_failed_restore_names_its_original_and_is_reported_not_restored() {
+    let sandbox = Sandbox::new();
+    let path = sandbox.music("tagged.mp3");
+
+    let _ = writing_with(&sandbox, LockingVerifier).write_title_artist(&path, Some("N"), None);
+
+    let orphans = TagBackupOrphans::new(sandbox.backups()).find();
+    assert_eq!(orphans.len(), 1);
+    assert_eq!(orphans[0].original.as_deref(), Some(path.as_path()));
+    assert_eq!(orphans[0].copy, sandbox.backup_copies()[0]);
+    TagBackupOrphans::new(sandbox.backups()).log();
+    assert_eq!(fs::read(&path).unwrap(), b"garbage");
+    assert_eq!(sandbox.backup_files(), 2);
+}
+
+#[test]
+fn an_empty_or_absent_backup_folder_has_no_orphans() {
+    let sandbox = Sandbox::new();
+
+    assert!(TagBackupOrphans::new(sandbox.backups()).find().is_empty());
+}
+
+#[test]
+fn a_successful_write_leaves_neither_copy_nor_sidecar() {
+    let sandbox = Sandbox::new();
+    let path = sandbox.music("tagged.mp3");
+
+    sandbox
+        .writer()
+        .write_title_artist(&path, Some("N"), None)
         .unwrap();
-    assert_eq!(fs::read(backup.path()).unwrap(), original);
+
+    assert_eq!(sandbox.backup_files(), 0);
+}
+
+/// The first bytes of an AIFF file: lofty identifies it by content and has no tag-write path
+/// for it here, whatever the extension says.
+fn aiff_header() -> Vec<u8> {
+    let mut bytes = b"FORM".to_vec();
+    bytes.extend(4096u32.to_be_bytes());
+    bytes.extend(b"AIFF");
+    bytes.resize(4096, 0);
+    bytes
+}
+
+#[test]
+fn a_file_of_another_kind_is_refused_with_one_plain_message() {
+    let sandbox = Sandbox::new();
+    let path = sandbox.dir.path().join("really-aiff.mp3");
+    fs::write(&path, aiff_header()).unwrap();
+
+    let result = sandbox.writer().write_title_artist(&path, Some("N"), None);
+
+    assert_eq!(
+        result.unwrap_err().to_string(),
+        "Couldn't save into the file: tags cannot be written into this kind of file. \
+         Your change is saved in Dropify."
+    );
+    assert_eq!(fs::read(&path).unwrap(), aiff_header());
+    assert_eq!(sandbox.backup_files(), 0);
+}
+
+/// Runs the real check, but expecting a title the writer did not write.
+struct WrongTitleVerifier;
+
+impl WriteVerifier for WrongTitleVerifier {
+    fn verify(&self, path: &Path, _: Option<&str>, artist: Option<&str>) -> Result<(), AppError> {
+        ReadBackVerifier.verify(path, Some("Something else"), artist)
+    }
+}
+
+#[test]
+fn a_field_that_reads_back_differently_says_so_and_restores_the_file() {
+    let sandbox = Sandbox::new();
+    let path = sandbox.music("tagged.mp3");
+    let original = fs::read(&path).unwrap();
+
+    let result =
+        writing_with(&sandbox, WrongTitleVerifier).write_title_artist(&path, Some("N"), None);
+
+    assert_eq!(
+        result.unwrap_err().to_string(),
+        "Couldn't save into the file: the title did not read back as written. \
+         Your change is saved in Dropify."
+    );
+    assert_eq!(fs::read(&path).unwrap(), original);
+}
+
+/// A v2.3 MP3 with the given frames between TIT2 and TALB.
+fn v23_mp3_with(path: &Path, middle: Vec<u8>) {
+    let audio = mp3_audio(&Sandbox::fixture_path("tone-cbr.mp3"));
+    let frames: Vec<u8> = [
+        frame_v23(b"TIT2", b"\0Old Song"),
+        middle,
+        frame_v23(b"TALB", b"\0Old Album"),
+    ]
+    .concat();
+    let mut bytes = b"ID3\x03\x00\x00".to_vec();
+    let len = frames.len();
+    bytes.extend([
+        (len >> 21) as u8 & 0x7f,
+        (len >> 14) as u8 & 0x7f,
+        (len >> 7) as u8 & 0x7f,
+        len as u8 & 0x7f,
+    ]);
+    bytes.extend(frames);
+    bytes.extend(audio);
+    fs::write(path, bytes).unwrap();
+}
+
+const UNREADABLE_TAGS_MESSAGE: &str = "Couldn't save into the file: its tags could not be read \
+     completely. Your change is saved in Dropify.";
+
+/// A frame whose ID has a character ID3v2 does not allow: a lenient read skips it, so a
+/// rewrite of the tag would drop it.
+#[test]
+fn a_frame_a_lenient_read_would_drop_makes_the_write_refused_and_the_file_untouched() {
+    let sandbox = Sandbox::new();
+    let path = sandbox.dir.path().join("bad-frame.mp3");
+    v23_mp3_with(&path, frame_v23(b"TX+X", b"\0keep-me-too"));
+    let original = fs::read(&path).unwrap();
+
+    let result = sandbox
+        .writer()
+        .write_title_artist(&path, Some("New"), Some("New"));
+
+    assert_eq!(result.unwrap_err().to_string(), UNREADABLE_TAGS_MESSAGE);
+    assert_eq!(fs::read(&path).unwrap(), original);
+    assert_eq!(sandbox.backup_files(), 0);
+}
+
+/// UTF-16 text with an unpaired surrogate cannot be decoded at all.
+#[test]
+fn a_frame_with_undecodable_text_makes_the_write_refused_and_the_file_untouched() {
+    let sandbox = Sandbox::new();
+    let path = sandbox.dir.path().join("bad-text.mp3");
+    v23_mp3_with(
+        &path,
+        frame_v23(b"TPE2", b"\x01\xFF\xFE\x00\xD8A\x00\x00\x00"),
+    );
+    let original = fs::read(&path).unwrap();
+
+    let result = sandbox
+        .writer()
+        .write_title_artist(&path, Some("New"), Some("New"));
+
+    assert_eq!(result.unwrap_err().to_string(), UNREADABLE_TAGS_MESSAGE);
+    assert_eq!(fs::read(&path).unwrap(), original);
+    assert_eq!(sandbox.backup_files(), 0);
 }
 
 #[test]
@@ -546,13 +722,19 @@ struct SharedProbe(Arc<BackupModeProbe>);
 impl WriteVerifier for SharedProbe {
     fn verify(&self, _: &Path, _: Option<&str>, _: Option<&str>) -> Result<(), AppError> {
         use std::os::unix::fs::PermissionsExt;
-        let backup = fs::read_dir(&self.0.backups)
+        let modes: Vec<u32> = fs::read_dir(&self.0.backups)
             .unwrap()
-            .next()
-            .unwrap()
-            .unwrap();
-        let mode = fs::metadata(backup.path()).unwrap().permissions().mode();
-        *self.0.mode.lock().unwrap() = Some(mode & 0o777);
+            .map(|entry| {
+                fs::metadata(entry.unwrap().path())
+                    .unwrap()
+                    .permissions()
+                    .mode()
+                    & 0o777
+            })
+            .collect();
+        assert_eq!(modes.len(), 2, "a copy and its sidecar");
+        assert!(modes.iter().all(|mode| *mode == modes[0]), "{modes:?}");
+        *self.0.mode.lock().unwrap() = Some(modes[0]);
         Ok(())
     }
 }
