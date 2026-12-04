@@ -7,11 +7,12 @@ use tracing::{info, warn};
 
 use super::{
     FolderStatusReader, KnownArtistsSync, LibraryDeps, OverrideRepository, ScanGate, ScanOptions,
-    ScanRunner, TrackCatalog, TrackEditor, TrackRepository,
+    ScanRunner, TrackCatalog, TrackEditor, TrackFileWriter, TrackRepository,
 };
 use crate::constants::events::{FOLDER_STATUS, LIBRARY_CHANGED, SETTINGS_CHANGED};
 use crate::errors::AppError;
 use crate::events::EventEmitter;
+use crate::metadata::TagWriter;
 use crate::settings::SettingsStore;
 use crate::types::{
     FolderStatus, LibraryChanged, ScanReport, TagEdit, Track, TrackDetails, TrackId,
@@ -26,7 +27,7 @@ pub struct LibraryService {
     status: Arc<FolderStatusReader>,
     runner: ScanRunner,
     editor: TrackEditor,
-    gate: ScanGate,
+    gate: Arc<ScanGate>,
     /// A different folder was chosen and no scan of it has finished yet. Only touched inside
     /// the gate, so it never changes while a scan runs.
     first_scan_pending: AtomicBool,
@@ -43,6 +44,7 @@ impl LibraryService {
             TrackRepository::new(deps.db.clone()),
             deps.settings.clone(),
         ));
+        let gate = Arc::new(ScanGate::new());
         let editor = TrackEditor::new(
             OverrideRepository::new(deps.db.clone()),
             catalog.clone(),
@@ -51,6 +53,15 @@ impl LibraryService {
                 deps.known_artists.clone(),
             ),
             deps.events.clone(),
+            gate.clone(),
+            TrackFileWriter::new(
+                TagWriter::new(deps.backup_dir.clone()),
+                TrackRepository::new(deps.db.clone()),
+                OverrideRepository::new(deps.db.clone()),
+                deps.metadata.clone(),
+                deps.settings.clone(),
+                deps.clock.clone(),
+            ),
         );
         Self {
             runner: ScanRunner::new(&deps, catalog.clone(), status.clone()),
@@ -59,7 +70,7 @@ impl LibraryService {
             events: deps.events,
             catalog,
             status,
-            gate: ScanGate::new(),
+            gate,
             first_scan_pending: AtomicBool::new(false),
         }
     }

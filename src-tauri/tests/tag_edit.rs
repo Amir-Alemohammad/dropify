@@ -15,6 +15,8 @@ use dropify_lib::settings::SettingsStore;
 use dropify_lib::types::{
     LibraryChanged, NameSource, ScanLimits, Settings, TagEdit, Track, TrackId,
 };
+use lofty::file::TaggedFileExt;
+use lofty::tag::Accessor;
 use serde_json::Value;
 use tempfile::TempDir;
 
@@ -74,6 +76,7 @@ impl Harness {
             Arc::new(CoverCache::new(&paths.cache_dir().join("covers"))),
             known.clone(),
         );
+        deps.backup_dir = paths.cache_dir().join("tag-backups");
         deps.limits = ScanLimits {
             min_bytes: 1,
             ..ScanLimits::default()
@@ -93,6 +96,35 @@ impl Harness {
         copy_fixture("tone.flac", &self.music.path().join("a.flac"));
         self.service.rescan().unwrap();
         self.service.list_tracks().unwrap().remove(0)
+    }
+
+    /// One scanned track from the fixture `name` copied into the music folder.
+    fn scanned_copy(&self, name: &str) -> (Track, std::path::PathBuf) {
+        let path = self.music.path().join(name);
+        copy_fixture(name, &path);
+        self.service.rescan().unwrap();
+        (self.service.list_tracks().unwrap().remove(0), path)
+    }
+
+    fn edit_writing(&self, id: TrackId) -> Result<Track, AppError> {
+        self.service.save_tag_edit(TagEdit {
+            track_id: id,
+            title: Some("Song".to_owned()),
+            artist: Some("Singer".to_owned()),
+            write_to_file: true,
+        })
+    }
+
+    fn written_at(&self, id: TrackId) -> Option<i64> {
+        self.db
+            .with_conn(|conn| {
+                Ok(conn.query_row(
+                    "SELECT written_to_file_at FROM overrides WHERE track_id = ?1",
+                    [id.0],
+                    |row| row.get(0),
+                )?)
+            })
+            .unwrap()
     }
 
     fn edit(&self, id: TrackId, title: Option<&str>, artist: Option<&str>) -> Track {
@@ -235,4 +267,39 @@ fn mark_written_stamps_the_override_row() {
         })
         .unwrap();
     assert_eq!(stamp, Some(1_234));
+}
+
+#[test]
+fn saving_with_write_to_file_writes_the_tags_and_a_rescan_sees_no_change() {
+    let h = Harness::new();
+    let (track, path) = h.scanned_copy("tone-cbr.mp3");
+
+    let saved = h.edit_writing(track.id).unwrap();
+
+    let tagged = lofty::read_from_path(&path).unwrap();
+    let tag = tagged.primary_tag().unwrap();
+    assert_eq!(tag.title().as_deref(), Some("Song"));
+    assert_eq!(tag.artist().as_deref(), Some("Singer"));
+    assert!(h.written_at(track.id).is_some());
+    let report = h.service.rescan().unwrap();
+    assert_eq!((report.added, report.updated, report.restored), (0, 0, 0));
+    assert_eq!(h.service.list_tracks().unwrap(), vec![saved]);
+}
+
+#[test]
+fn a_failed_file_write_keeps_the_override_and_still_publishes() {
+    let h = Harness::new();
+    let (track, path) = h.scanned_copy("tone-cbr.mp3");
+    let mut permissions = std::fs::metadata(&path).unwrap().permissions();
+    permissions.set_readonly(true);
+    std::fs::set_permissions(&path, permissions).unwrap();
+    let before = h.sink.payloads(LIBRARY_CHANGED).len();
+
+    let result = h.edit_writing(track.id);
+
+    assert!(matches!(result, Err(AppError::TagWrite(_))));
+    let details = h.service.track_details(track.id).unwrap();
+    assert_eq!(details.override_title.as_deref(), Some("Song"));
+    assert_eq!(h.written_at(track.id), None);
+    assert_eq!(h.sink.payloads(LIBRARY_CHANGED).len(), before + 1);
 }

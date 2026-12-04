@@ -1,5 +1,8 @@
 use serde::{Serialize, Serializer};
 
+use crate::constants::tag_writing::{
+    TAG_WRITE_FAILED_PREFIX, TAG_WRITE_FAILED_SUFFIX, TAG_WRITE_READ_ONLY_MESSAGE,
+};
 use crate::types::AppErrorPayload;
 
 /// Every failure a command can return to the UI. Serialises as `{ code, message }`.
@@ -15,7 +18,7 @@ pub enum AppError {
     InvalidInput(String),
     #[error("could not decode audio: {0}")]
     Decode(String),
-    #[error("could not write tags: {0}")]
+    #[error("{0}")]
     TagWrite(String),
     #[error("music folder problem: {0}")]
     Folder(String),
@@ -30,6 +33,18 @@ impl From<rusqlite::Error> for AppError {
 }
 
 impl AppError {
+    /// A tag write that failed for `reason`; the message is what the UI shows.
+    pub fn tag_write_failed(reason: impl std::fmt::Display) -> Self {
+        Self::TagWrite(format!(
+            "{TAG_WRITE_FAILED_PREFIX}{reason}{TAG_WRITE_FAILED_SUFFIX}"
+        ))
+    }
+
+    /// A tag write refused because the file cannot be written to.
+    pub fn tag_write_read_only() -> Self {
+        Self::TagWrite(TAG_WRITE_READ_ONLY_MESSAGE.to_owned())
+    }
+
     /// Stable snake_case identifier the UI switches on.
     pub fn code(&self) -> &'static str {
         match self {

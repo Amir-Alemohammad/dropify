@@ -24,6 +24,23 @@ impl DurationProbe {
         u64::try_from(millis).ok().filter(|ms| *ms > 0)
     }
 
+    /// True when the first audio packet of the file can be read: the container still parses
+    /// after a tag write.
+    pub fn first_packet_readable(path: &Path) -> bool {
+        Self::first_packet(path).is_some()
+    }
+
+    fn first_packet(path: &Path) -> Option<()> {
+        let mut format = Self::open(path)?;
+        let track_id = format.default_track(TrackType::Audio)?.id;
+        loop {
+            let packet = format.next_packet().ok()??;
+            if packet.track_id == track_id {
+                return Some(());
+            }
+        }
+    }
+
     fn open(path: &Path) -> Option<Box<dyn FormatReader + 'static>> {
         let file = File::open(path).ok()?;
         let stream = MediaSourceStream::new(Box::new(file), Default::default());

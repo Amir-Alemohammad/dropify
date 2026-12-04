@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::{KnownArtistsSync, OverrideRepository, TrackCatalog};
+use super::{KnownArtistsSync, OverrideRepository, ScanGate, TrackCatalog, TrackFileWriter};
 use crate::constants::events::LIBRARY_CHANGED;
 use crate::errors::AppError;
 use crate::events::EventEmitter;
@@ -8,13 +8,16 @@ use crate::types::{LibraryChanged, TagEdit, Track, TrackId};
 
 /// Saves and resets the user's title and artist for a track, then tells the UI.
 ///
-/// Overrides live in the `overrides` table, which scans never write, so edits do not need
-/// the scan gate: a scan running at the same time keeps the override and reads it back.
+/// Every save and reset runs alone on the scan gate. A scan running at the same time would
+/// otherwise publish its pre-edit values after the edit, and a file write would change the
+/// file under the scan.
 pub struct TrackEditor {
     overrides: OverrideRepository,
     catalog: Arc<TrackCatalog>,
     known_artists: KnownArtistsSync,
     events: EventEmitter,
+    gate: Arc<ScanGate>,
+    file_writer: TrackFileWriter,
 }
 
 impl TrackEditor {
@@ -23,32 +26,52 @@ impl TrackEditor {
         catalog: Arc<TrackCatalog>,
         known_artists: KnownArtistsSync,
         events: EventEmitter,
+        gate: Arc<ScanGate>,
+        file_writer: TrackFileWriter,
     ) -> Self {
         Self {
             overrides,
             catalog,
             known_artists,
             events,
+            gate,
+            file_writer,
         }
     }
 
-    /// Stores the edit as the track's override. A blank field has no override.
+    /// Stores the edit as the track's override. A blank field has no override. With
+    /// `write_to_file` the values also go into the audio file; when that fails the override
+    /// stays, the UI is still told, and the write error is returned.
     pub fn save(&self, edit: &TagEdit) -> Result<Track, AppError> {
-        self.catalog.ensure_present(edit.track_id)?;
-        self.overrides.upsert(
-            edit.track_id,
-            Self::filled(&edit.title),
-            Self::filled(&edit.artist),
-        )?;
-        // The optional write of the values into the file goes here (`edit.write_to_file`).
-        self.publish(edit.track_id)
+        self.gate.run_exclusive(|| {
+            self.catalog.ensure_present(edit.track_id)?;
+            let (title, artist) = (Self::filled(&edit.title), Self::filled(&edit.artist));
+            self.overrides.upsert(edit.track_id, title, artist)?;
+            let written = self.write_if_asked(edit, title, artist);
+            let track = self.publish(edit.track_id)?;
+            written.map(|()| track)
+        })
     }
 
     /// Drops the track's override, back to its tag or guessed values.
     pub fn reset(&self, id: TrackId) -> Result<Track, AppError> {
-        self.catalog.ensure_present(id)?;
-        self.overrides.delete(id)?;
-        self.publish(id)
+        self.gate.run_exclusive(|| {
+            self.catalog.ensure_present(id)?;
+            self.overrides.delete(id)?;
+            self.publish(id)
+        })
+    }
+
+    fn write_if_asked(
+        &self,
+        edit: &TagEdit,
+        title: Option<&str>,
+        artist: Option<&str>,
+    ) -> Result<(), AppError> {
+        if !edit.write_to_file {
+            return Ok(());
+        }
+        self.file_writer.write(edit.track_id, title, artist)
     }
 
     /// Refreshes the known artists, sends the changed track and returns it.
