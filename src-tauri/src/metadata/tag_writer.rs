@@ -1,4 +1,5 @@
-use std::fs;
+use std::fs::OpenOptions;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -42,7 +43,7 @@ impl TagWriter {
                 Ok(())
             }
             Err(error) => {
-                backup.restore()?;
+                backup.restore(&error)?;
                 Err(Self::failed(error))
             }
         }
@@ -58,12 +59,21 @@ impl TagWriter {
         self.verifier.verify(path, title, artist)
     }
 
+    /// Tries the real write open, so read-only files, folders and mounts are all caught
+    /// before anything is copied or changed.
     fn ensure_writable(path: &Path) -> Result<(), AppError> {
-        let permissions = fs::metadata(path).map_err(Self::failed)?.permissions();
-        if permissions.readonly() {
-            return Err(AppError::tag_write_read_only());
+        match OpenOptions::new().write(true).open(path) {
+            Ok(_) => Ok(()),
+            Err(error)
+                if matches!(
+                    error.kind(),
+                    ErrorKind::PermissionDenied | ErrorKind::ReadOnlyFilesystem
+                ) =>
+            {
+                Err(AppError::tag_write_read_only())
+            }
+            Err(error) => Err(Self::failed(error)),
         }
-        Ok(())
     }
 
     fn failed(error: impl std::fmt::Display) -> AppError {

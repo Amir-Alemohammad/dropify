@@ -2,6 +2,7 @@
 
 mod cover_cache;
 mod duration_probe;
+mod first_packet_decoder;
 mod junk_patterns;
 mod junk_tag_filter;
 mod known_artists;
@@ -17,6 +18,7 @@ mod write_verifier;
 
 pub use cover_cache::CoverCache;
 pub use duration_probe::DurationProbe;
+pub(crate) use first_packet_decoder::FirstPacketDecoder;
 pub use junk_tag_filter::JunkTagFilter;
 pub use known_artists::KnownArtists;
 pub use legacy_text_repair::LegacyTextRepair;

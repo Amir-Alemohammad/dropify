@@ -297,7 +297,13 @@ fn a_failed_file_write_keeps_the_override_and_still_publishes() {
 
     let result = h.edit_writing(track.id);
 
-    assert!(matches!(result, Err(AppError::TagWrite(_))));
+    match result {
+        Err(error @ AppError::TagWrite(_)) => assert_eq!(
+            error.to_string(),
+            "Couldn't save into the file: it is read-only. Your change is saved in Dropify."
+        ),
+        other => panic!("expected TagWrite, got {other:?}"),
+    }
     let details = h.service.track_details(track.id).unwrap();
     assert_eq!(details.override_title.as_deref(), Some("Song"));
     assert_eq!(h.written_at(track.id), None);
