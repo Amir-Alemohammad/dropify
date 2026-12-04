@@ -16,6 +16,7 @@ import "./styles/layout.css";
 import "./styles/sidebar.css";
 import "./styles/player-bar.css";
 import "./styles/folder-box.css";
+import "./styles/dialog.css";
 
 void new ThemeController(document.documentElement, new TauriThemeSource()).start();
 

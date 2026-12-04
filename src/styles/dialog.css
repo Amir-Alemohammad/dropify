@@ -1,0 +1,75 @@
+/* Tag editor dialog (spec 003 FR-003-5, FR-003-7). */
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.4);
+}
+
+.dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(440px, calc(100vw - 32px));
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--fg);
+}
+
+.dialog-heading {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 17px;
+}
+
+.dialog-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--muted);
+}
+
+.dialog-field input {
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--fg);
+}
+
+.dialog-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.guessed-hint {
+  color: var(--warn);
+  font-size: 12px;
+}
+
+.dialog-error {
+  margin: 0;
+  color: var(--warn);
+}
+
+.dialog-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.dialog-actions button {
+  padding: 7px 12px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--fg);
+}
+
+.dialog-actions .dialog-primary {
+  background: var(--accent);
+  color: var(--accent-fg);
+}

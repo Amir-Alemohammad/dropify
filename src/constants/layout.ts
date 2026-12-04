@@ -8,6 +8,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { id: "needs-tags", label: "Needs tags", icon: "tag" },
 ];
 
+export const NEEDS_TAGS_NAV_ID = "needs-tags";
 export const PLAYLISTS_HEADING = "Playlists";
 export const BRAND_MARK = "D";
 export const BRAND_NAME = "Dropify";

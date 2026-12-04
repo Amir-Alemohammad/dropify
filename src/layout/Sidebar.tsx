@@ -1,10 +1,20 @@
 import { AboutLine } from "../components/AboutLine";
 import { Icon } from "../components/Icon";
-import { BRAND_MARK, BRAND_NAME, NAV_ITEMS, PLAYLISTS_HEADING } from "../constants/layout";
+import {
+  BRAND_MARK,
+  BRAND_NAME,
+  NAV_ITEMS,
+  NEEDS_TAGS_NAV_ID,
+  PLAYLISTS_HEADING,
+} from "../constants/layout";
+import { LibrarySelectors } from "../state/librarySelectors";
+import { useLibraryStore } from "../state/useLibraryStore";
 
 import { FolderBox } from "./FolderBox";
 
 export function Sidebar() {
+  const needsTags = useLibraryStore(LibrarySelectors.needsTagsCount);
+
   return (
     <nav className="side" aria-label="Sidebar">
       <div className="brand">
@@ -19,6 +29,9 @@ export function Sidebar() {
             <button type="button" aria-current={index === 0 ? "true" : undefined}>
               <Icon name={item.icon} />
               {item.label}
+              {item.id === NEEDS_TAGS_NAV_ID && needsTags > 0 && (
+                <span className="nav-count nav-count-warn">{needsTags}</span>
+              )}
             </button>
           </li>
         ))}

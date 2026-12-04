@@ -107,3 +107,13 @@
     white-space: nowrap;
   }
 }
+
+.nav-count {
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.nav-count-warn {
+  color: var(--warn);
+  font-weight: 600;
+}

@@ -1,0 +1,182 @@
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("../../services/TagService", () => ({
+  TagService: { details: vi.fn(), save: vi.fn(), reset: vi.fn() },
+}));
+
+import { TagService } from "../../services/TagService";
+import { useLibraryStore } from "../../state/useLibraryStore";
+import type { NameSource } from "../../types/generated/NameSource";
+import type { Track } from "../../types/generated/Track";
+import type { TrackDetails } from "../../types/generated/TrackDetails";
+import { TagEditorDialog } from "../TagEditorDialog";
+
+const track = (id: number, artist: string | null, titleSource: NameSource = "Tags"): Track => ({
+  id,
+  rel_path: "a/song.mp3",
+  file_name: "Artist - Song.mp3",
+  format: "Mp3",
+  duration_ms: 1000,
+  title: "Song",
+  title_source: titleSource,
+  artist,
+  artist_source: artist === null ? "FileName" : "Tags",
+  album: null,
+  cover_path: null,
+  first_seen_at: 1,
+  is_new: false,
+  needs_tags: false,
+  liked: false,
+  play_count: 0,
+  last_error: null,
+});
+
+const details = (titleSource: NameSource = "Tags"): TrackDetails => ({
+  track: track(7, "Mehdi", titleSource),
+  abs_path: "/music/a/song.mp3",
+  size: 10,
+  bitrate: null,
+  tag_title: null,
+  tag_artist: null,
+  guessed_title: null,
+  guessed_artist: null,
+  override_title: null,
+  override_artist: null,
+});
+
+const open = async (onClose = vi.fn()) => {
+  render(<TagEditorDialog trackId={7} onClose={onClose} />);
+  await screen.findByRole("dialog");
+  await screen.findByDisplayValue("Song");
+  return onClose;
+};
+
+describe("TagEditorDialog", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.mocked(TagService.details).mockResolvedValue(details());
+    useLibraryStore.setState({
+      tracksById: {
+        1: track(1, "Mehdi"),
+        2: track(2, "Mehdi"),
+        3: track(3, "Sara"),
+        4: track(4, null),
+      },
+      order: [1, 2, 3, 4],
+    });
+  });
+  afterEach(cleanup);
+
+  it("is a modal dialog showing the raw file name read-only", async () => {
+    await open();
+
+    expect(screen.getByRole("dialog").getAttribute("aria-modal")).toBe("true");
+    const raw = screen.getByDisplayValue("Artist - Song.mp3") as HTMLInputElement;
+    expect(raw.readOnly).toBe(true);
+  });
+
+  it("starts with 'Also save into the file' unchecked and saves write_to_file false", async () => {
+    vi.mocked(TagService.save).mockResolvedValue(track(7, "Mehdi"));
+    const onClose = await open();
+
+    expect((screen.getByLabelText("Also save into the file") as HTMLInputElement).checked).toBe(
+      false,
+    );
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "New" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(TagService.save).toHaveBeenCalledWith({
+      track_id: 7,
+      title: "New",
+      artist: "Mehdi",
+      write_to_file: false,
+    });
+  });
+
+  it("sends write_to_file true when ticked, and null for a blank field", async () => {
+    vi.mocked(TagService.save).mockResolvedValue(track(7, null));
+    await open();
+
+    fireEvent.click(screen.getByLabelText("Also save into the file"));
+    fireEvent.change(screen.getByLabelText("Artist"), { target: { value: "  " } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(TagService.save).toHaveBeenCalled());
+    expect(vi.mocked(TagService.save).mock.calls[0][0]).toMatchObject({
+      artist: null,
+      write_to_file: true,
+    });
+  });
+
+  it("shows a guessed hint only for fields whose source is Guess", async () => {
+    vi.mocked(TagService.details).mockResolvedValue(details("Guess"));
+    await open();
+
+    expect(screen.getAllByText("guessed")).toHaveLength(1);
+  });
+
+  it("shows no guessed hint when nothing is guessed", async () => {
+    await open();
+
+    expect(screen.queryByText("guessed")).toBeNull();
+  });
+
+  it("offers each library artist once as a suggestion", async () => {
+    await open();
+
+    const options = Array.from(document.querySelectorAll("datalist option")).map((o) =>
+      o.getAttribute("value"),
+    );
+    expect(options.sort()).toEqual(["Mehdi", "Sara"]);
+  });
+
+  it("closes on Escape without saving", async () => {
+    const onClose = await open();
+
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+
+    expect(onClose).toHaveBeenCalled();
+    expect(TagService.save).not.toHaveBeenCalled();
+  });
+
+  it("shows a TagWrite error verbatim and stays open", async () => {
+    const message =
+      "Couldn't save into the file: it is read-only. Your change is saved in Dropify.";
+    vi.mocked(TagService.save).mockRejectedValue({ code: "tag_write", message });
+    const onClose = await open();
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect((await screen.findByRole("alert")).textContent).toBe(message);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("resets to the file's values and closes", async () => {
+    vi.mocked(TagService.reset).mockResolvedValue(track(7, "Mehdi"));
+    const onClose = await open();
+
+    fireEvent.click(screen.getByRole("button", { name: "Reset to file" }));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(TagService.reset).toHaveBeenCalledWith(7);
+  });
+
+  it("keeps Tab focus inside the dialog and returns focus to the opener", async () => {
+    const opener = document.createElement("button");
+    document.body.append(opener);
+    opener.focus();
+    const { unmount } = render(<TagEditorDialog trackId={7} onClose={vi.fn()} />);
+    await screen.findByDisplayValue("Song");
+
+    const cancel = screen.getByRole("button", { name: "Cancel" });
+    cancel.focus();
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Tab" });
+    expect(screen.getByRole("dialog").contains(document.activeElement)).toBe(true);
+
+    unmount();
+    expect(document.activeElement).toBe(opener);
+    opener.remove();
+  });
+});
