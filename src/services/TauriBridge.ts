@@ -24,7 +24,8 @@ export class TauriBridge {
     return convertFileSrc(path);
   }
 
-  private static toPayload(failure: unknown): AppErrorPayload {
+  /** Any failure as an `AppErrorPayload`; a payload from the core passes through unchanged. */
+  static toPayload(failure: unknown): AppErrorPayload {
     if (TauriBridge.isPayload(failure)) {
       return failure;
     }

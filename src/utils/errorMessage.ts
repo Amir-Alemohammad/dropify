@@ -1,4 +1,4 @@
-const FALLBACK_MESSAGE = "Something went wrong.";
+import { FALLBACK_ERROR_MESSAGE } from "../constants/errors";
 
 /** Readable text for any failure: an AppErrorPayload, an Error, a plain string or anything else. */
 export function errorMessage(failure: unknown): string {
@@ -11,5 +11,5 @@ export function errorMessage(failure: unknown): string {
       return message;
     }
   }
-  return FALLBACK_MESSAGE;
+  return FALLBACK_ERROR_MESSAGE;
 }

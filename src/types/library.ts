@@ -1,3 +1,4 @@
+import type { AppErrorPayload } from "./generated/AppErrorPayload";
 import type { FolderStatus } from "./generated/FolderStatus";
 import type { LibraryChanged } from "./generated/LibraryChanged";
 import type { ScanProgress } from "./generated/ScanProgress";
@@ -10,6 +11,9 @@ export interface FolderPicker {
   pick(): Promise<string | null>;
 }
 
+/** Where the choose-folder screen is: waiting, the picker is open, or the chosen folder is being scanned. */
+export type ChooseFolderPhase = "idle" | "picking" | "scanning";
+
 export interface LibraryData {
   tracksById: Record<TrackId, Track>;
   /** Track ids in display order. */
@@ -18,6 +22,15 @@ export interface LibraryData {
   folder: FolderStatus | null;
   scanning: boolean;
   progress: ScanProgress | null;
+  /** Why the library could not be loaded at start (for example the database did not open); null otherwise. */
+  loadError: AppErrorPayload | null;
+}
+
+/** Events that arrive while the initial snapshot loads; they are replayed on top of it. */
+export interface HeldEvents {
+  changes: LibraryChanged[];
+  folder: FolderStatus | null;
+  loading: boolean;
 }
 
 export interface LibraryActions {

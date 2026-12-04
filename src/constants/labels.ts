@@ -11,3 +11,16 @@ export const TAG_EDITOR_LABELS = {
   reset: "Reset to file",
   nothingToWrite: "There is nothing to save into the file. Change the title or artist first.",
 } as const;
+
+/** Id that links the tag editor's Artist field to its list of suggestions. */
+export const TAG_EDITOR_ARTIST_LIST_ID = "tag-editor-artists";
+
+export const LOAD_ERROR_LABELS = {
+  heading: "Dropify couldn't open your library",
+  hint: "Your music files are untouched. Restart Dropify to try again; if it keeps happening, the log in ~/.local/state/dropify says more.",
+} as const;
+
+export const CHOOSE_FOLDER_LABELS = {
+  choose: "Choose folder",
+  scanning: "Scanning…",
+} as const;

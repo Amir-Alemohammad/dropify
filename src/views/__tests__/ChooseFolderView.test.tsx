@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../services/LibraryService", () => ({
@@ -27,7 +27,7 @@ function pickerReturning(path: string | null): FolderPicker {
 describe("ChooseFolderView", () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    useLibraryStore.setState({ folder: missing });
+    useLibraryStore.setState({ folder: missing, progress: null });
   });
   afterEach(cleanup);
 
@@ -49,6 +49,26 @@ describe("ChooseFolderView", () => {
     fireEvent.click(screen.getByRole("button", { name: "Choose folder" }));
 
     await waitFor(() => expect(LibraryService.chooseFolder).toHaveBeenCalledWith("/music"));
+  });
+
+  it("stays disabled and shows the scan progress until the chosen folder is scanned", async () => {
+    let finishScan: (status: FolderStatus) => void = () => undefined;
+    vi.mocked(LibraryService.chooseFolder).mockReturnValue(
+      new Promise((resolve) => (finishScan = resolve)),
+    );
+    render(<ChooseFolderView picker={pickerReturning("/music")} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Choose folder" }));
+    const busy = await screen.findByRole("button", { name: "Scanning…" });
+    expect((busy as HTMLButtonElement).disabled).toBe(true);
+    act(() => useLibraryStore.setState({ progress: { seen: 10, read: 4 } }));
+    expect(screen.getByRole("status").textContent).toBe("4 of 10 files");
+    fireEvent.click(busy);
+    expect(LibraryService.chooseFolder).toHaveBeenCalledTimes(1);
+
+    act(() => finishScan({ ...missing, path: "/music", exists: true }));
+    const idle = await screen.findByRole("button", { name: "Choose folder" });
+    expect((idle as HTMLButtonElement).disabled).toBe(false);
   });
 
   it("does nothing when the picker is cancelled", async () => {

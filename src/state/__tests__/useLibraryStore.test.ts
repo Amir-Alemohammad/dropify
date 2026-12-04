@@ -70,6 +70,7 @@ describe("useLibraryStore", () => {
       folder: null,
       scanning: false,
       progress: null,
+      loadError: null,
     });
   });
 
@@ -138,6 +139,23 @@ describe("useLibraryStore", () => {
     service.folderStatus.mockResolvedValue(folder);
     const stop = await useLibraryStore.getState().start();
     expect(service.onChanged).toHaveBeenCalledTimes(2);
+    stop();
+  });
+
+  it("keeps the core's error when the library cannot load, and clears it after a good start", async () => {
+    captureSubscriptions();
+    service.folderStatus.mockResolvedValue(folder);
+    service.listTracks.mockRejectedValueOnce({ code: "database", message: "disk is read-only" });
+
+    await expect(useLibraryStore.getState().start()).rejects.toBeDefined();
+    expect(useLibraryStore.getState().loadError).toEqual({
+      code: "database",
+      message: "disk is read-only",
+    });
+
+    service.listTracks.mockResolvedValue([]);
+    const stop = await useLibraryStore.getState().start();
+    expect(useLibraryStore.getState().loadError).toBeNull();
     stop();
   });
 

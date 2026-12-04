@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { TAG_EDITOR_LABELS as LABELS } from "../constants/labels";
+import { TAG_EDITOR_ARTIST_LIST_ID, TAG_EDITOR_LABELS as LABELS } from "../constants/labels";
 import { useModalFocus } from "../hooks/useModalFocus";
 import { TagEditBuilder } from "../services/TagEditBuilder";
 import { TagService } from "../services/TagService";
@@ -11,8 +11,6 @@ import type { TagEditorDialogProps, TagFields } from "../types/tags";
 import { errorMessage } from "../utils/errorMessage";
 
 import { GuessedHint } from "./GuessedHint";
-
-const ARTIST_LIST_ID = "tag-editor-artists";
 
 /** Modal editor for one track's title and artist, with optional write into the file. */
 export function TagEditorDialog({ trackId, onClose }: TagEditorDialogProps) {
@@ -120,13 +118,13 @@ export function TagEditorDialog({ trackId, onClose }: TagEditorDialogProps) {
           </span>
           <input
             dir="auto"
-            list={ARTIST_LIST_ID}
+            list={TAG_EDITOR_ARTIST_LIST_ID}
             value={fields.artist}
             disabled={!details}
             onChange={(event) => setFields({ ...fields, artist: event.target.value })}
           />
         </label>
-        <datalist id={ARTIST_LIST_ID}>
+        <datalist id={TAG_EDITOR_ARTIST_LIST_ID}>
           {artists.map((name) => (
             <option key={name} value={name} />
           ))}

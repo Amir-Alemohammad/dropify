@@ -1,9 +1,8 @@
 import { create } from "zustand";
 
 import { LibraryService } from "../services/LibraryService";
-import type { FolderStatus } from "../types/generated/FolderStatus";
-import type { LibraryChanged } from "../types/generated/LibraryChanged";
-import type { LibraryState } from "../types/library";
+import { TauriBridge } from "../services/TauriBridge";
+import type { HeldEvents, LibraryState } from "../types/library";
 import { LibraryChange } from "./LibraryChange";
 
 /** Resolves to the unsubscribe function; set while started, so a second `start()` shares it. */
@@ -12,11 +11,7 @@ let started: Promise<() => void> | null = null;
 export const useLibraryStore = create<LibraryState>((set, get) => {
   /** Events that arrive while the initial snapshot loads are held back, then replayed on top of it. */
   async function subscribeAndLoad(): Promise<() => void> {
-    const held: { changes: LibraryChanged[]; folder: FolderStatus | null; loading: boolean } = {
-      changes: [],
-      folder: null,
-      loading: true,
-    };
+    const held: HeldEvents = { changes: [], folder: null, loading: true };
     const unsubscribers = await Promise.all([
       LibraryService.onChanged((change) =>
         held.loading ? held.changes.push(change) : get().applyChange(change),
@@ -34,7 +29,7 @@ export const useLibraryStore = create<LibraryState>((set, get) => {
         LibraryService.listTracks(),
       ]);
       held.loading = false;
-      set({ folder: held.folder ?? folder, ...LibraryChange.fromTracks(tracks) });
+      set({ folder: held.folder ?? folder, loadError: null, ...LibraryChange.fromTracks(tracks) });
       held.changes.forEach((change) => get().applyChange(change));
     } catch (failure) {
       unsubscribeAll();
@@ -52,10 +47,12 @@ export const useLibraryStore = create<LibraryState>((set, get) => {
     folder: null,
     scanning: false,
     progress: null,
+    loadError: null,
 
     start: () => {
-      started ??= subscribeAndLoad().catch((failure) => {
+      started ??= subscribeAndLoad().catch((failure: unknown) => {
         started = null;
+        set({ loadError: TauriBridge.toPayload(failure) });
         throw failure;
       });
       return started;

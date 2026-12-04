@@ -2,28 +2,39 @@ import { useState } from "react";
 
 import { BidiText } from "../components/BidiText";
 import { Icon } from "../components/Icon";
+import { CHOOSE_FOLDER_LABELS as LABELS } from "../constants/labels";
 import { TauriFolderPicker } from "../services/TauriFolderPicker";
 import { useLibraryStore } from "../state/useLibraryStore";
-import type { FolderPicker } from "../types/library";
+import type { ChooseFolderPhase, FolderPicker } from "../types/library";
 import { errorMessage } from "../utils/errorMessage";
+import { formatScanProgress } from "../utils/formatScanProgress";
 
 const defaultPicker: FolderPicker = new TauriFolderPicker();
 
-/** Shown when the watched folder is missing: names it and opens the native picker (FR-002-1). */
+/**
+ * Shown when the watched folder is missing: names it and opens the native picker (FR-002-1).
+ * The button stays disabled until the picker closes and the chosen folder's first scan ends.
+ */
 export function ChooseFolderView({ picker = defaultPicker }: { picker?: FolderPicker }) {
   const folder = useLibraryStore((state) => state.folder);
+  const progress = useLibraryStore((state) => state.progress);
   const chooseFolder = useLibraryStore((state) => state.chooseFolder);
   const [failure, setFailure] = useState<string | null>(null);
+  const [phase, setPhase] = useState<ChooseFolderPhase>("idle");
 
   async function choose() {
     setFailure(null);
+    setPhase("picking");
     try {
       const path = await picker.pick();
       if (path) {
+        setPhase("scanning");
         await chooseFolder(path);
       }
     } catch (error) {
       setFailure(errorMessage(error));
+    } finally {
+      setPhase("idle");
     }
   }
 
@@ -35,9 +46,19 @@ export function ChooseFolderView({ picker = defaultPicker }: { picker?: FolderPi
       </h2>
       {folder && <BidiText as="p" className="choose-folder-path" text={folder.path} />}
       <p className="t-secondary">Choose the folder Dropify should watch for music.</p>
-      <button type="button" className="folder-button" onClick={() => void choose()}>
-        Choose folder
+      <button
+        type="button"
+        className="folder-button"
+        disabled={phase !== "idle"}
+        onClick={() => void choose()}
+      >
+        {phase === "scanning" ? LABELS.scanning : LABELS.choose}
       </button>
+      {phase === "scanning" && progress && (
+        <p role="status" className="t-secondary">
+          {formatScanProgress(progress)}
+        </p>
+      )}
       {failure && (
         <p role="alert" className="folder-error">
           {failure}
