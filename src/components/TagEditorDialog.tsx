@@ -68,7 +68,12 @@ export function TagEditorDialog({ trackId, onClose }: TagEditorDialogProps) {
       onClose();
       return;
     }
-    void run(() => TagService.save(TagEditBuilder.build(details, fields, writeToFile)));
+    const edit = TagEditBuilder.build(details, fields, writeToFile);
+    if (writeToFile && TagEditBuilder.hasNoFields(edit)) {
+      setError(LABELS.nothingToWrite);
+      return;
+    }
+    void run(() => TagService.save(edit));
   }
 
   function cancel() {

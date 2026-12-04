@@ -100,6 +100,7 @@ describe("TagEditorDialog", () => {
     await open();
 
     fireEvent.click(screen.getByLabelText("Also save into the file"));
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "New" } });
     fireEvent.change(screen.getByLabelText("Artist"), { target: { value: "  " } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
@@ -148,6 +149,7 @@ describe("TagEditorDialog", () => {
     const onClose = await open();
 
     fireEvent.click(screen.getByLabelText("Also save into the file"));
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "New" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
     expect((await screen.findByRole("alert")).textContent).toBe(message);
@@ -231,6 +233,29 @@ describe("TagEditorDialog", () => {
 
     await waitFor(() => expect(TagService.save).toHaveBeenCalled());
     expect(vi.mocked(TagService.save).mock.calls[0][0].artist).toBe("Mehdi");
+  });
+
+  it("stays open with a notice when the box is ticked and nothing changed", async () => {
+    const onClose = await open();
+
+    fireEvent.click(screen.getByLabelText("Also save into the file"));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "There is nothing to save into the file. Change the title or artist first.",
+    );
+    expect(onClose).not.toHaveBeenCalled();
+    expect(TagService.save).not.toHaveBeenCalled();
+  });
+
+  it("does not treat added surrounding spaces as a change", async () => {
+    const onClose = await open();
+
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Song " } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(onClose).toHaveBeenCalled();
+    expect(TagService.save).not.toHaveBeenCalled();
   });
 
   it("ignores Escape and Cancel while a save is in flight", async () => {

@@ -15,7 +15,10 @@ export class TagEditBuilder {
 
   static isUnchanged(details: TrackDetails, fields: TagFields): boolean {
     const initial = TagEditBuilder.initialFields(details);
-    return fields.title === initial.title && fields.artist === initial.artist;
+    return (
+      TagEditBuilder.same(fields.title, initial.title) &&
+      TagEditBuilder.same(fields.artist, initial.artist)
+    );
   }
 
   static build(details: TrackDetails, fields: TagFields, writeToFile: boolean): TagEdit {
@@ -28,8 +31,17 @@ export class TagEditBuilder {
     };
   }
 
+  /** True when the edit carries no title and no artist, so there is nothing to write into a file. */
+  static hasNoFields(edit: TagEdit): boolean {
+    return edit.title === null && edit.artist === null;
+  }
+
+  private static same(typed: string, initial: string): boolean {
+    return typed.trim() === initial.trim();
+  }
+
   private static field(typed: string, initial: string, existing: string | null): string | null {
-    return typed === initial ? existing : TagEditBuilder.blankToNull(typed);
+    return TagEditBuilder.same(typed, initial) ? existing : TagEditBuilder.blankToNull(typed);
   }
 
   private static blankToNull(text: string): string | null {
