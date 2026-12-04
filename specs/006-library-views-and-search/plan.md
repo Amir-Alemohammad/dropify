@@ -26,6 +26,11 @@
 - Nav items get `aria-current="page"` with real routing (update the CSS selector to match).
 - Use `IconButton` (`src/components/IconButton.tsx`) for icon-only buttons.
 
+### Carry-forward from spec 003
+
+- Run spec 003 Task 8 Steps 1-4 (the AC-003-4 to AC-003-8 in-app checks) once the track list can open `TagEditorDialog`. They were deferred by ruling R51 because no list existed to open the dialog.
+- Open owner question (R50): with "Also save into the file", only changed fields or existing overrides are written into the file, never untouched guessed values. Confirm this with the owner.
+
 ## Review Focus
 
 1. **Normalization parity:** Rust and TypeScript `TextNormalizer` give identical output for every shared case (Task 1).
