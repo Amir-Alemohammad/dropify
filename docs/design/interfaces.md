@@ -13,7 +13,9 @@ The contract every plan builds on: module and class names, shared types, command
 | `paths/` | `AppPaths` (data, config, state, cache folders from XDG) | 000 |
 | `db/` | `Database` (one `rusqlite::Connection` behind a `Mutex`), `Migrator`, `migrations/NNNN_name.sql` | 002 |
 | `library/` | `TrackRepository` (queries), `TrackMapper` (row to `Track`, display-name rule), `LibraryScanner`, `FolderWalker`, `Fingerprinter`, `LibraryService` (facade used by commands) | 002, 006 |
+| `library/` (added by 002/003) | `ScanGate` (one scan or one exclusive edit at a time; `run_or_join`, `run_after_current`, `run_exclusive`), `ScanRunner` (one scan plus its events), `TrackCatalog` (present tracks as `Track`/`TrackDetails`), `TrackEditor` (save and reset overrides, inside `run_exclusive`), `TrackFileWriter` (write into the file, refresh file facts and the cover), `TrackFileCheck` (the file at a track's path is still that track's file), `KnownArtistsSync` and `GuessRefresher` (known artists and the guesses that depend on them), `OverrideRepository`, `FolderStatusReader`, `MissingPool`, `ProgressThrottle`, `Clock`/`SystemClock` (unix seconds), `TickClock`/`SystemTickClock` (milliseconds for throttling) | 002, 003 |
 | `metadata/` | `TagReader`, `TagWriter`, `NameParser`, `JunkTagFilter`, `CoverCache`, `KnownArtists` | 003 |
+| `metadata/` (added by 003) | `TagFieldWriter` (title and artist into the file's own tag type, read strictly), `TagBackup` (synced copy plus a `.path` sidecar naming the original), `TagBackupOrphans` (logs copies a crash left, at startup; never restores), `WriteVerifier` trait and `ReadBackVerifier` (re-read plus `FirstPacketDecoder`), `TrimmedFile` (an MP3 read without its ID3v1 tail), `LegacyTextRepair` (windows-1256 mojibake), `DurationProbe` | 003 |
 | `watcher/` | `FolderWatcher`, `DownloadSettler`, `NewTrackAnnouncer` | 004 |
 | `player/` | `PlayerService` (facade, owns state), `PlayQueue`, `ShuffleOrder`, `AudioEngine` (rodio sink, own thread), `TrackDecoder` (symphonia source), `PlayerStateStore` (save and restore), `PlayHistory` | 005 |
 | `playlists/` | `PlaylistRepository`, `LikeRepository`, `PlaylistService` | 007 |
@@ -21,7 +23,7 @@ The contract every plan builds on: module and class names, shared types, command
 | `desktop/` | `MprisBridge`, `TrayMenu`, `Notifier`, `SuspendInhibitor`, `WindowLifecycle` | 009 |
 | `commands/` | one file per feature: `app.rs`, `library.rs`, `tags.rs`, `player.rs`, `playlists.rs`, `settings.rs` (thin: parse args, call a service, map errors) | all |
 | `types/` | shared structs and enums below, each deriving `Serialize`, `Deserialize`, `ts_rs::TS` | all |
-| `constants/` | `paths.rs`, `limits.rs`, `formats.rs`, `events.rs`, `timing.rs` | all |
+| `constants/` | `paths.rs`, `limits.rs`, `formats.rs`, `events.rs`, `timing.rs`; added by 002/003: `db.rs`, `logging.rs`, `name_rules.rs`, `junk_tags.rs`, `text_normalization.rs`, `text_repair.rs`, `tag_writing.rs`, `settings.rs` | all |
 
 Rules (P9): `main.rs` only calls `dropify_lib::run()`. `lib.rs` only declares modules and calls `AppBuilder`. Services depend on traits where a test needs a fake (`AudioOutput`, `Clock`, `FileSystem` only where needed), not everywhere.
 
@@ -112,7 +114,26 @@ pub struct Settings {
 pub struct UiPrefs { pub last_view: String, pub sort_by_view: HashMap<String, String>, pub scroll_by_view: HashMap<String, u32> }
 
 pub struct AppErrorPayload { pub code: String, pub message: String }
+
+// Added by specs 002 and 003
+pub struct LibraryChanged { pub changed: Vec<Track>, pub removed: Vec<TrackId> }   // library:changed
+pub struct ScanProgress { pub seen: u32, pub read: u32 }                           // library:scan-progress: files found, files handled
+
+pub struct TrackDetails {
+    pub track: Track,
+    pub abs_path: String,          // watched folder + rel_path
+    pub size: u64,                 // bytes
+    pub bitrate: Option<u32>,      // kbit/s
+    pub tag_title: Option<String>,
+    pub tag_artist: Option<String>,
+    pub guessed_title: Option<String>,
+    pub guessed_artist: Option<String>,
+    pub override_title: Option<String>,
+    pub override_artist: Option<String>,
+}
 ```
+
+`AppError::TagWrite` messages read "Couldn't save into the file: <reason>. Your change is saved in Dropify." (the override is always kept).
 
 Convention for generated types: `#[ts(export, export_to = "../../src/types/generated/")]` on each shared type; ts-rs writes them through its auto-generated `export_bindings_*` tests (`pnpm types`). `pnpm types:check` regenerates and fails on any diff, and runs inside `pnpm lint:rust`. `TS_RS_LARGE_INT = "number"` is set in the repo-root `.cargo/config.toml`, so `i64`/`u64` fields become `number` in TypeScript (not `bigint`).
 
@@ -123,12 +144,12 @@ All commands use `#[tauri::command(rename_all = "snake_case")]`. UI services pas
 | Command | Args | Returns | Spec |
 |---|---|---|---|
 | `app_version` | — | `String` | 000 |
-| `get_settings` / `update_settings` | — / `Settings` | `Settings` | 000, 009 |
+| `get_settings` / `update_settings` | — / `Settings` | `Settings` (`update_settings` refuses a different `watched_folder` with `invalid_input`: only `choose_folder` switches it, through the scan gate, R33) | 000, 009 |
 | `get_folder_status` | — | `FolderStatus` | 002 |
 | `choose_folder` | `path: String` | `FolderStatus` | 002 |
 | `rescan` | — | `ScanReport` | 002 |
 | `list_tracks` | — | `Vec<Track>` (all present tracks) | 002 |
-| `get_track_details` | `id` | `TrackDetails` (format, bitrate, size, path, tag values, guessed values) | 003, 006 |
+| `get_track_details` | `id` | `TrackDetails` (shape above) | 003, 006 |
 | `save_tag_edit` | `TagEdit` | `Track` | 003 |
 | `reset_tag_edit` | `id` | `Track` | 003 |
 | `show_in_folder` | `id` | `()` | 006 |
@@ -150,8 +171,8 @@ All commands use `#[tauri::command(rename_all = "snake_case")]`. UI services pas
 
 | Event | Payload | When |
 |---|---|---|
-| `library:changed` | `Vec<Track>` changed or added, `Vec<TrackId>` removed | after scan, watcher, tag edit, like |
-| `library:scan-progress` | `{ seen, read }` | during scan, at most 10 per second |
+| `library:changed` | `LibraryChanged { changed, removed }`: `Vec<Track>` changed or added, `Vec<TrackId>` removed | after scan (only when something changed), watcher, tag edit (with any track whose guess the edit changed), like |
+| `library:scan-progress` | `ScanProgress { seen, read }` | during scan, at most 10 per second |
 | `library:scan-finished` | `ScanReport` | scan done |
 | `library:new-tracks` | `Vec<TrackId>` (grouped over 10 s) | watcher found settled new files |
 | `folder:status` | `FolderStatus` | watcher starts, fails, recovers |
@@ -164,7 +185,7 @@ All commands use `#[tauri::command(rename_all = "snake_case")]`. UI services pas
 
 ## Database
 
-`$XDG_DATA_HOME/dropify/library.db`, WAL mode, foreign keys on. Tables as in spec 002. Migrations:
+`$XDG_DATA_HOME/dropify/library.db`, WAL mode, foreign keys on. Caches (spec 003): covers in `$XDG_CACHE_HOME/dropify/covers/<fingerprint>.jpg`; tag-write backups in `$XDG_CACHE_HOME/dropify/tag-backup/<file name>.<timestamp>.<n>` with `<copy>.path` naming the original (both deleted after a good write; a leftover is logged at startup and kept). Tables as in spec 002. Migrations:
 `0001_init.sql` (tracks, overrides, scans, schema_migrations) in spec 002; `0002_playlists_likes.sql` in spec 007; `0003_plays.sql` and `0004_player_state.sql` in spec 005. Only `Database` opens the file.
 
 ## Tests and fixtures (P10)
@@ -186,6 +207,7 @@ Internal pieces the plans add. They do not cross to the UI unless noted.
 | 001 | `ThemeController`, `BidiText` (UI) | `src/services/`, `src/components/` |
 | 002 | `TrackMetadataSource` trait (implemented by `TagReader`, faked in tests), `TrackMetadata`, `FileEntry`, `ScanLimits`, `TrackRow`, `OverrideRepository` | `library/` |
 | 002, 003 | Build order is interleaved: 002 Tasks 1-5, 003 Tasks 1-4, 002 Tasks 6-8, 003 Tasks 5-8. `LibraryScanner` calls `CoverCache::ensure` after reading a file. | — |
+| 002, 003 | Final fix wave: `ScanGate` serialises scans and edits; `TrackFileWriter` refuses a file whose stamp and fingerprint no longer match its row; a scan re-caches a missing cover for an unchanged track; known-artist changes re-guess stored names without reading files; the UI shows `LibraryData.loadError` (FR-002-12). | `library/`, `metadata/`, `src/` |
 | 003 | `TextNormalizer` is created here (in `search/`) because `KnownArtists` needs it; spec 006 extends it and adds a TypeScript twin tested against `docs/design/normalization-cases.json`. `DurationProbe`, `GuessedName`. | `search/`, `metadata/` |
 | 004 | `Clock`, `NewTrackNotifier` traits; `IGNORED_TEMP_PATTERNS`; uses `LibraryScanner::scan_one` and `mark_missing_path` (spec 002) | `watcher/`, `constants/` |
 | 005 | `EngineCommand`, `EngineEvent`, `SavedSession`, `DecodedInfo`, `PreviousAction`; `AudioOutput` trait (real and silent); `volume_curve.rs`; `PlayerService::play_external(path)` (used by spec 010) | `player/`, `types/` |

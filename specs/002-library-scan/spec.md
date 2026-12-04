@@ -49,7 +49,7 @@ The display name rule (override, then tags, then guessed name, then raw file nam
 
 ## Acceptance criteria
 
-- AC-002-1: With an empty database and the 68-file folder, the first scan lists 68 tracks (56 MP3, 12 M4A) and the folder box shows those counts.
+- AC-002-1: With an empty database and the 68-file folder, the first scan lists 68 tracks (58 MP3, 10 M4A) and the folder box shows those counts. The per-format counts follow the real folder: a read-only listing on 2026-12-03 found 58 `.mp3` and 10 `.m4a` files (the earlier 56/12 was a miscount; 002 tasks.md Notes).
 - AC-002-2: Restarting the app shows the library before the background scan finishes, and the scan reports 0 added, 0 updated, 0 missing.
 - AC-002-3: Moving a test file out of the folder and rescanning hides it; moving it back and rescanning restores it with its like and playlist entries.
 - AC-002-4: Renaming a test file inside the folder and rescanning keeps its like (fingerprint match) and shows one track, not two.
