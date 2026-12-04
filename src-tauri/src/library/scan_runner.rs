@@ -4,8 +4,8 @@ use std::sync::Arc;
 use tracing::warn;
 
 use super::{
-    Clock, FolderStatusReader, LibraryDeps, LibraryScanner, ProgressThrottle, ScanOptions,
-    TickClock, TrackCatalog, TrackMetadataSource, TrackRepository,
+    Clock, FolderStatusReader, KnownArtistsSync, LibraryDeps, LibraryScanner, ProgressThrottle,
+    ScanOptions, TickClock, TrackCatalog, TrackMetadataSource, TrackRepository,
 };
 use crate::constants::events::{
     FOLDER_STATUS, LIBRARY_CHANGED, LIBRARY_SCAN_FINISHED, LIBRARY_SCAN_PROGRESS,
@@ -14,17 +14,16 @@ use crate::constants::limits::SCAN_PROGRESS_MAX_PER_SEC;
 use crate::db::Database;
 use crate::errors::AppError;
 use crate::events::EventEmitter;
-use crate::metadata::{CoverCache, KnownArtists};
+use crate::metadata::CoverCache;
 use crate::types::{LibraryChanged, ScanLimits, ScanProgress, ScanReport};
 
 /// Runs one scan and tells the UI about it: throttled progress, the finished report, what
 /// changed, and the folder status. Keeps `KnownArtists` in step with the library.
 pub struct ScanRunner {
     db: Arc<Database>,
-    repo: TrackRepository,
     metadata: Arc<dyn TrackMetadataSource>,
     covers: Arc<CoverCache>,
-    known_artists: Arc<KnownArtists>,
+    known_artists: KnownArtistsSync,
     limits: ScanLimits,
     clock: Arc<dyn Clock>,
     tick_clock: Arc<dyn TickClock>,
@@ -40,11 +39,13 @@ impl ScanRunner {
         status: Arc<FolderStatusReader>,
     ) -> Self {
         Self {
-            repo: TrackRepository::new(deps.db.clone()),
             db: deps.db.clone(),
             metadata: deps.metadata.clone(),
             covers: deps.covers.clone(),
-            known_artists: deps.known_artists.clone(),
+            known_artists: KnownArtistsSync::new(
+                TrackRepository::new(deps.db.clone()),
+                deps.known_artists.clone(),
+            ),
             limits: deps.limits,
             clock: deps.clock.clone(),
             tick_clock: deps.tick_clock.clone(),
@@ -62,10 +63,10 @@ impl ScanRunner {
     }
 
     fn scan_and_publish(&self, root: &Path, options: ScanOptions) -> Result<ScanReport, AppError> {
-        self.refresh_known_artists();
+        self.known_artists.refresh();
         let before = self.catalog.all()?;
         let report = self.scan(root, options)?;
-        self.refresh_known_artists();
+        self.known_artists.refresh();
         self.events.emit(LIBRARY_SCAN_FINISHED, &report);
         let changes = LibraryChanged::between(&before, &self.catalog.all()?);
         if !changes.is_empty() {
@@ -86,13 +87,6 @@ impl ScanRunner {
                         .emit(LIBRARY_SCAN_PROGRESS, &ScanProgress { seen, read });
                 }
             })
-    }
-
-    fn refresh_known_artists(&self) {
-        match self.repo.distinct_present_artists() {
-            Ok(names) => self.known_artists.replace(names),
-            Err(error) => warn!(%error, "cannot refresh the known artists"),
-        }
     }
 
     fn publish_status(&self) {

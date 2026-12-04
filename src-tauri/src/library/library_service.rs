@@ -6,14 +6,16 @@ use std::thread::{self, JoinHandle};
 use tracing::{info, warn};
 
 use super::{
-    FolderStatusReader, LibraryDeps, ScanGate, ScanOptions, ScanRunner, TrackCatalog,
-    TrackRepository,
+    FolderStatusReader, KnownArtistsSync, LibraryDeps, OverrideRepository, ScanGate, ScanOptions,
+    ScanRunner, TrackCatalog, TrackEditor, TrackRepository,
 };
 use crate::constants::events::{FOLDER_STATUS, LIBRARY_CHANGED, SETTINGS_CHANGED};
 use crate::errors::AppError;
 use crate::events::EventEmitter;
 use crate::settings::SettingsStore;
-use crate::types::{FolderStatus, LibraryChanged, ScanReport, Track};
+use crate::types::{
+    FolderStatus, LibraryChanged, ScanReport, TagEdit, Track, TrackDetails, TrackId,
+};
 
 /// The library as the commands see it: loads tracks, reports the folder, scans on request.
 /// No lock is held across a scan except the gate's flag, so reads never wait for a scan.
@@ -23,6 +25,7 @@ pub struct LibraryService {
     catalog: Arc<TrackCatalog>,
     status: Arc<FolderStatusReader>,
     runner: ScanRunner,
+    editor: TrackEditor,
     gate: ScanGate,
     /// A different folder was chosen and no scan of it has finished yet. Only touched inside
     /// the gate, so it never changes while a scan runs.
@@ -40,8 +43,18 @@ impl LibraryService {
             TrackRepository::new(deps.db.clone()),
             deps.settings.clone(),
         ));
+        let editor = TrackEditor::new(
+            OverrideRepository::new(deps.db.clone()),
+            catalog.clone(),
+            KnownArtistsSync::new(
+                TrackRepository::new(deps.db.clone()),
+                deps.known_artists.clone(),
+            ),
+            deps.events.clone(),
+        );
         Self {
             runner: ScanRunner::new(&deps, catalog.clone(), status.clone()),
+            editor,
             settings: deps.settings,
             events: deps.events,
             catalog,
@@ -76,6 +89,19 @@ impl LibraryService {
 
     pub fn list_tracks(&self) -> Result<Vec<Track>, AppError> {
         self.catalog.all()
+    }
+
+    pub fn track_details(&self, id: TrackId) -> Result<TrackDetails, AppError> {
+        let folder = PathBuf::from(self.settings.get().watched_folder);
+        self.catalog.details(id, &folder)
+    }
+
+    pub fn save_tag_edit(&self, edit: TagEdit) -> Result<Track, AppError> {
+        self.editor.save(&edit)
+    }
+
+    pub fn reset_tag_edit(&self, id: TrackId) -> Result<Track, AppError> {
+        self.editor.reset(id)
     }
 
     pub fn folder_status(&self) -> Result<FolderStatus, AppError> {

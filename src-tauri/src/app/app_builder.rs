@@ -40,6 +40,9 @@ impl AppBuilder {
                 commands::library::choose_folder,
                 commands::library::rescan,
                 commands::library::list_tracks,
+                commands::tags::get_track_details,
+                commands::tags::save_tag_edit,
+                commands::tags::reset_tag_edit,
             ])
     }
 
