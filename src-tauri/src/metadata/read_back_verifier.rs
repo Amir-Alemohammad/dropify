@@ -3,7 +3,10 @@ use std::path::Path;
 use lofty::file::TaggedFileExt;
 use lofty::tag::Accessor;
 
-use super::{FirstPacketDecoder, TagReader, WriteVerifier};
+use lofty::file::TaggedFile;
+use lofty::probe::Probe;
+
+use super::{FirstPacketDecoder, WriteVerifier};
 use crate::errors::AppError;
 
 /// Re-reads the tags with lofty and the first audio packet with symphonia.
@@ -11,6 +14,15 @@ use crate::errors::AppError;
 pub struct ReadBackVerifier;
 
 impl ReadBackVerifier {
+    /// Reads by content, not by extension: an Opus stream may sit in an `.ogg` file.
+    fn read(path: &Path) -> Result<TaggedFile, AppError> {
+        Probe::open(path)
+            .map_err(|e| AppError::Decode(e.to_string()))?
+            .guess_file_type()?
+            .read()
+            .map_err(|e| AppError::Decode(e.to_string()))
+    }
+
     fn check_field(
         name: &str,
         expected: Option<&str>,
@@ -32,7 +44,7 @@ impl WriteVerifier for ReadBackVerifier {
         title: Option<&str>,
         artist: Option<&str>,
     ) -> Result<(), AppError> {
-        let tagged = TagReader::open(path, &path.to_string_lossy())?;
+        let tagged = Self::read(path)?;
         let tag = tagged
             .primary_tag()
             .ok_or_else(|| AppError::Decode("the file has no tag after writing".to_owned()))?;

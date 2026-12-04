@@ -1,8 +1,7 @@
 use std::path::Path;
 
-use symphonia::core::codecs::audio::AudioDecoderOptions;
+use symphonia::core::codecs::audio::{AudioCodecParameters, AudioDecoderOptions};
 use symphonia::core::codecs::CodecParameters;
-use symphonia::core::errors::Error as SymphoniaError;
 use symphonia::core::formats::{FormatReader, TrackType};
 use symphonia::core::packet::Packet;
 
@@ -10,7 +9,8 @@ use super::DurationProbe;
 use crate::errors::AppError;
 
 /// Proves a file's audio still opens: finds its first audio packet and decodes it.
-/// A codec this build has no decoder for counts as proven once the packet was read.
+/// A codec this build has no decoder for (such as Opus) counts as proven once the packet
+/// was read.
 pub struct FirstPacketDecoder;
 
 impl FirstPacketDecoder {
@@ -26,16 +26,23 @@ impl FirstPacketDecoder {
             _ => return Err(Self::failure("the audio track has no codec parameters")),
         };
         let packet = Self::first_packet(format.as_mut(), track_id)?;
-        let decoder = symphonia::default::get_codecs()
-            .make_audio_decoder(&params, &AudioDecoderOptions::default());
-        match decoder {
-            Ok(mut decoder) => decoder
-                .decode(&packet)
-                .map(drop)
-                .map_err(|e| Self::failure(e.to_string())),
-            Err(SymphoniaError::Unsupported(_)) => Ok(()),
-            Err(error) => Err(Self::failure(error.to_string())),
+        Self::decode(&params, &packet)
+    }
+
+    /// Decodes `packet`. Only a codec with no registered decoder is passed on the packet
+    /// read alone; every decoder error is a failure.
+    fn decode(params: &AudioCodecParameters, packet: &Packet) -> Result<(), AppError> {
+        let codecs = symphonia::default::get_codecs();
+        if codecs.get_audio_decoder(params.codec).is_none() {
+            return Ok(());
         }
+        let mut decoder = codecs
+            .make_audio_decoder(params, &AudioDecoderOptions::default())
+            .map_err(|e| Self::failure(e.to_string()))?;
+        decoder
+            .decode(packet)
+            .map(drop)
+            .map_err(|e| Self::failure(e.to_string()))
     }
 
     fn first_packet(format: &mut dyn FormatReader, track_id: u32) -> Result<Packet, AppError> {

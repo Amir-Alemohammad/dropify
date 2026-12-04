@@ -32,7 +32,7 @@ impl TagReader {
     /// Parses tags and properties; when the tags cannot be decoded (for
     /// example invalid text in a frame) logs the first error and retries for
     /// properties only, so the bad values count as missing.
-    pub(super) fn open(abs_path: &Path, file_name: &str) -> Result<TaggedFile, AppError> {
+    fn open(abs_path: &Path, file_name: &str) -> Result<TaggedFile, AppError> {
         Self::parse(
             abs_path,
             ParseOptions::new().parsing_mode(ParsingMode::Relaxed),

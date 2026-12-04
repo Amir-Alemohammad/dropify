@@ -7,8 +7,12 @@ use std::sync::Arc;
 use common::copy_fixture;
 use dropify_lib::errors::AppError;
 use dropify_lib::metadata::{DurationProbe, ReadBackVerifier, TagWriter, WriteVerifier};
-use lofty::file::TaggedFileExt;
+use lofty::config::{ParseOptions, WriteOptions};
+use lofty::file::{AudioFile, TaggedFileExt};
+use lofty::mp4::Mp4File;
+use lofty::picture::{MimeType, Picture, PictureType};
 use lofty::tag::Accessor;
+use lofty::tag::{Tag, TagType};
 use tempfile::TempDir;
 
 const READ_ONLY_MESSAGE: &str =
@@ -48,6 +52,16 @@ impl Sandbox {
     }
 }
 
+/// Reads by content: an Opus stream sits in an `.ogg` file, which lofty takes for Vorbis.
+fn read_tagged(path: &Path) -> lofty::file::TaggedFile {
+    lofty::probe::Probe::open(path)
+        .unwrap()
+        .guess_file_type()
+        .unwrap()
+        .read()
+        .unwrap()
+}
+
 struct Tags {
     title: Option<String>,
     artist: Option<String>,
@@ -55,7 +69,7 @@ struct Tags {
 }
 
 fn tags_of(path: &Path) -> Tags {
-    let tagged = lofty::read_from_path(path).unwrap();
+    let tagged = read_tagged(path);
     let tag = tagged.primary_tag().expect("primary tag");
     Tags {
         title: tag.title().map(|v| v.into_owned()),
@@ -258,7 +272,7 @@ fn a_file_that_cannot_be_parsed_is_left_alone_without_a_false_restore_error() {
     let sandbox = Sandbox::new();
     let path = sandbox.dir.path().join("broken.mp3");
     fs::write(&path, vec![0x42u8; 4096]).unwrap();
-    let past = std::time::SystemTime::now() - std::time::Duration::from_secs(86_400);
+    let past = a_day_ago();
     fs::File::options()
         .write(true)
         .open(&path)
@@ -271,7 +285,7 @@ fn a_file_that_cannot_be_parsed_is_left_alone_without_a_false_restore_error() {
     let message = result.unwrap_err().to_string();
     assert!(!message.contains("restored"), "{message}");
     assert_eq!(fs::read(&path).unwrap(), vec![0x42u8; 4096]);
-    assert_eq!(fs::metadata(&path).unwrap().modified().unwrap(), past);
+    assert_close(fs::metadata(&path).unwrap().modified().unwrap(), past);
     assert_eq!(sandbox.backup_count(), 0);
 }
 
@@ -311,7 +325,7 @@ fn a_failed_verification_restores_the_modification_time_and_permissions() {
     let sandbox = Sandbox::new();
     let path = sandbox.music("tagged.mp3");
     fs::set_permissions(&path, fs::Permissions::from_mode(0o640)).unwrap();
-    let past = std::time::SystemTime::now() - std::time::Duration::from_secs(86_400);
+    let past = a_day_ago();
     fs::File::options()
         .write(true)
         .open(&path)
@@ -324,7 +338,7 @@ fn a_failed_verification_restores_the_modification_time_and_permissions() {
 
     assert!(result.is_err());
     let metadata = fs::metadata(&path).unwrap();
-    assert_eq!(metadata.modified().unwrap(), past);
+    assert_close(metadata.modified().unwrap(), past);
     assert_eq!(metadata.permissions().mode() & 0o777, 0o640);
 }
 
@@ -368,35 +382,193 @@ fn a_backup_that_cannot_be_made_stops_before_any_write() {
     assert_eq!(fs::read(&path).unwrap(), original);
 }
 
-#[test]
-fn an_m4a_keeps_its_other_fields() {
+/// A day ago in whole seconds, so any file system's timestamp granularity keeps it.
+fn a_day_ago() -> std::time::SystemTime {
+    let seconds = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    std::time::UNIX_EPOCH + std::time::Duration::from_secs(seconds - 86_400)
+}
+
+fn assert_close(found: std::time::SystemTime, expected: std::time::SystemTime) {
+    let gap = found
+        .duration_since(expected)
+        .unwrap_or_else(|e| e.duration());
+    assert!(gap < std::time::Duration::from_secs(2), "{gap:?} apart");
+}
+
+/// Adds album, genre, comment and a cover so a write has other fields to keep. The lofty
+/// round trip only builds the fixture; the comparison is between this file and the written one.
+fn add_other_fields(path: &Path) {
+    let mut tagged = read_tagged(path);
+    if tagged.primary_tag().is_none() {
+        tagged.insert_tag(Tag::new(tagged.primary_tag_type()));
+    }
+    let tag = tagged.primary_tag_mut().unwrap();
+    tag.set_album("Other Album".to_owned());
+    tag.set_genre("Other Genre".to_owned());
+    tag.set_comment("Other comment".to_owned());
+    let cover = common::embedded_picture::png_bytes(8, 8, image::Rgba([1, 2, 3, 255]));
+    tag.push_picture(
+        Picture::unchecked(cover)
+            .pic_type(PictureType::CoverFront)
+            .mime_type(MimeType::Png)
+            .build(),
+    );
+    tagged.save_to_path(path, WriteOptions::default()).unwrap();
+}
+
+/// Every item except title and artist as (key, value), and the picture count.
+fn other_fields(path: &Path) -> (Vec<(String, String)>, u32) {
+    let tagged = read_tagged(path);
+    let tag = tagged.primary_tag().unwrap();
+    let mut items: Vec<(String, String)> = tag
+        .items()
+        .map(|item| (format!("{:?}", item.key()), format!("{:?}", item.value())))
+        .filter(|(key, _)| !key.contains("TrackTitle") && !key.contains("TrackArtist"))
+        .collect();
+    items.sort();
+    (items, tag.picture_count())
+}
+
+fn assert_writes_and_keeps_other_fields(fixture: &str) {
     let sandbox = Sandbox::new();
-    let path = sandbox.music("cover.m4a");
-    let others = |path: &Path| -> Vec<String> {
-        let tagged = lofty::read_from_path(path).unwrap();
-        let tag = tagged.primary_tag().unwrap();
-        let mut keys: Vec<String> = tag
-            .items()
-            .map(|item| format!("{:?}", item.key()))
-            .filter(|key| !key.contains("TrackTitle") && !key.contains("TrackArtist"))
-            .collect();
-        keys.sort();
-        keys
-    };
-    let before = others(&path);
-    let pictures = lofty::read_from_path(&path)
-        .unwrap()
-        .primary_tag()
-        .unwrap()
-        .picture_count();
+    let path = sandbox.music(fixture);
+    add_other_fields(&path);
+    let before = other_fields(&path);
+    assert!(before.0.len() >= 3 && before.1 >= 1, "{before:?}");
+    let duration = DurationProbe::probe(&path);
 
     sandbox
         .writer()
-        .write_title_artist(&path, Some("T"), Some("A"))
+        .write_title_artist(&path, Some("New Title"), Some("New Artist"))
         .unwrap();
 
-    assert_eq!(others(&path), before);
-    let after = lofty::read_from_path(&path).unwrap();
-    assert_eq!(after.primary_tag().unwrap().picture_count(), pictures);
-    assert_eq!(tags_of(&path).title.as_deref(), Some("T"));
+    let after = tags_of(&path);
+    assert_eq!(after.title.as_deref(), Some("New Title"));
+    assert_eq!(after.artist.as_deref(), Some("New Artist"));
+    assert_eq!(other_fields(&path), before);
+    assert_eq!(DurationProbe::probe(&path), duration);
+    assert_eq!(sandbox.backup_count(), 0);
+}
+
+#[test]
+fn a_wav_keeps_its_other_fields() {
+    assert_writes_and_keeps_other_fields("tone.wav");
+}
+
+#[test]
+fn a_flac_keeps_its_other_fields() {
+    assert_writes_and_keeps_other_fields("tone.flac");
+}
+
+#[test]
+fn an_ogg_vorbis_keeps_its_other_fields() {
+    assert_writes_and_keeps_other_fields("tone.ogg");
+}
+
+#[test]
+fn an_opus_keeps_its_other_fields() {
+    assert_writes_and_keeps_other_fields("tone-opus.ogg");
+}
+
+#[test]
+fn an_m4a_keeps_its_other_fields() {
+    assert_writes_and_keeps_other_fields("cover.m4a");
+}
+
+/// The payload of the top-level `mdat` box.
+fn mdat_payload(bytes: &[u8]) -> Vec<u8> {
+    let mut at = 0;
+    while at + 8 <= bytes.len() {
+        let size = u32::from_be_bytes(bytes[at..at + 4].try_into().unwrap()) as usize;
+        if &bytes[at + 4..at + 8] == b"mdat" {
+            return bytes[at + 8..at + size].to_vec();
+        }
+        at += size;
+    }
+    panic!("no mdat box");
+}
+
+#[test]
+fn an_m4a_without_an_ilst_gets_one_and_keeps_its_audio() {
+    let sandbox = Sandbox::new();
+    let path = sandbox.music("tone.m4a");
+    TagType::Mp4Ilst
+        .remove_from_path(&path, WriteOptions::default())
+        .unwrap();
+    let mp4 = Mp4File::read_from(&mut fs::File::open(&path).unwrap(), ParseOptions::new()).unwrap();
+    assert!(mp4.ilst().is_none(), "the ilst must be gone");
+    let duration = DurationProbe::probe(&path);
+    let mdat = mdat_payload(&fs::read(&path).unwrap());
+
+    sandbox
+        .writer()
+        .write_title_artist(&path, Some("M4A New"), Some("M4A Artist"))
+        .unwrap();
+
+    let after = tags_of(&path);
+    assert_eq!(after.title.as_deref(), Some("M4A New"));
+    assert_eq!(after.artist.as_deref(), Some("M4A Artist"));
+    assert_eq!(DurationProbe::probe(&path), duration);
+    assert_eq!(mdat_payload(&fs::read(&path).unwrap()), mdat);
+    assert_eq!(sandbox.backup_count(), 0);
+}
+
+#[test]
+fn a_codec_without_a_decoder_passes_the_real_verifier_after_a_packet_read() {
+    let sandbox = Sandbox::new();
+    let path = sandbox.music("tone-opus.ogg");
+
+    assert!(ReadBackVerifier.verify(&path, None, None).is_ok());
+}
+
+#[test]
+fn a_decodable_codec_fails_the_real_verifier_when_its_audio_is_damaged() {
+    let sandbox = Sandbox::new();
+    let path = sandbox.music("tone.flac");
+    let mut bytes = fs::read(&path).unwrap();
+    bytes.truncate(bytes.len().min(80));
+    fs::write(&path, bytes).unwrap();
+
+    assert!(ReadBackVerifier.verify(&path, None, None).is_err());
+}
+
+/// Records the mode of the backup file while the write is being verified.
+struct BackupModeProbe {
+    backups: PathBuf,
+    mode: std::sync::Mutex<Option<u32>>,
+}
+
+struct SharedProbe(Arc<BackupModeProbe>);
+
+impl WriteVerifier for SharedProbe {
+    fn verify(&self, _: &Path, _: Option<&str>, _: Option<&str>) -> Result<(), AppError> {
+        use std::os::unix::fs::PermissionsExt;
+        let backup = fs::read_dir(&self.0.backups)
+            .unwrap()
+            .next()
+            .unwrap()
+            .unwrap();
+        let mode = fs::metadata(backup.path()).unwrap().permissions().mode();
+        *self.0.mode.lock().unwrap() = Some(mode & 0o777);
+        Ok(())
+    }
+}
+
+#[test]
+fn the_backup_file_is_private_to_the_user() {
+    let sandbox = Sandbox::new();
+    let path = sandbox.music("tagged.mp3");
+    let probe = Arc::new(BackupModeProbe {
+        backups: sandbox.backups(),
+        mode: Default::default(),
+    });
+
+    writing_with(&sandbox, SharedProbe(probe.clone()))
+        .write_title_artist(&path, Some("N"), None)
+        .unwrap();
+
+    assert_eq!(*probe.mode.lock().unwrap(), Some(0o600));
 }
