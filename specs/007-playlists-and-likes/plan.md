@@ -28,6 +28,7 @@
 
 ### Carry-forward from spec 008
 
+- Spec 006 Task 2 left the playlist views as a `ViewSpec` (`{ id: "playlist", trackIds }`, `src/types/view.ts`) with no playlist store: this spec wires the playlist views and the `playlists:changed` subscription (R78).
 - `src/hooks/useRowReorder.ts` already exists (spec 008 Task 4, R72): drag a row onto another, or Alt+Up / Alt+Down on a focused row, with an announced result via `describeMove`. Task 5 reuses and extends it for the playlist view instead of creating it; the Task 5 test file `useRowReorder.test.ts` becomes additions to `src/hooks/__tests__/useRowReorder.test.tsx`.
 - The like heart in the player bar (`NowPlaying`) is rendered disabled (`aria-disabled`, tooltip "Likes arrive with playlists") until this spec (R69). Task 3 or 4 wires it to `PlaylistService.toggle_like` and removes the disabled state.
 

@@ -1,7 +1,13 @@
+import type { Track } from "../types/generated/Track";
 import type { LibraryData } from "../types/library";
 
 /** Derived values the UI reads from the library collections. */
 export class LibrarySelectors {
+  /** Tracks in display order; ids with no track (removed mid-update) are skipped. */
+  static orderedTracks(state: Pick<LibraryData, "tracksById" | "order">): Track[] {
+    return state.order.flatMap((id) => state.tracksById[id] ?? []);
+  }
+
   static needsTagsCount(state: Pick<LibraryData, "tracksById">): number {
     return Object.values(state.tracksById).filter((track) => track.needs_tags).length;
   }
