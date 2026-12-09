@@ -3,6 +3,7 @@ import { create } from "zustand";
 import { IDLE_PLAYER_STATE } from "../constants/player";
 import { PlayerService } from "../services/PlayerService";
 import type { PlayerState } from "../types/generated/PlayerState";
+import type { QueueSnapshot } from "../types/generated/QueueSnapshot";
 import type { PlayerStoreState } from "../types/player";
 import { errorMessage } from "../utils/errorMessage";
 import { useUiStore } from "./useUiStore";
@@ -15,6 +16,15 @@ export const usePlayerStore = create<PlayerStoreState>((set, get) => {
   async function run(command: () => Promise<PlayerState>): Promise<void> {
     try {
       confirm(await command());
+    } catch (failure) {
+      useUiStore.getState().showToast(errorMessage(failure));
+    }
+  }
+
+  /** Applies a queue command's answer the same way. */
+  async function runQueue(command: () => Promise<QueueSnapshot>): Promise<void> {
+    try {
+      set({ queue: await command() });
     } catch (failure) {
       useUiStore.getState().showToast(errorMessage(failure));
     }
@@ -89,5 +99,9 @@ export const usePlayerStore = create<PlayerStoreState>((set, get) => {
       set((state) => (state.pendingVolume === volume ? { pendingVolume: null } : state));
     },
     toggleMute: () => run(() => PlayerService.toggleMute()),
+    removeUpNext: (index) => runQueue(() => PlayerService.removeUpNext(index)),
+    moveUpNext: (from, to) => runQueue(() => PlayerService.moveUpNext(from, to)),
+    clearUpNext: () => runQueue(() => PlayerService.clearUpNext()),
+    jumpTo: (index) => runQueue(() => PlayerService.jumpTo(index)),
   };
 });

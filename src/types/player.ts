@@ -24,6 +24,12 @@ export interface PlayerActions {
   /** The pending volume if there is one, else the core's. */
   requestedVolume: () => number;
   toggleMute: () => Promise<void>;
+  /** Removes the up next item at `index` (0 is the first up next item). */
+  removeUpNext: (index: number) => Promise<void>;
+  moveUpNext: (from: number, to: number) => Promise<void>;
+  clearUpNext: () => Promise<void>;
+  /** Plays the entry at `index` of the list as the queue shows it: up next first, then the rest. */
+  jumpTo: (index: number) => Promise<void>;
 }
 
 export type PlayerStoreState = PlayerData & PlayerActions;

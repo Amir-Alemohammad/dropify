@@ -38,3 +38,21 @@ export const PLAYER_LABELS = {
   mute: "Mute",
   unmute: "Unmute",
 } as const;
+
+export const QUEUE_LABELS = {
+  drawer: "Play queue",
+  title: "Queue",
+  close: "Close queue",
+  nowPlaying: "Now playing",
+  nextUp: "Next up · added by you",
+  then: "Then",
+  thenFrom: "Then, from",
+  shuffled: "(shuffled)",
+  clear: "Clear",
+  remove: "Remove from queue",
+  nothingPlaying: "Nothing playing",
+  unknownTrack: "Unknown track",
+  andMore: (count: number) => `and ${count} more`,
+  moved: (from: number, to: number, total: number) =>
+    `Moved from position ${from + 1} to ${to + 1} of ${total}`,
+} as const;

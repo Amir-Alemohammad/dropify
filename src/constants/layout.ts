@@ -14,3 +14,6 @@ export const BRAND_MARK = "D";
 export const BRAND_NAME = "Dropify";
 export const DEFAULT_VIEW_TITLE = "All tracks";
 export const QUEUE_DRAWER_ID = "queue-drawer";
+
+/** At and below this width the queue drawer overlays the list instead of sitting beside it (FR-001-8). */
+export const QUEUE_OVERLAY_QUERY = "(max-width: 1100px)";

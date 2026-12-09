@@ -26,6 +26,11 @@
 
 - `ViewHeader`'s title must use `BidiText` once it shows playlist names.
 
+### Carry-forward from spec 008
+
+- `src/hooks/useRowReorder.ts` already exists (spec 008 Task 4, R72): drag a row onto another, or Alt+Up / Alt+Down on a focused row, with an announced result via `describeMove`. Task 5 reuses and extends it for the playlist view instead of creating it; the Task 5 test file `useRowReorder.test.ts` becomes additions to `src/hooks/__tests__/useRowReorder.test.tsx`.
+- The like heart in the player bar (`NowPlaying`) is rendered disabled (`aria-disabled`, tooltip "Likes arrive with playlists") until this spec (R69). Task 3 or 4 wires it to `PlaylistService.toggle_like` and removes the disabled state.
+
 ## Review Focus
 
 1. **Missing and restored tracks:** a liked track in two playlists goes missing, is hidden everywhere, and returns with like and positions intact (Task 1, Task 2).
