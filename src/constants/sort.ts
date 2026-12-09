@@ -12,10 +12,13 @@ export const COMMON_SORT_KEYS: readonly SortKey[] = [
 ];
 
 /** Every sort a saved preference may name. */
-export const SORT_KEYS: readonly SortKey[] = [...COMMON_SORT_KEYS, "liked"];
+export const SORT_KEYS: readonly SortKey[] = [...COMMON_SORT_KEYS, "liked", "position"];
 
 /** Views that start on another sort than `DEFAULT_SORT`, and offer a sort the others do not. */
-export const VIEW_SORTS: Partial<Record<ViewRoute, SortKey>> = { liked: "liked" };
+export const VIEW_SORTS: Partial<Record<ViewRoute, SortKey>> = {
+  liked: "liked",
+  playlist: "position",
+};
 
 /** One collator for every comparison; callers pass already-normalized text. */
 export const SORT_COLLATOR = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });

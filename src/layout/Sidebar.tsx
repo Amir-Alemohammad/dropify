@@ -6,12 +6,12 @@ import {
   NAV_ID_OF_VIEW,
   NAV_ITEMS,
   NEEDS_TAGS_NAV_ID,
-  PLAYLISTS_HEADING,
 } from "../constants/layout";
 import { useNavCounts } from "../hooks/useNavCounts";
 import { useUiStore } from "../state/useUiStore";
 
 import { FolderBox } from "./FolderBox";
+import { SidebarPlaylists } from "./SidebarPlaylists";
 
 export function Sidebar() {
   const counts = useNavCounts();
@@ -46,7 +46,7 @@ export function Sidebar() {
           );
         })}
       </ul>
-      <p className="t-label pl-section">{PLAYLISTS_HEADING}</p>
+      <SidebarPlaylists />
       <FolderBox />
       <AboutLine />
     </nav>

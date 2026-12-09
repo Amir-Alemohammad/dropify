@@ -16,19 +16,24 @@ export class UiPrefsCodec {
     };
   }
 
-  /** The artist itself is not remembered, so the Artist view is saved as its parent, Artists. */
+  /** The artist or playlist itself is not remembered, so those views are saved as a parent view. */
   static encode(remembered: RememberedUi): UiPrefs {
     return {
-      last_view: remembered.view === "artist" ? "artists" : remembered.view,
+      last_view: this.encodeView(remembered.view),
       sort_by_view: { ...remembered.sorts } as Record<string, string>,
       scroll_by_view: { ...remembered.scrolls } as Record<string, number>,
     };
   }
 
-  /** A stored Artist view has no artist to show, so it opens the Artists grid like `encode` writes. */
+  /** The Artist view is saved as Artists, and a Playlist view as All tracks (no id is kept). */
+  private static encodeView(view: ViewRoute): ViewRoute {
+    return view === "artist" ? "artists" : view === "playlist" ? DEFAULT_VIEW : view;
+  }
+
+  /** A stored view with no artist or playlist to show opens the view `encode` would have written. */
   private static decodeView(stored: string): ViewRoute {
-    if (stored === "artist") {
-      return "artists";
+    if (stored === "artist" || stored === "playlist") {
+      return this.encodeView(stored);
     }
     return this.isRoute(stored) ? stored : DEFAULT_VIEW;
   }

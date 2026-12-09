@@ -6,7 +6,7 @@ import { MenuFocus } from "../services/library/MenuFocus";
 import type { ContextMenuProps, MenuPosition } from "../types/menu";
 
 /** A popup menu at a point: arrow keys move, Esc closes, focus goes back to the opener. */
-export function ContextMenu({ label, items, origin, onClose }: ContextMenuProps) {
+export function ContextMenu({ label, items = [], children, origin, onClose }: ContextMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState<MenuPosition>({ left: origin.x, top: origin.y });
   const { opener } = origin;
@@ -44,7 +44,8 @@ export function ContextMenu({ label, items, origin, onClose }: ContextMenuProps)
   }, [onClose]);
 
   function onKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
-    if (event.key === "Escape" || event.key === "Tab") {
+    const tabsInside = event.key === "Tab" && children !== undefined;
+    if (event.key === "Escape" || (event.key === "Tab" && !tabsInside)) {
       event.preventDefault();
       // Esc closes the menu only; it must not also clear the selection (window shortcut).
       event.stopPropagation();
@@ -64,6 +65,7 @@ export function ContextMenu({ label, items, origin, onClose }: ContextMenuProps)
       onKeyDown={onKeyDown}
       onContextMenu={(event) => event.preventDefault()}
     >
+      {children}
       {items.map((item) => (
         <button
           key={item.id}
@@ -72,11 +74,14 @@ export function ContextMenu({ label, items, origin, onClose }: ContextMenuProps)
           tabIndex={-1}
           className={item.separatorBefore ? "menu-item has-separator" : "menu-item"}
           aria-disabled={item.disabled || undefined}
+          dir="auto"
           title={item.tooltip}
           onClick={() => {
             if (!item.disabled) {
               item.onSelect();
-              onClose();
+              if (!item.keepOpen) {
+                onClose();
+              }
             }
           }}
         >

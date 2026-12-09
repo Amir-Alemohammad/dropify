@@ -144,4 +144,30 @@ describe("ContextMenu", () => {
 
     expect(fireEvent.contextMenu(menu)).toBe(false);
   });
+
+  it("stays open after an item that keeps it open", () => {
+    const keep = { id: "k", label: "Keep", keepOpen: true, onSelect: vi.fn() };
+    const { onClose } = open([keep]);
+
+    fireEvent.click(screen.getByRole("menuitem", { name: "Keep" }));
+
+    expect(keep.onSelect).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("shows its children instead of items, and lets Tab move inside them", () => {
+    const onClose = vi.fn();
+    render(
+      <ContextMenu label="Ask" origin={{ x: 0, y: 0, opener: null }} onClose={onClose}>
+        <input aria-label="Field" />
+      </ContextMenu>,
+    );
+    const menu = screen.getByRole("menu", { name: "Ask" });
+
+    fireEvent.keyDown(menu, { key: "Tab" });
+
+    expect(screen.getByRole("textbox", { name: "Field" })).toBeTruthy();
+    expect(screen.queryAllByRole("menuitem")).toHaveLength(0);
+    expect(onClose).not.toHaveBeenCalled();
+  });
 });

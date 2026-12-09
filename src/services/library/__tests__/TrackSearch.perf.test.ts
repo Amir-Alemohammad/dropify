@@ -100,7 +100,7 @@ describe("per-keystroke performance (AC-006-7)", () => {
     for (const query of QUERIES) {
       for (let length = 1; length <= query.length; length++) {
         const [, ms] = time(() =>
-          visible.compute(library, "all", null, "title", query.slice(0, length)),
+          visible.compute(library, "all", {}, "title", query.slice(0, length)),
         );
         timings.push(ms);
       }

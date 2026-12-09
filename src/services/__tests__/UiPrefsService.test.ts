@@ -112,6 +112,12 @@ describe("UiPrefsService", () => {
     expect(useUiStore.getState().view).toBe("artists");
   });
 
+  it("opens All tracks for a stored Playlist view, whose id is not kept", async () => {
+    await setup({ ...EMPTY, last_view: "playlist" }).service.start();
+
+    expect(useUiStore.getState().view).toBe("all");
+  });
+
   it("starts on the default view when nothing was saved", async () => {
     await setup().service.start();
 

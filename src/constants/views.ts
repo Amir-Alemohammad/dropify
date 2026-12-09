@@ -15,6 +15,7 @@ export const VIEW_ROUTES: readonly ViewRoute[] = [
   "liked",
   "needsTags",
   "artist",
+  "playlist",
   "artists",
 ];
 

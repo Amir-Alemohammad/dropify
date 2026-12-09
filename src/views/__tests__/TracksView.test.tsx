@@ -13,6 +13,7 @@ import { EMPTY_LABELS, VIEW_LABELS } from "../../constants/labels";
 import { IDLE_PLAYER_STATE } from "../../constants/player";
 import { makeTrack } from "../../services/library/__tests__/trackFixture";
 import { PlayerService } from "../../services/PlayerService";
+import { usePlaylistStore } from "../../state/usePlaylistStore";
 import { useLibraryStore } from "../../state/useLibraryStore";
 import { usePlayerStore } from "../../state/usePlayerStore";
 import { useSelectionStore } from "../../state/useSelectionStore";
@@ -173,5 +174,31 @@ describe("TracksView", () => {
 
     expect(screen.getByText("Bravo")).toBeTruthy();
     expect(useSelectionStore.getState().selection.has(1)).toBe(false);
+  });
+
+  it("shows a playlist by its name, in playlist order, and plays it as that playlist", () => {
+    usePlaylistStore.setState({
+      playlists: [{ id: 4, name: "مسیر", track_ids: [3, 1], position: 0 }],
+    });
+    useUiStore.setState({ view: "playlist", playlistId: 4 });
+    const { container } = render(<TracksView view="playlist" />);
+
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("مسیر");
+    expect(
+      Array.from(container.querySelectorAll("[data-track-id]")).map((row) => row.textContent),
+    ).toEqual([expect.stringContaining("Charlie"), expect.stringContaining("Bravo")]);
+    fireEvent.click(screen.getByText("Bravo"));
+    expect(service.playContext).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: { Playlist: { id: 4 } }, label: "مسیر", track_ids: [3, 1] }),
+      1,
+    );
+  });
+
+  it("falls back to All tracks when the open playlist is gone", () => {
+    usePlaylistStore.setState({ playlists: [] });
+    useUiStore.setState({ view: "playlist", playlistId: 4 });
+    render(<TracksView view="playlist" />);
+
+    expect(useUiStore.getState().view).toBe("all");
   });
 });

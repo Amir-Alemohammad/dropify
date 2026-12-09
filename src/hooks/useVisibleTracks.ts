@@ -6,6 +6,7 @@ import { useUiStore } from "../state/useUiStore";
 import type { Track } from "../types/generated/Track";
 import type { TrackViewId } from "../types/view";
 import { useLibraryTracks } from "./useLibraryTracks";
+import { useOpenPlaylist } from "./useOpenPlaylist";
 
 const visibleTracks = new VisibleTracks();
 
@@ -14,9 +15,10 @@ export function useVisibleTracks(view: TrackViewId): Track[] {
   const library = useLibraryTracks();
   const artist = useUiStore((state) => state.artist);
   const query = useUiStore((state) => state.query);
+  const playlistTrackIds = useOpenPlaylist()?.track_ids;
   const sort = useUiStore((state) => state.sorts[view] ?? SortPolicy.defaultFor(view));
   return useMemo(
-    () => visibleTracks.compute(library, view, artist, sort, query),
-    [library, view, artist, sort, query],
+    () => visibleTracks.compute(library, view, { artist, playlistTrackIds }, sort, query),
+    [library, view, artist, playlistTrackIds, sort, query],
   );
 }

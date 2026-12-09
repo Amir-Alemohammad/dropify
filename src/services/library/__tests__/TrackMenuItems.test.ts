@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { CONTEXT_MENU_LABELS as LABELS, TRACK_ROW_LABELS } from "../../../constants/labels";
+import { CONTEXT_MENU_LABELS as LABELS } from "../../../constants/labels";
 import { TrackMenuItems } from "../TrackMenuItems";
 
 function handlers() {
@@ -12,6 +12,8 @@ function handlers() {
     properties: vi.fn(),
     openArtist: vi.fn(),
     toggleLike: vi.fn(),
+    addToPlaylist: vi.fn(),
+    removeFromPlaylist: vi.fn(),
   };
 }
 
@@ -31,13 +33,45 @@ describe("TrackMenuItems", () => {
     ]);
   });
 
-  it("disables Add to playlist with the playlists tooltip until spec 007", () => {
-    const item = TrackMenuItems.build([7], handlers(), "Example", false).find(
+  it("enables Add to playlist, which opens the picker and keeps the menu open", () => {
+    const given = handlers();
+    const item = TrackMenuItems.build([7, 8], given, null, null).find(
       (i) => i.id === "add-to-playlist",
     );
 
-    expect(item?.disabled).toBe(true);
-    expect(item?.tooltip).toBe(TRACK_ROW_LABELS.arrivesWithPlaylists);
+    item?.onSelect();
+
+    expect(item?.disabled).toBeUndefined();
+    expect(item?.keepOpen).toBe(true);
+    expect(given.addToPlaylist).toHaveBeenCalledTimes(1);
+  });
+
+  it("has no Remove from this playlist outside a playlist view", () => {
+    const labels = TrackMenuItems.build([7], handlers(), null, false).map((item) => item.label);
+
+    expect(labels).not.toContain(LABELS.removeFromPlaylist);
+  });
+
+  it("in a playlist view removes by the track's index among the playlist's present tracks", () => {
+    const given = handlers();
+    const playlist = { id: 5, trackIds: [30, 20, 10] };
+    const items = TrackMenuItems.build([10], given, null, false, playlist);
+
+    items.find((item) => item.label === LABELS.removeFromPlaylist)?.onSelect();
+
+    expect(given.removeFromPlaylist).toHaveBeenCalledWith(5, [2]);
+  });
+
+  it("removes several selected tracks, each by its own index", () => {
+    const given = handlers();
+    const items = TrackMenuItems.build([10, 30], given, null, null, {
+      id: 5,
+      trackIds: [30, 20, 10],
+    });
+
+    items.find((item) => item.id === "remove-from-playlist")?.onSelect();
+
+    expect(given.removeFromPlaylist).toHaveBeenCalledWith(5, [2, 0]);
   });
 
   it("hands the track to each single-track item", () => {

@@ -35,3 +35,59 @@
   border-radius: 0 0 6px 6px;
   padding-top: 10px;
 }
+
+/* Follow-ups opened inside a menu: the playlist name field and the duplicate question (spec 007). */
+.new-playlist {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px;
+}
+
+.new-playlist__row,
+.confirm-inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.new-playlist input {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--fg);
+}
+
+.new-playlist button,
+.confirm-inline button {
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+
+.new-playlist button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.new-playlist__error {
+  margin: 0;
+  color: var(--accent);
+  font-size: 12px;
+}
+
+.confirm-inline {
+  padding: 6px;
+}
+
+.confirm-inline__text {
+  flex: 1;
+}
+
+.confirm-inline__yes {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
