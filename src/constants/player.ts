@@ -1,4 +1,5 @@
 import type { PlayerState } from "../types/generated/PlayerState";
+import type { QueueSnapshot } from "../types/generated/QueueSnapshot";
 
 /** What the player shows before the core reports anything: nothing loaded, stopped. */
 export const IDLE_PLAYER_STATE: PlayerState = {
@@ -33,3 +34,11 @@ export const VOLUME_STEP = 5;
 
 export const VOLUME_MIN = 0;
 export const VOLUME_MAX = 100;
+
+/** What the drawer shows before the first queue snapshot arrives. */
+export const EMPTY_QUEUE_SNAPSHOT: QueueSnapshot = {
+  current: null,
+  up_next: [],
+  then: [],
+  then_total: 0,
+};

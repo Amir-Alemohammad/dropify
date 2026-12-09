@@ -1,57 +1,79 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
-import type { RowReorderBinding, RowReorderOptions, RowReorderProps } from "../types/queue";
+import type {
+  RowDrag,
+  RowHandleProps,
+  RowProps,
+  RowReorderBinding,
+  RowReorderOptions,
+} from "../types/queue";
+
+const ROW_SELECTOR = "[data-row-index]";
 
 /**
- * Reordering for any list of rows: drag a row onto another, or press Alt+Up / Alt+Down on a focused
- * row. It knows nothing about what the rows hold; the caller turns a move into its own command.
+ * Reordering for any vertical list of rows: drag a row's grip with the pointer, or press
+ * Alt+Up / Alt+Down on a focused row. It knows nothing about what the rows hold; the caller
+ * turns a move into its own command. Escape, a cancelled pointer or a lost capture abort a drag.
  */
 export function useRowReorder({
   count,
   onMove,
   describeMove,
+  busy = false,
 }: RowReorderOptions): RowReorderBinding {
-  const [dragFrom, setDragFrom] = useState<number | null>(null);
-  const [dropOn, setDropOn] = useState<number | null>(null);
+  const listRef = useRef<HTMLElement | null>(null);
+  const [drag, setDrag] = useState<RowDrag | null>(null);
   const [announcement, setAnnouncement] = useState("");
 
+  const dragging = drag !== null;
+
+  useEffect(() => {
+    if (!dragging) {
+      return;
+    }
+    function abortOnEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setDrag(null);
+      }
+    }
+    document.addEventListener("keydown", abortOnEscape);
+    return () => document.removeEventListener("keydown", abortOnEscape);
+  }, [dragging]);
+
   function move(from: number, to: number): void {
-    if (from === to || to < 0 || to >= count) {
+    if (busy || from === to || to < 0 || to >= count) {
       return;
     }
     onMove(from, to);
     setAnnouncement(describeMove(from, to));
   }
 
-  function endDrag(): void {
-    setDragFrom(null);
-    setDropOn(null);
+  /** The row under the pointer's height; above or below the list it is the first or last row. */
+  function rowAt(clientY: number): number {
+    const rows = Array.from(listRef.current?.querySelectorAll<HTMLElement>(ROW_SELECTOR) ?? []);
+    const hovered = rows.find((row) => clientY < row.getBoundingClientRect().bottom);
+    return Number((hovered ?? rows[rows.length - 1])?.dataset.rowIndex ?? 0);
   }
 
-  function rowProps(index: number): RowReorderProps {
+  function finishDrag(): void {
+    if (drag) {
+      move(drag.from, drag.over);
+    }
+    setDrag(null);
+  }
+
+  function dropEdge(index: number): "before" | "after" | undefined {
+    if (!drag || drag.over !== index || drag.from === index) {
+      return undefined;
+    }
+    return drag.from > index ? "before" : "after";
+  }
+
+  function rowProps(index: number): RowProps {
     return {
-      draggable: true,
-      "data-dragging": dragFrom === index,
-      "data-drop-target": dragFrom !== null && dropOn === index && dragFrom !== index,
-      onDragStart: (event) => {
-        event.dataTransfer.effectAllowed = "move";
-        setDragFrom(index);
-      },
-      onDragOver: (event) => {
-        if (dragFrom === null) {
-          return;
-        }
-        event.preventDefault();
-        setDropOn(index);
-      },
-      onDrop: (event) => {
-        event.preventDefault();
-        if (dragFrom !== null) {
-          move(dragFrom, index);
-        }
-        endDrag();
-      },
-      onDragEnd: endDrag,
+      "data-row-index": index,
+      "data-dragging": drag?.from === index,
+      "data-drop-edge": dropEdge(index),
       onKeyDown: (event) => {
         if (!event.altKey || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) {
           return;
@@ -62,5 +84,25 @@ export function useRowReorder({
     };
   }
 
-  return { rowProps, announcement };
+  function handleProps(index: number): RowHandleProps {
+    return {
+      onPointerDown: (event) => {
+        if (busy || event.button !== 0) {
+          return;
+        }
+        event.currentTarget.setPointerCapture?.(event.pointerId);
+        setDrag({ from: index, over: index });
+      },
+      onPointerMove: (event) => {
+        if (drag) {
+          setDrag({ from: drag.from, over: rowAt(event.clientY) });
+        }
+      },
+      onPointerUp: finishDrag,
+      onPointerCancel: () => setDrag(null),
+      onLostPointerCapture: () => setDrag(null),
+    };
+  }
+
+  return { listRef, rowProps, handleProps, announcement };
 }

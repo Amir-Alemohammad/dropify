@@ -1,16 +1,21 @@
 import { create } from "zustand";
 
+import { OverlayQuery } from "../services/OverlayQuery";
 import { QueuePreference } from "../services/QueuePreference";
 import type { UiState } from "../types/layout";
 
 export const useUiStore = create<UiState>((set) => {
+  /** Only a wide window remembers the choice; opening or closing the overlay leaves it alone. */
   function setQueueOpen(open: boolean): Partial<UiState> {
-    QueuePreference.save(open);
+    if (!OverlayQuery.matches()) {
+      QueuePreference.save(open);
+    }
     return { queueOpen: open };
   }
 
   return {
-    queueOpen: QueuePreference.load(),
+    // The overlay would cover the list at startup, so it starts closed.
+    queueOpen: QueuePreference.load() && !OverlayQuery.matches(),
     toast: null,
     toggleQueue: () => set((state) => setQueueOpen(!state.queueOpen)),
     closeQueue: () => set(setQueueOpen(false)),

@@ -1,52 +1,121 @@
-import { act, renderHook } from "@testing-library/react";
-import type { DragEvent, KeyboardEvent } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import type { RefObject } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { useRowReorder } from "../useRowReorder";
 
-const setup = (count = 4) => {
-  const onMove = vi.fn();
-  const hook = renderHook(() =>
-    useRowReorder({ count, onMove, describeMove: (from, to) => `${from}>${to}` }),
+const onMove = vi.fn();
+
+function Rows({ count = 4, busy = false }: { count?: number; busy?: boolean }) {
+  const { listRef, rowProps, handleProps, announcement } = useRowReorder({
+    count,
+    busy,
+    onMove,
+    describeMove: (from, to) => `${from}>${to}`,
+  });
+  return (
+    <>
+      <ul ref={listRef as RefObject<HTMLUListElement>}>
+        {Array.from({ length: count }, (_, index) => (
+          <li
+            key={index}
+            tabIndex={0}
+            data-testid={`row-${index}`}
+            ref={(row) => {
+              if (row) {
+                row.getBoundingClientRect = () =>
+                  ({ top: index * 40, bottom: index * 40 + 40 }) as DOMRect;
+              }
+            }}
+            {...rowProps(index)}
+          >
+            <span data-testid={`grip-${index}`} {...handleProps(index)} />
+          </li>
+        ))}
+      </ul>
+      <p role="status">{announcement}</p>
+    </>
   );
-  return { onMove, hook };
+}
+
+const row = (index: number) => screen.getByTestId(`row-${index}`);
+const grip = (index: number) => screen.getByTestId(`grip-${index}`);
+const drag = (from: number, toY: number) => {
+  fireEvent.pointerDown(grip(from), { button: 0, pointerId: 1, clientY: from * 40 + 20 });
+  fireEvent.pointerMove(grip(from), { pointerId: 1, clientY: toY });
 };
-const key = (name: string, altKey = true) =>
-  ({ key: name, altKey, preventDefault: vi.fn() }) as unknown as KeyboardEvent<HTMLElement>;
-const drag = () =>
-  ({ preventDefault: vi.fn(), dataTransfer: {} }) as unknown as DragEvent<HTMLElement>;
 
 describe("useRowReorder", () => {
+  afterEach(() => {
+    cleanup();
+    onMove.mockReset();
+  });
+
   it("maps Alt+ArrowUp on row 2 to move(2, 1) and announces it", () => {
-    const { onMove, hook } = setup();
-    act(() => hook.result.current.rowProps(2).onKeyDown(key("ArrowUp")));
+    render(<Rows />);
+    fireEvent.keyDown(row(2), { key: "ArrowUp", altKey: true });
     expect(onMove).toHaveBeenCalledWith(2, 1);
-    expect(hook.result.current.announcement).toBe("2>1");
+    expect(screen.getByRole("status").textContent).toBe("2>1");
   });
 
   it("maps Alt+ArrowDown on row 1 to move(1, 2)", () => {
-    const { onMove, hook } = setup();
-    act(() => hook.result.current.rowProps(1).onKeyDown(key("ArrowDown")));
+    render(<Rows />);
+    fireEvent.keyDown(row(1), { key: "ArrowDown", altKey: true });
     expect(onMove).toHaveBeenCalledWith(1, 2);
   });
 
   it("ignores moves past either end and keys without Alt", () => {
-    const { onMove, hook } = setup();
-    act(() => hook.result.current.rowProps(0).onKeyDown(key("ArrowUp")));
-    act(() => hook.result.current.rowProps(3).onKeyDown(key("ArrowDown")));
-    act(() => hook.result.current.rowProps(2).onKeyDown(key("ArrowUp", false)));
+    render(<Rows />);
+    fireEvent.keyDown(row(0), { key: "ArrowUp", altKey: true });
+    fireEvent.keyDown(row(3), { key: "ArrowDown", altKey: true });
+    fireEvent.keyDown(row(2), { key: "ArrowUp" });
     expect(onMove).not.toHaveBeenCalled();
   });
 
-  it("maps a drop to move(from, to) and ignores a drop on the same row", () => {
-    const { onMove, hook } = setup();
-    act(() => hook.result.current.rowProps(3).onDragStart(drag()));
-    act(() => hook.result.current.rowProps(0).onDragOver(drag()));
-    act(() => hook.result.current.rowProps(0).onDrop(drag()));
+  it("commits a pointer drag on release at the row under the pointer", () => {
+    render(<Rows />);
+    drag(3, 5);
+    expect(row(3).getAttribute("data-dragging")).toBe("true");
+    expect(row(0).getAttribute("data-drop-edge")).toBe("before");
+    fireEvent.pointerUp(grip(3), { pointerId: 1 });
     expect(onMove).toHaveBeenCalledWith(3, 0);
+    expect(row(0).getAttribute("data-drop-edge")).toBeNull();
+  });
 
-    act(() => hook.result.current.rowProps(1).onDragStart(drag()));
-    act(() => hook.result.current.rowProps(1).onDrop(drag()));
-    expect(onMove).toHaveBeenCalledTimes(1);
+  it("drops below the last row as the last row, with an 'after' edge", () => {
+    render(<Rows />);
+    drag(0, 999);
+    expect(row(3).getAttribute("data-drop-edge")).toBe("after");
+    fireEvent.pointerUp(grip(0), { pointerId: 1 });
+    expect(onMove).toHaveBeenCalledWith(0, 3);
+  });
+
+  it("does not move when released on the row it started from", () => {
+    render(<Rows />);
+    drag(2, 100);
+    fireEvent.pointerUp(grip(2), { pointerId: 1 });
+    expect(onMove).not.toHaveBeenCalled();
+  });
+
+  it("aborts on pointercancel, lost capture and Escape", () => {
+    render(<Rows />);
+    for (const abort of [
+      () => fireEvent.pointerCancel(grip(3)),
+      () => fireEvent.lostPointerCapture(grip(3)),
+      () => fireEvent.keyDown(document, { key: "Escape" }),
+    ]) {
+      drag(3, 5);
+      abort();
+      fireEvent.pointerUp(grip(3), { pointerId: 1 });
+    }
+    expect(onMove).not.toHaveBeenCalled();
+  });
+
+  it("ignores gestures while busy", () => {
+    render(<Rows busy />);
+    fireEvent.keyDown(row(2), { key: "ArrowUp", altKey: true });
+    drag(3, 5);
+    fireEvent.pointerUp(grip(3), { pointerId: 1 });
+    expect(onMove).not.toHaveBeenCalled();
   });
 });

@@ -1,27 +1,63 @@
+import { type RefObject, useEffect, useRef, useState } from "react";
+
 import { IconButton } from "../components/IconButton";
 import { QUEUE_LABELS } from "../constants/labels";
 import { useRowReorder } from "../hooks/useRowReorder";
 import { usePlayerStore } from "../state/usePlayerStore";
 import type { TrackId } from "../types/generated/TrackId";
+import { EntryKeys } from "../utils/EntryKeys";
 import { QueueTrackRow } from "./QueueTrackRow";
 
-/** The tracks the owner added: click to play, × to remove, drag or Alt+Up/Down to reorder. */
+/** The tracks the owner added: click to play, × to remove, drag the grip or Alt+Up/Down to reorder. */
 export function UpNextList({ ids }: { ids: TrackId[] }) {
   const jumpTo = usePlayerStore((state) => state.jumpTo);
   const removeUpNext = usePlayerStore((state) => state.removeUpNext);
   const moveUpNext = usePlayerStore((state) => state.moveUpNext);
-  const { rowProps, announcement } = useRowReorder({
+  const [moving, setMoving] = useState(false);
+  const keys = EntryKeys.forIds(ids);
+  /** The entry that had keyboard focus when it was moved; focus follows it to its new place. */
+  const focusedKey = useRef<string | null>(null);
+
+  const { listRef, rowProps, handleProps, announcement } = useRowReorder({
     count: ids.length,
-    onMove: (from, to) => void moveUpNext(from, to),
+    busy: moving,
+    onMove: (from, to) => void applyMove(from, to),
     describeMove: (from, to) => QUEUE_LABELS.moved(from, to, ids.length),
   });
 
+  async function applyMove(from: number, to: number): Promise<void> {
+    const row = listRef.current?.querySelector(`[data-row-index="${from}"]`);
+    focusedKey.current = row?.contains(document.activeElement) ? keys[from] : null;
+    setMoving(true);
+    try {
+      await moveUpNext(from, to);
+    } finally {
+      setMoving(false);
+    }
+  }
+
+  useEffect(() => {
+    if (focusedKey.current === null) {
+      return;
+    }
+    const row = listRef.current?.querySelector(`[data-row-key="${focusedKey.current}"]`);
+    row?.querySelector<HTMLElement>("button")?.focus();
+    focusedKey.current = null;
+  }, [ids, listRef]);
+
   return (
     <>
-      <ul className="queue-list">
+      <ul className="queue-list" ref={listRef as RefObject<HTMLUListElement>}>
         {ids.map((id, index) => (
-          // The same track can be queued twice, so the position is part of the key.
-          <li key={`${index}-${id}`} className="queue-row" {...rowProps(index)}>
+          <li
+            key={keys[index]}
+            data-row-key={keys[index]}
+            className="queue-row"
+            {...rowProps(index)}
+          >
+            <span className="queue-row__grip" aria-hidden="true" {...handleProps(index)}>
+              ⠿
+            </span>
             <QueueTrackRow
               id={id}
               onPlay={() => void jumpTo(index)}

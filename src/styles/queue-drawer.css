@@ -46,10 +46,6 @@
   opacity: 0.5;
 }
 
-.queue-row[data-drop-target="true"] {
-  box-shadow: 0 -2px 0 var(--accent);
-}
-
 .queue-row__main {
   flex: 1;
   min-width: 0;
@@ -83,4 +79,25 @@
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
+}
+
+.queue-empty {
+  margin: 6px 8px;
+  font-size: 12px;
+}
+
+.queue-row__grip {
+  padding-inline: 6px;
+  color: var(--muted);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.queue-row[data-drop-edge="before"] {
+  box-shadow: 0 -2px 0 var(--accent);
+}
+
+.queue-row[data-drop-edge="after"] {
+  box-shadow: 0 2px 0 var(--accent);
 }

@@ -17,3 +17,6 @@ export const QUEUE_DRAWER_ID = "queue-drawer";
 
 /** At and below this width the queue drawer overlays the list instead of sitting beside it (FR-001-8). */
 export const QUEUE_OVERLAY_QUERY = "(max-width: 1100px)";
+
+/** The parts of the page the overlay drawer covers; they stop taking focus while it is open. */
+export const OVERLAY_BACKGROUND_SELECTOR = ".side, .main";

@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 interface QueueSectionProps {
   heading: string;
   /** A control at the end of the heading line, such as Clear. */
-  action?: ReactNode;
+  action?: ReactNode | false;
   children: ReactNode;
 }
 

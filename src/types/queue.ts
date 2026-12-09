@@ -1,4 +1,4 @@
-import type { DragEvent, KeyboardEvent } from "react";
+import type { KeyboardEvent, PointerEvent, RefObject } from "react";
 
 export interface RowReorderOptions {
   /** How many rows the list has. */
@@ -7,22 +7,39 @@ export interface RowReorderOptions {
   onMove: (from: number, to: number) => void;
   /** The message announced to screen readers after a move. */
   describeMove: (from: number, to: number) => string;
+  /** While true, new gestures are ignored (for example while the last move is still being applied). */
+  busy?: boolean;
 }
 
-/** What a list row spreads on itself to take part in reordering. */
-export interface RowReorderProps {
-  draggable: true;
+/** An unfinished drag: the row being moved and the row it is currently over. */
+export interface RowDrag {
+  from: number;
+  over: number;
+}
+
+/** Spread on the grip a row is dragged by. */
+export interface RowHandleProps {
+  onPointerDown: (event: PointerEvent<HTMLElement>) => void;
+  onPointerMove: (event: PointerEvent<HTMLElement>) => void;
+  onPointerUp: () => void;
+  onPointerCancel: () => void;
+  onLostPointerCapture: () => void;
+}
+
+/** Spread on the row itself. */
+export interface RowProps {
+  "data-row-index": number;
   "data-dragging": boolean;
-  "data-drop-target": boolean;
-  onDragStart: (event: DragEvent<HTMLElement>) => void;
-  onDragOver: (event: DragEvent<HTMLElement>) => void;
-  onDrop: (event: DragEvent<HTMLElement>) => void;
-  onDragEnd: () => void;
+  /** Where the dragged row would land relative to this row, or undefined when it is not the target. */
+  "data-drop-edge": "before" | "after" | undefined;
   onKeyDown: (event: KeyboardEvent<HTMLElement>) => void;
 }
 
 export interface RowReorderBinding {
-  rowProps: (index: number) => RowReorderProps;
-  /** Text for an `aria-live` region; changes after every keyboard or drop move. */
+  /** Ref for the element that holds all the rows; their geometry decides where a drag lands. */
+  listRef: RefObject<HTMLElement | null>;
+  rowProps: (index: number) => RowProps;
+  handleProps: (index: number) => RowHandleProps;
+  /** Text for an `aria-live` region; changes after every keyboard or drag move. */
   announcement: string;
 }

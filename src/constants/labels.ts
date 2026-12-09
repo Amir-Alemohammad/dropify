@@ -50,7 +50,8 @@ export const QUEUE_LABELS = {
   shuffled: "(shuffled)",
   clear: "Clear",
   remove: "Remove from queue",
-  nothingPlaying: "Nothing playing",
+  nextUpEmpty: "Nothing added yet",
+  thenEmpty: "Nothing left in this context",
   unknownTrack: "Unknown track",
   andMore: (count: number) => `and ${count} more`,
   moved: (from: number, to: number, total: number) =>

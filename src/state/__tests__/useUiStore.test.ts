@@ -1,0 +1,56 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { QUEUE_OPEN_STORAGE_KEY } from "../../constants/queue";
+
+const stubNarrow = (narrow: boolean) =>
+  vi.stubGlobal("matchMedia", () => ({
+    matches: narrow,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+
+/** A fresh store, as at app start, with the window narrow or wide. */
+async function startStore(narrow: boolean) {
+  vi.resetModules();
+  stubNarrow(narrow);
+  return (await import("../useUiStore")).useUiStore;
+}
+
+describe("useUiStore queue drawer", () => {
+  beforeEach(() => window.localStorage.clear());
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("remembers the open state in a wide window", async () => {
+    const store = await startStore(false);
+    store.getState().toggleQueue();
+    expect(window.localStorage.getItem(QUEUE_OPEN_STORAGE_KEY)).toBe("1");
+    expect((await startStore(false)).getState().queueOpen).toBe(true);
+  });
+
+  it("starts closed in a narrow window even if remembered open", async () => {
+    window.localStorage.setItem(QUEUE_OPEN_STORAGE_KEY, "1");
+    expect((await startStore(true)).getState().queueOpen).toBe(false);
+  });
+
+  it("does not overwrite the wide preference when the overlay is opened or closed", async () => {
+    window.localStorage.setItem(QUEUE_OPEN_STORAGE_KEY, "1");
+    const store = await startStore(true);
+    store.getState().toggleQueue();
+    expect(store.getState().queueOpen).toBe(true);
+    store.getState().closeQueue();
+    expect(window.localStorage.getItem(QUEUE_OPEN_STORAGE_KEY)).toBe("1");
+  });
+
+  it("survives storage that throws", async () => {
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("denied");
+    });
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("denied");
+    });
+    const store = await startStore(false);
+    expect(() => store.getState().toggleQueue()).not.toThrow();
+    expect(store.getState().queueOpen).toBe(true);
+    vi.restoreAllMocks();
+  });
+});
