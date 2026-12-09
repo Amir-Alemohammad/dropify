@@ -49,7 +49,6 @@ export const PLAYER_LABELS = {
   next: "Next",
   repeat: { Off: "Repeat: off", All: "Repeat: all", One: "Repeat: one" },
   like: "Like",
-  likeSoon: "Likes arrive with playlists",
   allTracks: "All tracks",
   repeatOneMark: "1",
   seek: "Seek",
@@ -107,6 +106,7 @@ export const SORT_LABELS = {
   artist: "Artist A-Z",
   duration: "Longest first",
   playCount: "Most played",
+  liked: "Recently liked",
 } as const;
 
 export const TRACK_ROW_LABELS = {
@@ -171,6 +171,8 @@ export const CONTEXT_MENU_LABELS = {
   playNext: "Play next",
   addToQueue: "Add to queue",
   editTags: "Edit title & artist",
+  like: "Like",
+  unlike: "Unlike",
   addToPlaylist: "Add to playlist",
   showInFolder: "Show in folder",
   properties: "Properties",

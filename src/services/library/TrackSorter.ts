@@ -21,6 +21,8 @@ export class TrackSorter {
         return (a, b) => b.duration_ms - a.duration_ms;
       case "playCount":
         return (a, b) => b.play_count - a.play_count;
+      case "liked":
+        return (a, b) => (b.liked_at ?? 0) - (a.liked_at ?? 0);
     }
   }
 

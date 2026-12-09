@@ -9,6 +9,7 @@ import { formatAddedDate } from "../utils/formatAddedDate";
 import { formatClock } from "../utils/formatClock";
 import { Cover } from "./Cover";
 import { IconButton } from "./IconButton";
+import { LikeButton } from "./LikeButton";
 import { TrackArtistCell } from "./TrackArtistCell";
 import { TrackIndexCell } from "./TrackIndexCell";
 import { TrackTitleCell } from "./TrackTitleCell";
@@ -66,13 +67,7 @@ export const TrackRow = memo(function TrackRow({
       <span className="t-date">{formatAddedDate(track.first_seen_at)}</span>
       <span className="t-dur num">{formatClock(track.duration_ms)}</span>
       <span className="t-acts" onClick={(event) => event.stopPropagation()}>
-        <IconButton
-          icon="heart"
-          label={TRACK_ROW_LABELS.like}
-          className="heart"
-          disabled
-          title={TRACK_ROW_LABELS.arrivesWithPlaylists}
-        />
+        <LikeButton track={track} label={TRACK_ROW_LABELS.like} className="heart" tabIndex={-1} />
         <IconButton
           icon="more"
           label={TRACK_ROW_LABELS.more}

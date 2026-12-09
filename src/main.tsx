@@ -3,6 +3,7 @@ import ReactDOM from "react-dom/client";
 import App from "./App";
 import { useLibraryStore } from "./state/useLibraryStore";
 import { usePlayerStore } from "./state/usePlayerStore";
+import { usePlaylistStore } from "./state/usePlaylistStore";
 import { BrowserTimer } from "./services/BrowserTimer";
 import { TauriUiPrefsStorage } from "./services/TauriUiPrefsStorage";
 import { UiPrefsService } from "./services/UiPrefsService";
@@ -44,6 +45,12 @@ usePlayerStore
   .start()
   .then((stop) => window.addEventListener("pagehide", stop))
   .catch((failure) => console.error("Player could not be loaded.", failure));
+
+usePlaylistStore
+  .getState()
+  .start()
+  .then((stop) => window.addEventListener("pagehide", stop))
+  .catch((failure) => console.error("Playlists could not be loaded.", failure));
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>

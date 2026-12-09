@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../services/PlayerService", () => ({
@@ -12,8 +12,13 @@ vi.mock("../../services/PlayerService", () => ({
   },
 }));
 
+vi.mock("../../services/PlaylistService", () => ({
+  PlaylistService: { toggleLike: vi.fn() },
+}));
+
 import { PLAYER_LABELS } from "../../constants/labels";
 import { PlayerService } from "../../services/PlayerService";
+import { PlaylistService } from "../../services/PlaylistService";
 import { IDLE_PLAYER_STATE } from "../../constants/player";
 import { useLibraryStore } from "../../state/useLibraryStore";
 import { usePlayerStore } from "../../state/usePlayerStore";
@@ -23,9 +28,10 @@ import type { Track } from "../../types/generated/Track";
 import { PlayerBar } from "../PlayerBar";
 
 const service = vi.mocked(PlayerService);
+const playlistService = vi.mocked(PlaylistService);
 
 const track = (id: number, title: string, artist: string | null) =>
-  ({ id, title, artist, cover_path: null }) as Track;
+  ({ id, title, artist, cover_path: null, liked: false, liked_at: null }) as Track;
 
 const playerState = (patch: Partial<PlayerState>): PlayerState => ({
   ...IDLE_PLAYER_STATE,
@@ -60,13 +66,19 @@ describe("PlayerBar", () => {
     expect(screen.getByRole("button", { name: "Pause" })).toBeTruthy();
   });
 
-  it("renders the like heart disabled with its tooltip", () => {
+  it("likes the current track from the heart and reflects the library's like state", () => {
     usePlayerStore.setState({ player: playerState({ current: 1 }) });
     render(<PlayerBar />);
 
     const heart = screen.getByRole("button", { name: PLAYER_LABELS.like });
-    expect(heart.getAttribute("aria-disabled")).toBe("true");
-    expect(heart.getAttribute("title")).toBe(PLAYER_LABELS.likeSoon);
+    expect(heart.getAttribute("aria-pressed")).toBe("false");
+    expect(heart.getAttribute("aria-disabled")).toBeNull();
+    fireEvent.click(heart);
+    expect(playlistService.toggleLike).toHaveBeenCalledWith(1);
+
+    const liked = { ...track(1, "Alpha", "Ann"), liked: true, liked_at: 9 };
+    act(() => useLibraryStore.getState().applyChange({ changed: [liked], removed: [] }));
+    expect(heart.getAttribute("aria-pressed")).toBe("true");
   });
 
   it("starts the whole library from the top when Play is pressed with nothing loaded", () => {

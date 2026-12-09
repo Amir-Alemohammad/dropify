@@ -8,3 +8,4 @@ export const PLAYER_STATE = "player:state";
 export const PLAYER_POSITION = "player:position";
 export const PLAYER_QUEUE = "player:queue";
 export const PLAYER_ERROR = "player:error";
+export const PLAYLISTS_CHANGED = "playlists:changed";

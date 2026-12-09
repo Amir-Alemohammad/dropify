@@ -73,6 +73,15 @@ impl AppBuilder {
                 commands::player::jump_to,
                 commands::player::get_player_state,
                 commands::player::get_queue,
+                commands::playlists::toggle_like,
+                commands::playlists::list_playlists,
+                commands::playlists::create_playlist,
+                commands::playlists::rename_playlist,
+                commands::playlists::delete_playlist,
+                commands::playlists::add_to_playlist,
+                commands::playlists::remove_from_playlist,
+                commands::playlists::move_in_playlist,
+                commands::playlists::move_playlist,
             ])
     }
 

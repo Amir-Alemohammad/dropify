@@ -1,5 +1,5 @@
 import { Cover } from "../components/Cover";
-import { IconButton } from "../components/IconButton";
+import { LikeButton } from "../components/LikeButton";
 import { PLAYER_LABELS } from "../constants/labels";
 import { PlayingSourceNavigator } from "../services/library/PlayingSourceNavigator";
 import { useLibraryStore } from "../state/useLibraryStore";
@@ -41,13 +41,7 @@ export function NowPlaying() {
           />
         )}
       </div>
-      {/* Likes arrive with playlists (R69). */}
-      <IconButton
-        icon="heart"
-        label={PLAYER_LABELS.like}
-        aria-disabled="true"
-        title={PLAYER_LABELS.likeSoon}
-      />
+      <LikeButton track={track} label={PLAYER_LABELS.like} />
     </div>
   );
 }

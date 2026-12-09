@@ -1,5 +1,5 @@
-import { SORT_KEYS } from "../constants/sort";
 import { SORT_LABELS, VIEW_HEADER_LABELS } from "../constants/labels";
+import { SortPolicy } from "../services/library/SortPolicy";
 import { useViewSort } from "../hooks/useViewSort";
 import type { SortSelectProps } from "../types/trackList";
 import type { SortKey } from "../types/view";
@@ -15,7 +15,7 @@ export function SortSelect({ route }: SortSelectProps) {
       value={sort}
       onChange={(event) => setSort(event.target.value as SortKey)}
     >
-      {SORT_KEYS.map((key) => (
+      {SortPolicy.optionsFor(route).map((key) => (
         <option key={key} value={key}>
           {SORT_LABELS[key]}
         </option>

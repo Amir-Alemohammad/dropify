@@ -17,7 +17,7 @@ export type ViewSpec =
   | { id: "artist"; artist: string }
   | { id: "playlist"; trackIds: readonly TrackId[] };
 
-export type SortKey = "added" | "title" | "artist" | "duration" | "playCount";
+export type SortKey = "added" | "title" | "artist" | "duration" | "playCount" | "liked";
 
 /** Milliseconds since the epoch; injected so tests control "now". */
 export type Clock = () => number;

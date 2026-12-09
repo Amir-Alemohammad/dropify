@@ -65,6 +65,19 @@ describe("TracksView", () => {
     expect(start).toBe(3);
   });
 
+  it("opens the Liked view on the most recently liked track and lists only liked tracks", () => {
+    loadLibrary([
+      makeTrack(1, { title: "Bravo", liked: true, liked_at: 10 }),
+      makeTrack(2, { title: "Alpha", liked: false }),
+      makeTrack(3, { title: "Charlie", liked: true, liked_at: 20 }),
+    ]);
+    render(<TracksView view="liked" />);
+
+    fireEvent.click(screen.getByText("Bravo"));
+
+    expect(service.playContext.mock.calls[0][0].track_ids).toEqual([3, 1]);
+  });
+
   it("freezes the searched list into the context", () => {
     useUiStore.setState({ query: "l" });
     render(<TracksView view="all" />);

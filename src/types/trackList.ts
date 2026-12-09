@@ -127,3 +127,11 @@ export interface ViewPlayButtonsProps {
 export interface SortSelectProps {
   route: ViewRoute;
 }
+
+export interface LikeButtonProps {
+  track: Track;
+  /** Accessible name; the pressed state says whether it is liked. */
+  label: string;
+  className?: string;
+  tabIndex?: number;
+}

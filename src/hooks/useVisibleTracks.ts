@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 
-import { DEFAULT_SORT } from "../constants/sort";
+import { SortPolicy } from "../services/library/SortPolicy";
 import { VisibleTracks } from "../services/library/VisibleTracks";
 import { useUiStore } from "../state/useUiStore";
 import type { Track } from "../types/generated/Track";
@@ -14,7 +14,7 @@ export function useVisibleTracks(view: TrackViewId): Track[] {
   const library = useLibraryTracks();
   const artist = useUiStore((state) => state.artist);
   const query = useUiStore((state) => state.query);
-  const sort = useUiStore((state) => state.sorts[view] ?? DEFAULT_SORT);
+  const sort = useUiStore((state) => state.sorts[view] ?? SortPolicy.defaultFor(view));
   return useMemo(
     () => visibleTracks.compute(library, view, artist, sort, query),
     [library, view, artist, sort, query],

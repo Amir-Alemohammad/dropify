@@ -15,6 +15,15 @@ describe("TrackSorter", () => {
     expect(ids(sorter.sort(list, "added"))).toEqual([2, 3, 1]);
   });
 
+  it("liked: most recently liked first", () => {
+    const list = [
+      makeTrack(1, { liked: true, liked_at: 10 }),
+      makeTrack(2, { liked: true, liked_at: 30 }),
+      makeTrack(3, { liked: true, liked_at: 20 }),
+    ];
+    expect(ids(sorter.sort(list, "liked"))).toEqual([2, 3, 1]);
+  });
+
   it("title: natural, case and diacritic blind order", () => {
     const list = [
       makeTrack(1, { title: "Track 10" }),

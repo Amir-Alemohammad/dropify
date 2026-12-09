@@ -43,6 +43,7 @@ export interface TrackMenuHandlers {
   showInFolder: (id: TrackId) => void;
   properties: (id: TrackId) => void;
   openArtist: (artist: string) => void;
+  toggleLike: (id: TrackId) => void;
 }
 
 /** An open track menu: the tracks it acts on, in visible order, and where it is. */
