@@ -31,6 +31,7 @@ mod track;
 mod track_details;
 mod track_id;
 mod track_metadata;
+mod ui_prefs;
 
 pub use app_error_payload::AppErrorPayload;
 pub use audio::DecodedInfo;
@@ -63,3 +64,4 @@ pub use track::Track;
 pub use track_details::TrackDetails;
 pub use track_id::TrackId;
 pub use track_metadata::TrackMetadata;
+pub use ui_prefs::UiPrefs;

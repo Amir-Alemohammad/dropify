@@ -5,7 +5,7 @@ use super::settings_file::SettingsFile;
 use crate::constants::settings::WATCHED_FOLDER_CHANGE_MESSAGE;
 use crate::errors::AppError;
 use crate::paths::AppPaths;
-use crate::types::Settings;
+use crate::types::{Settings, UiPrefs};
 
 /// Holds the current settings in memory and keeps `settings.toml` in step with them.
 #[derive(Debug)]
@@ -42,6 +42,17 @@ impl SettingsStore {
                 WATCHED_FOLDER_CHANGE_MESSAGE.to_owned(),
             ));
         }
+        self.store(&mut current, settings)
+    }
+
+    /// Saves only the UI preferences on top of the latest settings, so the UI never has to
+    /// send (or race with) the rest of them, the watched folder included.
+    pub fn update_ui(&self, ui: UiPrefs) -> Result<Settings, AppError> {
+        let mut current = self.lock();
+        let settings = Settings {
+            ui,
+            ..current.clone()
+        };
         self.store(&mut current, settings)
     }
 

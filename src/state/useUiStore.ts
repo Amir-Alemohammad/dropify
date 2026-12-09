@@ -2,6 +2,7 @@ import { create } from "zustand";
 
 import { OverlayQuery } from "../services/OverlayQuery";
 import { QueuePreference } from "../services/QueuePreference";
+import { DEFAULT_VIEW } from "../constants/views";
 import type { UiState } from "../types/layout";
 
 export const useUiStore = create<UiState>((set) => {
@@ -16,7 +17,7 @@ export const useUiStore = create<UiState>((set) => {
   return {
     // The overlay would cover the list at startup, so it starts closed.
     queueOpen: QueuePreference.load() && !OverlayQuery.matches(),
-    view: "all",
+    view: DEFAULT_VIEW,
     artist: null,
     query: "",
     sorts: {},
@@ -25,6 +26,11 @@ export const useUiStore = create<UiState>((set) => {
     openArtist: (artist) => set({ view: "artist", artist, query: "" }),
     setQuery: (query) => set({ query }),
     setSort: (view, sort) => set((state) => ({ sorts: { ...state.sorts, [view]: sort } })),
+    scrolls: {},
+    setScroll: (view, top) =>
+      set((state) =>
+        state.scrolls[view] === top ? state : { scrolls: { ...state.scrolls, [view]: top } },
+      ),
     toggleQueue: () => set((state) => setQueueOpen(!state.queueOpen)),
     closeQueue: () => set(setQueueOpen(false)),
     showToast: (text) => set((state) => ({ toast: { id: (state.toast?.id ?? 0) + 1, text } })),

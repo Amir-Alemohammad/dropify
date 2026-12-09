@@ -82,3 +82,17 @@ describe("useUiStore views", () => {
     expect(store.getState().sorts).toEqual({ all: "title", recent: "duration" });
   });
 });
+
+describe("useUiStore scroll positions", () => {
+  it("keeps a position per view and ignores a repeated one", async () => {
+    const store = await startStore(false);
+    store.getState().setScroll("all", 120);
+    const before = store.getState().scrolls;
+
+    store.getState().setScroll("all", 120);
+    store.getState().setScroll("recent", 40);
+
+    expect(store.getState().scrolls).toEqual({ all: 120, recent: 40 });
+    expect(before).toEqual({ all: 120 });
+  });
+});

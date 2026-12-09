@@ -7,6 +7,7 @@ vi.mock("../../services/PlayerService", () => ({
 vi.mock("../../services/TagService", () => ({ TagService: { details: vi.fn() } }));
 vi.mock("../../services/LibraryService", () => ({ LibraryService: { showInFolder: vi.fn() } }));
 
+import { SCROLL_SETTLE_MS } from "../../constants/uiPrefs";
 import { VIRTUALIZE_ABOVE } from "../../constants/views";
 import { makeTrack } from "../../services/library/__tests__/trackFixture";
 import { IDLE_PLAYER_STATE } from "../../constants/player";
@@ -327,6 +328,74 @@ describe("TrackList", () => {
 
       new RowShortcuts().playFocusedRow();
       expect(onPlay).toHaveBeenCalledWith(expect.objectContaining({ id: 2 }));
+    });
+  });
+  describe("scroll memory", () => {
+    const wrap = () => document.querySelector(".list-wrap") as HTMLElement;
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      useUiStore.setState({ view: "all", artist: null, scrolls: {} });
+    });
+    afterEach(() => vi.useRealTimers());
+
+    it("puts a plain list back where the view was left", () => {
+      useUiStore.setState({ scrolls: { all: 420 } });
+
+      renderList(50);
+
+      expect(wrap().scrollTop).toBe(420);
+    });
+
+    it("puts a virtual list back where the view was left", () => {
+      stubListSize(800, 600);
+      useUiStore.setState({ scrolls: { all: 40_000 } });
+
+      renderList(VIRTUALIZE_ABOVE + 500);
+
+      expect(wrap().scrollTop).toBe(40_000);
+    });
+
+    it("remembers the scroll position once the list stands still", () => {
+      renderList(50);
+
+      wrap().scrollTop = 300;
+      fireEvent.scroll(wrap());
+      expect(useUiStore.getState().scrolls.all).toBeUndefined();
+      vi.advanceTimersByTime(SCROLL_SETTLE_MS);
+
+      expect(useUiStore.getState().scrolls.all).toBe(300);
+    });
+
+    it("keeps each view's own position", () => {
+      useUiStore.setState({ view: "recent", scrolls: { all: 100, recent: 250 } });
+
+      renderList(50);
+
+      expect(wrap().scrollTop).toBe(250);
+    });
+
+    it("does not remember positions in the Artist view", () => {
+      useUiStore.setState({ view: "artist", artist: "A" });
+      renderList(50);
+
+      wrap().scrollTop = 300;
+      fireEvent.scroll(wrap());
+      vi.advanceTimersByTime(SCROLL_SETTLE_MS);
+
+      expect(useUiStore.getState().scrolls).toEqual({});
+    });
+
+    it("saves a pending position when the list goes away", () => {
+      const { unmount } = render(
+        <TrackList tracks={tracksOf(50)} onPlay={vi.fn()} onOpenArtist={vi.fn()} />,
+      );
+
+      wrap().scrollTop = 180;
+      fireEvent.scroll(wrap());
+      unmount();
+
+      expect(useUiStore.getState().scrolls.all).toBe(180);
     });
   });
 });

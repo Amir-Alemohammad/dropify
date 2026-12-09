@@ -3,7 +3,7 @@ use tauri::State;
 use crate::app::AppState;
 use crate::constants::events::SETTINGS_CHANGED;
 use crate::errors::AppError;
-use crate::types::Settings;
+use crate::types::{Settings, UiPrefs};
 
 #[tauri::command(rename_all = "snake_case")]
 pub fn get_settings(state: State<'_, AppState>) -> Result<Settings, AppError> {
@@ -17,6 +17,14 @@ pub fn update_settings(
     settings: Settings,
 ) -> Result<Settings, AppError> {
     let saved = state.settings.update_same_folder(settings)?;
+    state.events.emit(SETTINGS_CHANGED, &saved);
+    Ok(saved)
+}
+
+/// Saves the UI preferences (last view, sort and scroll per view) and nothing else.
+#[tauri::command(rename_all = "snake_case")]
+pub fn update_ui_prefs(state: State<'_, AppState>, ui: UiPrefs) -> Result<Settings, AppError> {
+    let saved = state.settings.update_ui(ui)?;
     state.events.emit(SETTINGS_CHANGED, &saved);
     Ok(saved)
 }

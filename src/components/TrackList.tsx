@@ -2,10 +2,12 @@ import { useCallback, useEffect, useMemo, useRef } from "react";
 
 import { TRACK_LIST_LABELS } from "../constants/labels";
 import { VIRTUALIZE_ABOVE } from "../constants/views";
+import { useScrollMemory } from "../hooks/useScrollMemory";
 import { useRowNavigation } from "../hooks/useRowNavigation";
 import { useTrackMenu } from "../hooks/useTrackMenu";
 import { usePlayerStore } from "../state/usePlayerStore";
 import { useSelectionStore } from "../state/useSelectionStore";
+import { useUiStore } from "../state/useUiStore";
 import type { RenderRow, RowActions, TrackListProps } from "../types/trackList";
 import { TrackListHead } from "./TrackListHead";
 import { TrackMenuHost } from "./TrackMenuHost";
@@ -19,6 +21,8 @@ export function TrackList({ tracks, onPlay, onOpenArtist }: TrackListProps) {
   const currentId = usePlayerStore((state) => state.player.current);
   const playing = usePlayerStore((state) => state.player.playing);
   const selection = useSelectionStore((state) => state.selection);
+  const view = useUiStore((state) => state.view);
+  useScrollMemory(scrollRef, view);
 
   const order = useMemo(() => tracks.map((track) => track.id), [tracks]);
   const navigation = useRowNavigation(order);

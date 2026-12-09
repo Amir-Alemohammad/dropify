@@ -4,7 +4,9 @@ use common::TempHome;
 use dropify_lib::errors::AppError;
 use dropify_lib::paths::AppPaths;
 use dropify_lib::settings::SettingsStore;
-use dropify_lib::types::{Settings, ThemeChoice};
+use std::collections::HashMap;
+
+use dropify_lib::types::{Settings, ThemeChoice, UiPrefs};
 
 fn paths_in(home: &TempHome) -> AppPaths {
     let paths = AppPaths::with_root(home.path());
@@ -142,4 +144,48 @@ fn update_same_folder_accepts_the_same_folder_spelled_with_a_trailing_slash() {
     });
 
     assert!(saved.is_ok(), "{saved:?}");
+}
+
+#[test]
+fn file_without_ui_loads_the_default_ui_prefs() {
+    let home = TempHome::new();
+    let paths = paths_in(&home);
+    std::fs::write(
+        paths.config_dir().join("settings.toml"),
+        "watched_folder = \"/music\"\n",
+    )
+    .expect("write older settings");
+
+    let settings = SettingsStore::load(&paths).get();
+
+    assert_eq!(settings.ui, UiPrefs::default());
+    assert_eq!(settings.ui.last_view, "");
+    assert!(settings.ui.sort_by_view.is_empty());
+    assert!(settings.ui.scroll_by_view.is_empty());
+}
+
+fn sample_ui() -> UiPrefs {
+    UiPrefs {
+        last_view: "recent".to_owned(),
+        sort_by_view: HashMap::from([("all".to_owned(), "title".to_owned())]),
+        scroll_by_view: HashMap::from([("all".to_owned(), 640)]),
+    }
+}
+
+#[test]
+fn update_ui_saves_only_the_ui_prefs_and_survives_a_reload() {
+    let home = TempHome::new();
+    let paths = paths_in(&home);
+    let store = SettingsStore::load(&paths);
+    let mut themed = store.get();
+    themed.theme = ThemeChoice::Dark;
+    themed.watched_folder = "/music/inbox".to_owned();
+    store.update(themed.clone()).unwrap();
+
+    let saved = store.update_ui(sample_ui()).unwrap();
+
+    assert_eq!(saved.ui, sample_ui());
+    assert_eq!(saved.theme, ThemeChoice::Dark);
+    assert_eq!(saved.watched_folder, "/music/inbox");
+    assert_eq!(SettingsStore::load(&paths).get(), saved);
 }

@@ -3,6 +3,9 @@ import ReactDOM from "react-dom/client";
 import App from "./App";
 import { useLibraryStore } from "./state/useLibraryStore";
 import { usePlayerStore } from "./state/usePlayerStore";
+import { BrowserTimer } from "./services/BrowserTimer";
+import { TauriUiPrefsStorage } from "./services/TauriUiPrefsStorage";
+import { UiPrefsService } from "./services/UiPrefsService";
 import { TauriThemeSource } from "./services/TauriThemeSource";
 import { ThemeController } from "./services/ThemeController";
 import "./styles/fonts.css";
@@ -31,6 +34,10 @@ useLibraryStore
   .start()
   .then((stop) => window.addEventListener("pagehide", stop))
   .catch((failure) => console.error("Library could not be loaded.", failure));
+
+new UiPrefsService(new TauriUiPrefsStorage(), new BrowserTimer(), window)
+  .start()
+  .catch((failure) => console.error("View settings could not be restored.", failure));
 
 usePlayerStore
   .getState()

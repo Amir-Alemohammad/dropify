@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use super::ThemeChoice;
+use super::{ThemeChoice, UiPrefs};
 use crate::constants::paths::DEFAULT_WATCHED_SUBPATH;
 use crate::paths::AppPaths;
 
@@ -17,6 +17,7 @@ pub struct Settings {
     pub notify_now_playing: bool,
     pub show_tray_icon: bool,
     pub inhibit_suspend: bool,
+    pub ui: UiPrefs,
 }
 
 impl Default for Settings {
@@ -34,6 +35,7 @@ impl Default for Settings {
             notify_now_playing: false,
             show_tray_icon: true,
             inhibit_suspend: true,
+            ui: UiPrefs::default(),
         }
     }
 }

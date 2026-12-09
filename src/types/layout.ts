@@ -21,6 +21,9 @@ export interface UiState {
   openArtist: (artist: string) => void;
   setQuery: (query: string) => void;
   setSort: (view: ViewRoute, sort: SortKey) => void;
+  /** How far each list was scrolled, in px; a view with no entry starts at the top. */
+  scrolls: Partial<Record<ViewRoute, number>>;
+  setScroll: (view: ViewRoute, top: number) => void;
   /** The visible toast, or null. */
   toast: ToastMessage | null;
   toggleQueue: () => void;
