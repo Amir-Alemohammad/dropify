@@ -6,13 +6,16 @@ use dropify_lib::db::{Database, Migrator};
 use dropify_lib::errors::AppError;
 use rusqlite::Connection;
 
-const TABLES: [&str; 6] = [
+const TABLES: [&str; 9] = [
     "tracks",
     "overrides",
     "scans",
     "schema_migrations",
     "plays",
     "player_state",
+    "playlists",
+    "playlist_items",
+    "likes",
 ];
 
 fn latest() -> u32 {
