@@ -189,3 +189,35 @@ fn update_ui_saves_only_the_ui_prefs_and_survives_a_reload() {
     assert_eq!(saved.watched_folder, "/music/inbox");
     assert_eq!(SettingsStore::load(&paths).get(), saved);
 }
+
+#[test]
+fn update_same_folder_keeps_the_stored_ui_prefs_whatever_the_caller_sends() {
+    let home = TempHome::new();
+    let store = SettingsStore::load(&paths_in(&home));
+    let stale_snapshot = store.get();
+    store.update_ui(sample_ui()).unwrap();
+
+    let saved = store
+        .update_same_folder(Settings {
+            theme: ThemeChoice::Dark,
+            ..stale_snapshot
+        })
+        .unwrap();
+
+    assert_eq!(saved.theme, ThemeChoice::Dark);
+    assert_eq!(saved.ui, sample_ui());
+}
+
+#[test]
+fn update_folder_changes_only_the_watched_folder() {
+    let home = TempHome::new();
+    let paths = paths_in(&home);
+    let store = SettingsStore::load(&paths);
+    store.update_ui(sample_ui()).unwrap();
+
+    let saved = store.update_folder("/music/inbox").unwrap();
+
+    assert_eq!(saved.watched_folder, "/music/inbox");
+    assert_eq!(saved.ui, sample_ui());
+    assert_eq!(SettingsStore::load(&paths).get(), saved);
+}

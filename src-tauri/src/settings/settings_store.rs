@@ -34,6 +34,8 @@ impl SettingsStore {
 
     /// Like [`Self::update`], but refuses a different watched folder (checked under the same
     /// lock, so a folder switch cannot slip in between). Only `choose_folder` switches it.
+    /// The stored `ui` is kept whatever `settings.ui` holds: it changes only through
+    /// [`Self::update_ui`], so a caller with an old snapshot cannot reset it.
     pub fn update_same_folder(&self, settings: Settings) -> Result<Settings, AppError> {
         Self::validate(&settings)?;
         let mut current = self.lock();
@@ -42,6 +44,22 @@ impl SettingsStore {
                 WATCHED_FOLDER_CHANGE_MESSAGE.to_owned(),
             ));
         }
+        let settings = Settings {
+            ui: current.ui.clone(),
+            ..settings
+        };
+        self.store(&mut current, settings)
+    }
+
+    /// Saves only the watched folder on top of the latest settings, under one lock, so a
+    /// UI-prefs save landing at the same time is not lost.
+    pub fn update_folder(&self, path: &str) -> Result<Settings, AppError> {
+        let mut current = self.lock();
+        let settings = Settings {
+            watched_folder: path.to_owned(),
+            ..current.clone()
+        };
+        Self::validate(&settings)?;
         self.store(&mut current, settings)
     }
 

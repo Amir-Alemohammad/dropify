@@ -144,7 +144,7 @@ All commands use `#[tauri::command(rename_all = "snake_case")]`. UI services pas
 | Command | Args | Returns | Spec |
 |---|---|---|---|
 | `app_version` | — | `String` | 000 |
-| `get_settings` / `update_settings` | — / `Settings` | `Settings` (`update_settings` refuses a different `watched_folder` with `invalid_input`: only `choose_folder` switches it, through the scan gate, R33) | 000, 009 |
+| `get_settings` / `update_settings` | — / `Settings` | `Settings` (`update_settings` refuses a different `watched_folder` with `invalid_input`: only `choose_folder` switches it, through the scan gate, R33; it also keeps the stored `ui`, which only `update_ui_prefs` changes) | 000, 009 |
 | `get_folder_status` | — | `FolderStatus` | 002 |
 | `choose_folder` | `path: String` | `FolderStatus` | 002 |
 | `rescan` | — | `ScanReport` | 002 |
@@ -153,6 +153,7 @@ All commands use `#[tauri::command(rename_all = "snake_case")]`. UI services pas
 | `save_tag_edit` | `TagEdit` | `Track` | 003 |
 | `reset_tag_edit` | `id` | `Track` | 003 |
 | `show_in_folder` | `id` | `()` | 006 |
+| `update_ui_prefs` | `ui: UiPrefs` | `Settings` | 006 |
 | `play_context` | `PlayContext`, `start: TrackId` | `PlayerState` | 005 |
 | `toggle_play` `play` `pause` `next` `previous` | — | `PlayerState` | 005 |
 | `seek` | `position_ms` | `PlayerState` | 005 |

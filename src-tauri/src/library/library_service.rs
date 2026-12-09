@@ -160,10 +160,7 @@ impl LibraryService {
         if Path::new(&current.watched_folder) == Path::new(path) {
             return Ok(false);
         }
-        let saved = self.settings.update(crate::types::Settings {
-            watched_folder: path.to_owned(),
-            ..current
-        })?;
+        let saved = self.settings.update_folder(path)?;
         self.events.emit(SETTINGS_CHANGED, &saved);
         Ok(true)
     }

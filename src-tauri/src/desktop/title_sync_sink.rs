@@ -23,7 +23,7 @@ pub struct TitleSyncSink {
     inner: Arc<dyn EventSink>,
     target: Arc<dyn TitleTarget>,
     /// Set by [`Self::bind`]: the library does not exist yet when the sink is created.
-    states: OnceLock<Mutex<Sender<TitleEvent>>>,
+    events: OnceLock<Mutex<Sender<TitleEvent>>>,
 }
 
 impl TitleSyncSink {
@@ -31,7 +31,7 @@ impl TitleSyncSink {
         Self {
             inner,
             target,
-            states: OnceLock::new(),
+            events: OnceLock::new(),
         }
     }
 
@@ -51,7 +51,7 @@ impl TitleSyncSink {
             });
         match spawned {
             Ok(_) => {
-                let _ = self.states.set(Mutex::new(sender));
+                let _ = self.events.set(Mutex::new(sender));
             }
             Err(error) => warn!(%error, "cannot start the window title thread"),
         }
@@ -72,7 +72,7 @@ impl TitleSyncSink {
     }
 
     fn queue(&self, event: TitleEvent) {
-        if let Some(events) = self.states.get() {
+        if let Some(events) = self.events.get() {
             let sender = events.lock().unwrap_or_else(|p| p.into_inner());
             let _ = sender.send(event);
         }
@@ -81,7 +81,7 @@ impl TitleSyncSink {
 
 impl EventSink for TitleSyncSink {
     fn send(&self, name: &str, payload: Value) -> Result<(), String> {
-        if self.states.get().is_some() {
+        if self.events.get().is_some() {
             match name {
                 PLAYER_STATE => self.follow_player(&payload),
                 LIBRARY_CHANGED => self.follow_library(&payload),

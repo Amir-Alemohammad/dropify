@@ -1,5 +1,7 @@
 use std::sync::Arc;
 
+use tracing::warn;
+
 use super::{KnownArtistsSync, OverrideRepository, ScanGate, TrackCatalog, TrackFileWriter};
 use crate::constants::events::LIBRARY_CHANGED;
 use crate::errors::AppError;
@@ -48,6 +50,10 @@ impl TrackEditor {
             let (title, artist) = (Self::filled(&edit.title), Self::filled(&edit.artist));
             self.overrides.upsert(edit.track_id, title, artist)?;
             let written = self.write_if_asked(edit);
+            if let Err(error) = &written {
+                // The reason only; never the file's contents or the typed values.
+                warn!(track_id = edit.track_id.0, %error, "writing the tags into the file failed");
+            }
             let track = self.publish(edit.track_id)?;
             written.map(|()| track)
         })
