@@ -7,6 +7,15 @@ import type { TrackId } from "./TrackId";
  */
 export type TagEdit = { track_id: TrackId, title: string | null, artist: string | null, 
 /**
- * Also write the values into the file's tags (not acted on until the tag writer exists).
+ * Also write `file_title` and `file_artist` into the file's tags.
  */
-write_to_file: boolean, };
+write_to_file: boolean, 
+/**
+ * The title as the editor shows it (guessed values included); written into the file
+ * when `write_to_file` is set. Not an override. Blank or missing leaves the file's title.
+ */
+file_title: string | null, 
+/**
+ * The artist as the editor shows it; the same rules as `file_title`.
+ */
+file_artist: string | null, };

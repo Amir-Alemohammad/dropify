@@ -161,6 +161,8 @@ impl Harness {
             title: Some("Song".to_owned()),
             artist: Some("Singer".to_owned()),
             write_to_file: true,
+            file_title: Some("Song".to_owned()),
+            file_artist: Some("Singer".to_owned()),
         })
     }
 
@@ -183,6 +185,8 @@ impl Harness {
                 title: title.map(str::to_owned),
                 artist: artist.map(str::to_owned),
                 write_to_file: false,
+                file_title: None,
+                file_artist: None,
             })
             .unwrap()
     }
@@ -333,6 +337,31 @@ fn saving_with_write_to_file_writes_the_tags_and_a_rescan_sees_no_change() {
     let report = h.service.rescan().unwrap();
     assert_eq!((report.added, report.updated, report.restored), (0, 0, 0));
     assert_eq!(h.service.list_tracks().unwrap(), vec![saved]);
+}
+
+#[test]
+fn an_untouched_displayed_artist_is_written_into_the_file_but_never_becomes_an_override() {
+    let h = Harness::new();
+    let (track, path) = h.scanned_copy("tone-cbr.mp3");
+
+    h.service
+        .save_tag_edit(TagEdit {
+            track_id: track.id,
+            title: Some("New title".to_owned()),
+            artist: None,
+            write_to_file: true,
+            file_title: Some("New title".to_owned()),
+            file_artist: Some("Guessed Singer".to_owned()),
+        })
+        .unwrap();
+
+    let tagged = lofty::read_from_path(&path).unwrap();
+    let tag = tagged.primary_tag().unwrap();
+    assert_eq!(tag.title().as_deref(), Some("New title"));
+    assert_eq!(tag.artist().as_deref(), Some("Guessed Singer"));
+    let details = h.service.track_details(track.id).unwrap();
+    assert_eq!(details.override_title.as_deref(), Some("New title"));
+    assert_eq!(details.override_artist, None);
 }
 
 #[test]
@@ -497,6 +526,8 @@ fn a_rescan_asked_for_during_a_file_write_waits_for_it_and_keeps_the_edit() {
             title: Some("Song".to_owned()),
             artist: Some("Singer".to_owned()),
             write_to_file: true,
+            file_title: Some("Song".to_owned()),
+            file_artist: Some("Singer".to_owned()),
         })
     });
     started.recv_timeout(WAIT).unwrap();

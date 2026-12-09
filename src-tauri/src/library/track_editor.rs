@@ -47,7 +47,7 @@ impl TrackEditor {
             self.catalog.ensure_present(edit.track_id)?;
             let (title, artist) = (Self::filled(&edit.title), Self::filled(&edit.artist));
             self.overrides.upsert(edit.track_id, title, artist)?;
-            let written = self.write_if_asked(edit, title, artist);
+            let written = self.write_if_asked(edit);
             let track = self.publish(edit.track_id)?;
             written.map(|()| track)
         })
@@ -62,15 +62,13 @@ impl TrackEditor {
         })
     }
 
-    fn write_if_asked(
-        &self,
-        edit: &TagEdit,
-        title: Option<&str>,
-        artist: Option<&str>,
-    ) -> Result<(), AppError> {
+    /// The file gets the displayed values, not the overrides: a guessed field the user left
+    /// alone is written too, while it never becomes an override.
+    fn write_if_asked(&self, edit: &TagEdit) -> Result<(), AppError> {
         if !edit.write_to_file {
             return Ok(());
         }
+        let (title, artist) = (Self::filled(&edit.file_title), Self::filled(&edit.file_artist));
         self.file_writer.write(edit.track_id, title, artist)
     }
 

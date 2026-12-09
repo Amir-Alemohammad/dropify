@@ -92,6 +92,8 @@ describe("TagEditorDialog", () => {
       title: "New",
       artist: null,
       write_to_file: false,
+      file_title: "New",
+      file_artist: "Mehdi",
     });
   });
 
@@ -235,10 +237,53 @@ describe("TagEditorDialog", () => {
     expect(vi.mocked(TagService.save).mock.calls[0][0].artist).toBe("Mehdi");
   });
 
-  it("stays open with a notice when the box is ticked and nothing changed", async () => {
+  it("writes the displayed values into the file, guesses included, but overrides only the changed field", async () => {
+    vi.mocked(TagService.details).mockResolvedValue({
+      ...details("Tags"),
+      track: { ...track(7, "Guessed Singer"), artist_source: "Guess" },
+    });
+    vi.mocked(TagService.save).mockResolvedValue(track(7, "Guessed Singer"));
     const onClose = await open();
 
     fireEvent.click(screen.getByLabelText("Also save into the file"));
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "New" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(TagService.save).toHaveBeenCalledWith({
+      track_id: 7,
+      title: "New",
+      artist: null,
+      write_to_file: true,
+      file_title: "New",
+      file_artist: "Guessed Singer",
+    });
+  });
+
+  it("writes the displayed values when the box is ticked and nothing changed", async () => {
+    vi.mocked(TagService.save).mockResolvedValue(track(7, "Mehdi"));
+    const onClose = await open();
+
+    fireEvent.click(screen.getByLabelText("Also save into the file"));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(TagService.save).toHaveBeenCalledWith({
+      track_id: 7,
+      title: null,
+      artist: null,
+      write_to_file: true,
+      file_title: "Song",
+      file_artist: "Mehdi",
+    });
+  });
+
+  it("stays open with a notice when the box is ticked and both fields are blank", async () => {
+    const onClose = await open();
+
+    fireEvent.click(screen.getByLabelText("Also save into the file"));
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: " " } });
+    fireEvent.change(screen.getByLabelText("Artist"), { target: { value: "" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
     expect((await screen.findByRole("alert")).textContent).toBe(

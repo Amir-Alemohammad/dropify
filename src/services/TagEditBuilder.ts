@@ -6,6 +6,7 @@ import type { TagFields } from "../types/tags";
  * Turns what the user typed into a `TagEdit`. The form is prefilled with the displayed values,
  * so only a changed field becomes an override; an untouched field keeps its existing override
  * (or none), which keeps tag, guess and file-name values from being frozen as overrides.
+ * The file write is the exception: it carries both displayed values, guesses included.
  */
 export class TagEditBuilder {
   /** The displayed title and artist, as the form starts. */
@@ -28,12 +29,14 @@ export class TagEditBuilder {
       title: TagEditBuilder.field(fields.title, initial.title, details.override_title),
       artist: TagEditBuilder.field(fields.artist, initial.artist, details.override_artist),
       write_to_file: writeToFile,
+      file_title: TagEditBuilder.blankToNull(fields.title),
+      file_artist: TagEditBuilder.blankToNull(fields.artist),
     };
   }
 
-  /** True when the edit carries no title and no artist, so there is nothing to write into a file. */
-  static hasNoFields(edit: TagEdit): boolean {
-    return edit.title === null && edit.artist === null;
+  /** True when both displayed values are blank, so there is nothing to write into a file. */
+  static hasNoFileValues(edit: TagEdit): boolean {
+    return edit.file_title === null && edit.file_artist === null;
   }
 
   private static same(typed: string, initial: string): boolean {

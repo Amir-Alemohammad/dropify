@@ -96,7 +96,7 @@ pub struct ScanReport { pub added: u32, pub updated: u32, pub missing: u32, pub 
 
 pub struct FolderStatus { pub path: String, pub exists: bool, pub watching: bool, pub watch_error: Option<String>, pub counts_by_format: Vec<(AudioFormat, u32)>, pub last_scan_at: Option<i64> }
 
-pub struct TagEdit { pub track_id: TrackId, pub title: Option<String>, pub artist: Option<String>, pub write_to_file: bool }
+pub struct TagEdit { pub track_id: TrackId, pub title: Option<String>, pub artist: Option<String>, pub write_to_file: bool, pub file_title: Option<String>, pub file_artist: Option<String> }  // file_* = displayed values written into the file
 
 pub enum ThemeChoice { System, Light, Dark }
 

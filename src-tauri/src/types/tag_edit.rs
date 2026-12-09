@@ -11,6 +11,13 @@ pub struct TagEdit {
     pub track_id: TrackId,
     pub title: Option<String>,
     pub artist: Option<String>,
-    /// Also write the values into the file's tags (not acted on until the tag writer exists).
+    /// Also write `file_title` and `file_artist` into the file's tags.
     pub write_to_file: bool,
+    /// The title as the editor shows it (guessed values included); written into the file
+    /// when `write_to_file` is set. Not an override. Blank or missing leaves the file's title.
+    #[serde(default)]
+    pub file_title: Option<String>,
+    /// The artist as the editor shows it; the same rules as `file_title`.
+    #[serde(default)]
+    pub file_artist: Option<String>,
 }

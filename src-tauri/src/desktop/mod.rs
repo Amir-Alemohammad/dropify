@@ -3,6 +3,7 @@
 mod command_runner;
 mod file_manager;
 mod file_uri;
+mod title_event;
 mod title_sync_sink;
 mod title_target;
 mod title_updater;

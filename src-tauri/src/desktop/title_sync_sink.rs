@@ -5,13 +5,15 @@ use std::thread;
 use serde_json::Value;
 use tracing::warn;
 
+use super::title_event::TitleEvent;
 use super::{TitleTarget, TitleUpdater, TrackLookup};
-use crate::constants::events::PLAYER_STATE;
+use crate::constants::events::{LIBRARY_CHANGED, PLAYER_STATE};
 use crate::constants::threads::WINDOW_TITLE_THREAD_NAME;
 use crate::events::EventSink;
-use crate::types::PlayerState;
+use crate::types::{LibraryChanged, PlayerState};
 
-/// An event sink that also keeps the window title in step with `player:state`. The core
+/// An event sink that also keeps the window title in step with `player:state` and with
+/// `library:changed` (a tag edit of the playing track). The core
 /// drives the title, so it follows the track with no WebView (spec 009).
 ///
 /// The event goes on first. The title is set on its own thread, so the player's listener
@@ -21,7 +23,7 @@ pub struct TitleSyncSink {
     inner: Arc<dyn EventSink>,
     target: Arc<dyn TitleTarget>,
     /// Set by [`Self::bind`]: the library does not exist yet when the sink is created.
-    states: OnceLock<Mutex<Sender<PlayerState>>>,
+    states: OnceLock<Mutex<Sender<TitleEvent>>>,
 }
 
 impl TitleSyncSink {
@@ -36,12 +38,15 @@ impl TitleSyncSink {
     /// Starts following the player once tracks can be looked up. Binding twice keeps the first.
     pub fn bind(&self, tracks: Arc<dyn TrackLookup>) {
         let updater = TitleUpdater::new(tracks, self.target.clone());
-        let (sender, receiver) = mpsc::channel::<PlayerState>();
+        let (sender, receiver) = mpsc::channel::<TitleEvent>();
         let spawned = thread::Builder::new()
             .name(WINDOW_TITLE_THREAD_NAME.to_owned())
             .spawn(move || {
-                for state in receiver {
-                    updater.apply(&state);
+                for event in receiver {
+                    match event {
+                        TitleEvent::Player(state) => updater.apply(&state),
+                        TitleEvent::Library(change) => updater.library_changed(&change),
+                    }
                 }
             });
         match spawned {
@@ -52,24 +57,36 @@ impl TitleSyncSink {
         }
     }
 
-    fn follow(&self, payload: &Value) {
-        let Some(states) = self.states.get() else {
-            return;
-        };
+    fn follow_player(&self, payload: &Value) {
         match serde_json::from_value::<PlayerState>(payload.clone()) {
-            Ok(state) => {
-                let sender = states.lock().unwrap_or_else(|p| p.into_inner());
-                let _ = sender.send(state);
-            }
+            Ok(state) => self.queue(TitleEvent::Player(state)),
             Err(error) => warn!(%error, "cannot read the player state for the window title"),
+        }
+    }
+
+    fn follow_library(&self, payload: &Value) {
+        match serde_json::from_value::<LibraryChanged>(payload.clone()) {
+            Ok(change) => self.queue(TitleEvent::Library(change)),
+            Err(error) => warn!(%error, "cannot read the library change for the window title"),
+        }
+    }
+
+    fn queue(&self, event: TitleEvent) {
+        if let Some(events) = self.states.get() {
+            let sender = events.lock().unwrap_or_else(|p| p.into_inner());
+            let _ = sender.send(event);
         }
     }
 }
 
 impl EventSink for TitleSyncSink {
     fn send(&self, name: &str, payload: Value) -> Result<(), String> {
-        if name == PLAYER_STATE {
-            self.follow(&payload);
+        if self.states.get().is_some() {
+            match name {
+                PLAYER_STATE => self.follow_player(&payload),
+                LIBRARY_CHANGED => self.follow_library(&payload),
+                _ => {}
+            }
         }
         self.inner.send(name, payload)
     }
