@@ -27,3 +27,13 @@ pub const EARLY_END_TOLERANCE_MS: u64 = 1_000;
 pub const SEEK_REFERENCE_PACKETS: usize = 4;
 /// Tracks of the rest of the context that a queue snapshot lists by default.
 pub const QUEUE_SNAPSHOT_THEN_LIMIT: usize = 200;
+/// Bytes read from the end of an MP3 beyond its last whole frame to find a frame cut short.
+/// Larger than any MPEG audio frame.
+pub const MP3_TAIL_SCAN_BYTES: usize = 8 * 1024;
+/// Highest volume level; levels run from 0 (silent) to this.
+pub const VOLUME_LEVEL_MAX: f32 = 100.0;
+/// Ratio between full amplitude and the amplitude one step above silence on the volume curve
+/// (100 = 40 dB of range): `amp = (range^(level/max) - 1) / (range - 1)`.
+pub const VOLUME_CURVE_RANGE: f32 = 100.0;
+/// Sample level at or below which the silent test output counts a frame as silence.
+pub const SILENCE_SAMPLE_LEVEL: f32 = 1e-4;

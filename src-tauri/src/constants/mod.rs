@@ -12,4 +12,5 @@ pub mod settings;
 pub mod tag_writing;
 pub mod text_normalization;
 pub mod text_repair;
+pub mod threads;
 pub mod timing;

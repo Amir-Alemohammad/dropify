@@ -1,5 +1,7 @@
 mod common;
 
+use std::path::Path;
+
 use common::fixture;
 use dropify_lib::errors::AppError;
 use dropify_lib::player::TrackDecoder;
@@ -96,7 +98,11 @@ fn truncated_file_fails_with_decode_failed() {
 
 /// The error `open` returns, or the failure the source records when the stream ends early.
 fn decode_to_end_error(name: &str) -> Option<AppError> {
-    match TrackDecoder::open(&fixture(name)) {
+    decode_path_to_end_error(&fixture(name))
+}
+
+fn decode_path_to_end_error(path: &Path) -> Option<AppError> {
+    match TrackDecoder::open(path) {
         Err(error) => Some(error),
         Ok(mut decoder) => {
             let failure = decoder.failure_slot();
@@ -104,6 +110,22 @@ fn decode_to_end_error(name: &str) -> Option<AppError> {
             failure.take()
         }
     }
+}
+
+/// An interrupted download: an MP3 with no length header, cut in the middle of a frame.
+#[test]
+fn mp3_without_a_length_header_cut_mid_frame_fails_with_decode_failed() {
+    let bytes = std::fs::read(fixture("tone-vbr-noxing.mp3")).expect("read fixture");
+    let dir = tempfile::tempdir().expect("temp dir");
+    let cut = dir.path().join("cut-noxing.mp3");
+    std::fs::write(&cut, &bytes[..bytes.len() / 2 + 7]).expect("write cut file");
+    let error = decode_path_to_end_error(&cut).expect("must fail");
+    assert_eq!(error.code(), "decode_failed", "{error}");
+}
+
+#[test]
+fn mp3_without_a_length_header_ending_cleanly_does_not_fail() {
+    assert!(decode_to_end_error("tone-vbr-noxing.mp3").is_none());
 }
 
 #[test]

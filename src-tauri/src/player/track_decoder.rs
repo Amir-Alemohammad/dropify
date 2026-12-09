@@ -50,9 +50,28 @@ impl TrackDecoder {
     /// start fails here and not in the middle of playback.
     pub fn open(path: &Path) -> Result<Self, AppError> {
         let container = AudioContainer::open(path).map_err(DecodeError::open)?;
+        let length = TrackLength::resolve(path, &container);
+        Self::start(container, length)
+    }
+
+    /// Opens `path` again with the length an earlier open found, so an MP3 without a length
+    /// header is not walked a second time.
+    pub(super) fn reopen(path: &Path, length: TrackLength) -> Result<Self, AppError> {
+        Self::start(
+            AudioContainer::open(path).map_err(DecodeError::open)?,
+            length,
+        )
+    }
+
+    /// The length found when the file was first opened.
+    pub(super) fn length(&self) -> TrackLength {
+        self.length
+    }
+
+    fn start(container: AudioContainer, length: TrackLength) -> Result<Self, AppError> {
         let decoder = container.make_decoder().map_err(DecodeError::stream)?;
         let mut source = Self {
-            length: TrackLength::resolve(path, &container),
+            length,
             container,
             decoder,
             sample_rate: NonZero::<u32>::MIN,
@@ -230,8 +249,14 @@ impl TrackDecoder {
     }
 
     /// MP3 and other raw streams report a cut-off file as a clean end, so a stream is checked
-    /// against the length its container states, when that length is exact.
+    /// against the length its container states, when that length is exact, and against a last
+    /// frame the header walk found cut short.
     fn check_not_cut_short(&self) -> Result<(), AppError> {
+        if self.length.is_cut() {
+            return Err(DecodeError::failed(
+                "the file ends in the middle of a frame",
+            ));
+        }
         let played_ms = self.position.millis(self.sample_rate.get());
         match self.length.shortfall_ms(played_ms) {
             Some(missing_ms) => Err(DecodeError::failed(format!(
