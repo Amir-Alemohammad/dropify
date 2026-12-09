@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use super::engine_sync::EngineSync;
 use super::failure_counter::FailureCounter;
 use super::now_playing::NowPlaying;
@@ -273,6 +275,19 @@ impl PlayerSession {
         if let Some(now) = self.now.as_mut() {
             effects.record_play(now.take_play());
         }
+    }
+
+    /// True when the held library track is gone (its row or its file), after dropping it from
+    /// the queue. Such a track is skipped without a word (FR-005-13).
+    pub(super) fn drop_vanished_current(&mut self) -> Result<bool, AppError> {
+        let Some(id) = self.current_track().and_then(|track| track.id) else {
+            return Ok(false);
+        };
+        if self.navigator.is_present(id)? {
+            return Ok(false);
+        }
+        self.queue.skip_missing(&HashSet::from([id]));
+        Ok(true)
     }
 
     /// The held track failed: it is not a play. True when too many failed in a row.

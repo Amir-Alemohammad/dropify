@@ -61,13 +61,16 @@ impl EngineEventHandler {
     }
 
     /// The track could not be played: say so, mark it, and move on, unless too many failed
-    /// in a row (FR-005-12).
+    /// in a row (FR-005-12). A track whose file is gone is skipped quietly instead (FR-005-13).
     fn failed(
         session: &mut PlayerSession,
         error: AppError,
         effects: &mut PlayerEffects,
     ) -> Result<(), AppError> {
         session.engine_stopped();
+        if session.drop_vanished_current()? {
+            return Self::advance(session, false, effects);
+        }
         Self::report(session, &error, effects);
         let too_many = session.count_failure();
         if too_many || session.is_external() {

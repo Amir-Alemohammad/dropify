@@ -14,7 +14,7 @@ use dropify_lib::app::AppState;
 use dropify_lib::constants::events::{
     LIBRARY_CHANGED, PLAYER_ERROR, PLAYER_POSITION, PLAYER_QUEUE, PLAYER_STATE,
 };
-use dropify_lib::constants::timing::POSITION_EVENT_INTERVAL;
+use dropify_lib::constants::timing::{OUTPUT_IDLE_RELEASE_TICKS, POSITION_EVENT_INTERVAL};
 use dropify_lib::db::Database;
 use dropify_lib::errors::AppError;
 use dropify_lib::events::EventEmitter;
@@ -460,6 +460,43 @@ fn a_missing_file_in_the_middle_of_a_context_is_skipped() {
     assert!(h.errors().is_empty(), "{:?}", h.errors());
     assert!(h.states().iter().all(|state| state.current != Some(gone)));
     assert!(!h.player.get_queue().unwrap().then.contains(&gone));
+}
+
+#[test]
+fn a_held_file_deleted_while_paused_is_skipped_quietly_at_the_next_play() {
+    let h = Harness::new();
+    let first = h.add("tone.flac", "First");
+    let second = h.add("tone.wav", "Second");
+    h.play(&[first, second], first);
+    h.player.pause().unwrap();
+    for _ in 0..OUTPUT_IDLE_RELEASE_TICKS {
+        h.device.tick();
+    }
+    std::fs::remove_file(h.path_of("tone.flac", "First")).unwrap();
+
+    h.player.play().unwrap();
+    h.tick_until_state(is_playing(second));
+
+    assert!(h.errors().is_empty(), "{:?}", h.errors());
+    assert_eq!(h.last_error(first), None);
+}
+
+#[test]
+fn deleted_files_do_not_count_toward_the_three_failures_that_stop_playback() {
+    let h = Harness::new();
+    let first = h.add("tone.flac", "First");
+    let gone: Vec<TrackId> = (1..=3)
+        .map(|n| h.add("tone.ogg", &format!("Gone {n}")))
+        .collect();
+    let last = h.add("tone.wav", "Last");
+    h.play(&[vec![first], gone.clone(), vec![last]].concat(), first);
+    for n in 1..=3 {
+        std::fs::remove_file(h.path_of("tone.ogg", &format!("Gone {n}"))).unwrap();
+    }
+
+    h.tick_until_state(is_playing(last));
+
+    assert!(h.errors().is_empty(), "{:?}", h.errors());
 }
 
 #[test]

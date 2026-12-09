@@ -64,6 +64,11 @@ impl TrackNavigator {
         Ok(None)
     }
 
+    /// Whether the library track `id` can still be played: its row and its file are there.
+    pub(super) fn is_present(&self, id: TrackId) -> Result<bool, AppError> {
+        Ok(self.locator.locate(id)?.is_some())
+    }
+
     fn drop_missing(queue: &mut PlayQueue, id: TrackId) {
         queue.skip_missing(&HashSet::from([id]));
     }
