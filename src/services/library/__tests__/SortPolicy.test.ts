@@ -14,4 +14,10 @@ describe("SortPolicy", () => {
     expect(SortPolicy.optionsFor("liked")).toContain("title");
     expect(SortPolicy.optionsFor("all")).not.toContain("liked");
   });
+
+  it("keeps a playlist in its own order, with no sort to choose", () => {
+    expect(SortPolicy.isSortable("playlist")).toBe(false);
+    expect(SortPolicy.isSortable("all")).toBe(true);
+    expect(SortPolicy.isSortable("liked")).toBe(true);
+  });
 });

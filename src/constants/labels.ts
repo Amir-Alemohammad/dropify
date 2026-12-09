@@ -200,6 +200,12 @@ export const PLAYLIST_LABELS = {
   grip: "Drag to reorder",
   yes: "Yes",
   no: "No",
+  rename: "Rename",
+  delete: "Delete",
+  save: "Save",
+  confirmDelete: (name: string) => `Delete ${name}? Tracks stay in your library.`,
+  trackMoved: (from: number, to: number, count: number) =>
+    `Track moved from position ${from + 1} to ${to + 1} of ${count}`,
   alreadyIn: (playlist: string) => `Already in ${playlist}. Add again?`,
   added: (count: number, playlist: string, skipped: number) =>
     `Added ${count} to ${playlist}` + (skipped > 0 ? ` (${skipped} already there)` : ""),

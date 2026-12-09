@@ -61,6 +61,8 @@ export interface TrackMenuHandlers {
 export interface OpenPlaylist {
   id: number;
   trackIds: readonly TrackId[];
+  /** Which copy of its track the menu was opened on (0 for the first); tells duplicates apart. */
+  anchorOccurrence: number;
 }
 
 /** An open track menu: the tracks it acts on, in visible order, and where it is. */
@@ -69,6 +71,8 @@ export interface TrackMenuRequest {
   anchorId: TrackId;
   /** The anchor track's artist, if it has one; Go to artist opens it. */
   anchorArtist: string | null;
+  /** Which copy of the anchor track the menu was opened on (0 for the first). */
+  anchorOccurrence: number;
   ids: TrackId[];
   origin: MenuOrigin;
 }

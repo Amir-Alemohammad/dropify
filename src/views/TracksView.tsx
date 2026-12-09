@@ -8,6 +8,7 @@ import { VIEW_HEADER_LABELS } from "../constants/labels";
 import { useOpenPlaylist } from "../hooks/useOpenPlaylist";
 import { useVisibleTracks } from "../hooks/useVisibleTracks";
 import { ViewHeader } from "../layout/ViewHeader";
+import { SortPolicy } from "../services/library/SortPolicy";
 import { ViewContextBuilder } from "../services/library/ViewContextBuilder";
 import { ViewPlayback } from "../services/ViewPlayback";
 import { useSelectionStore } from "../state/useSelectionStore";
@@ -15,6 +16,7 @@ import { useUiStore } from "../state/useUiStore";
 import type { Track } from "../types/generated/Track";
 import type { TracksViewProps } from "../types/viewComponents";
 import { formatTotalTime } from "../utils/formatTotalTime";
+import { PlaylistHeaderActions } from "./PlaylistHeaderActions";
 
 /** A list of tracks: All tracks, Recently added, Liked, Needs tags, one artist or one playlist. */
 export function TracksView({ view }: TracksViewProps) {
@@ -55,13 +57,24 @@ export function TracksView({ view }: TracksViewProps) {
         route={view}
         title={viewTitle}
         subtitle={subtitle}
-        actions={<ViewPlayButtons context={context} />}
-        sortable
+        actions={
+          playlist ? (
+            <PlaylistHeaderActions playlist={playlist} context={context} />
+          ) : (
+            <ViewPlayButtons context={context} />
+          )
+        }
+        sortable={SortPolicy.isSortable(view)}
       />
       {tracks.length === 0 ? (
         <EmptyState route={view} query={query} />
       ) : (
-        <TrackList tracks={tracks} onPlay={playTrack} onOpenArtist={openArtist} />
+        <TrackList
+          tracks={tracks}
+          playlistId={playlist?.id}
+          onPlay={playTrack}
+          onOpenArtist={openArtist}
+        />
       )}
       <TrackDialogHost />
     </>

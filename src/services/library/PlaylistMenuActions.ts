@@ -17,7 +17,7 @@ export class PlaylistMenuActions {
     playlist: Pick<Playlist, "id" | "name">,
     ids: readonly TrackId[],
     allowDuplicates: boolean,
-  ): Promise<void> {
+  ): Promise<boolean> {
     return MenuActionRunner.run(async () => {
       const result = await PlaylistService.add(playlist.id, ids, allowDuplicates);
       useUiStore
@@ -27,7 +27,7 @@ export class PlaylistMenuActions {
   }
 
   /** Highest index first, so removing one track does not move the index of the next. */
-  static remove(playlistId: number, indexes: readonly number[]): Promise<void> {
+  static remove(playlistId: number, indexes: readonly number[]): Promise<boolean> {
     const descending = [...indexes].sort((a, b) => b - a);
     return MenuActionRunner.run(async () => {
       for (const index of descending) {

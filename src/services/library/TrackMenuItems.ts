@@ -1,6 +1,7 @@
 import { CONTEXT_MENU_LABELS as LABELS } from "../../constants/labels";
 import type { TrackId } from "../../types/generated/TrackId";
 import type { MenuItem, OpenPlaylist, TrackMenuHandlers } from "../../types/menu";
+import { PlaylistEntryIndexes } from "./PlaylistEntryIndexes";
 
 /** The items of the ⋯ menu (FR-006-6). Several selected tracks get only the items that apply to all. */
 export class TrackMenuItems {
@@ -62,7 +63,7 @@ export class TrackMenuItems {
     if (!playlist) {
       return [add];
     }
-    const indexes = ids.map((id) => playlist.trackIds.indexOf(id)).filter((index) => index >= 0);
+    const indexes = PlaylistEntryIndexes.of(playlist.trackIds, ids, playlist.anchorOccurrence);
     return [
       add,
       {

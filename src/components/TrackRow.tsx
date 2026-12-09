@@ -1,6 +1,6 @@
 import { type MouseEvent, memo } from "react";
 
-import { TRACK_ROW_LABELS } from "../constants/labels";
+import { PLAYLIST_LABELS, TRACK_ROW_LABELS } from "../constants/labels";
 import { ClickModifierReader } from "../services/library/ClickModifierReader";
 import { MenuOrigins } from "../services/library/MenuOrigins";
 import type { TrackRowProps } from "../types/trackList";
@@ -24,6 +24,7 @@ export const TrackRow = memo(function TrackRow({
   selected,
   tabbable,
   menuOpen,
+  reorder,
   focusRef,
   onPlay,
   onOpenArtist,
@@ -53,11 +54,12 @@ export const TrackRow = memo(function TrackRow({
       aria-setsize={setSize}
       tabIndex={tabbable ? 0 : -1}
       data-track-id={track.id}
+      {...reorder?.rowProps}
       onClick={onClick}
-      onFocus={() => onFocusRow(track.id)}
+      onFocus={() => onFocusRow(index)}
       onContextMenu={(event) => {
         event.preventDefault();
-        onOpenMenu(track, MenuOrigins.atPointer(event));
+        onOpenMenu(track, MenuOrigins.atPointer(event), index);
       }}
     >
       <TrackIndexCell index={index} current={current} playing={playing} />
@@ -67,6 +69,16 @@ export const TrackRow = memo(function TrackRow({
       <span className="t-date">{formatAddedDate(track.first_seen_at)}</span>
       <span className="t-dur num">{formatClock(track.duration_ms)}</span>
       <span className="t-acts" onClick={(event) => event.stopPropagation()}>
+        {reorder && (
+          <span
+            className="row-grip"
+            aria-hidden="true"
+            title={PLAYLIST_LABELS.grip}
+            {...reorder.handleProps}
+          >
+            ⠿
+          </span>
+        )}
         <LikeButton track={track} label={TRACK_ROW_LABELS.like} className="heart" tabIndex={-1} />
         <IconButton
           icon="more"
@@ -75,7 +87,9 @@ export const TrackRow = memo(function TrackRow({
           tabIndex={-1}
           aria-haspopup="menu"
           aria-expanded={menuOpen}
-          onClick={(event) => onOpenMenu(track, MenuOrigins.belowButton(event.currentTarget))}
+          onClick={(event) =>
+            onOpenMenu(track, MenuOrigins.belowButton(event.currentTarget), index)
+          }
         />
       </span>
     </div>

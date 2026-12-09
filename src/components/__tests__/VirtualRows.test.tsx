@@ -3,11 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { makeTrack } from "../../services/library/__tests__/trackFixture";
 import { TRACK_ROW_HEIGHT } from "../../constants/trackList";
+import { EntryKeys } from "../../utils/EntryKeys";
 import { VirtualRows } from "../VirtualRows";
 
 const HEADER_HEIGHT = 520;
 const ROWS = 3000;
 const tracks = Array.from({ length: ROWS }, (_, index) => makeTrack(index + 1));
+const rowKeys = EntryKeys.forIds(tracks.map((track) => track.id));
 
 function stubLayout() {
   Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, value: 800 });
@@ -35,6 +37,7 @@ describe("VirtualRows", () => {
     const { container } = render(
       <VirtualRows
         tracks={tracks}
+        rowKeys={rowKeys}
         activeIndex={0}
         scrollTarget={null}
         revealIndex={null}
@@ -58,6 +61,7 @@ describe("VirtualRows", () => {
     const { container } = render(
       <VirtualRows
         tracks={tracks}
+        rowKeys={rowKeys}
         activeIndex={0}
         scrollTarget={null}
         revealIndex={null}

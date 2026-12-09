@@ -54,7 +54,7 @@ describe("TrackMenuItems", () => {
 
   it("in a playlist view removes by the track's index among the playlist's present tracks", () => {
     const given = handlers();
-    const playlist = { id: 5, trackIds: [30, 20, 10] };
+    const playlist = { id: 5, trackIds: [30, 20, 10], anchorOccurrence: 0 };
     const items = TrackMenuItems.build([10], given, null, false, playlist);
 
     items.find((item) => item.label === LABELS.removeFromPlaylist)?.onSelect();
@@ -67,11 +67,41 @@ describe("TrackMenuItems", () => {
     const items = TrackMenuItems.build([10, 30], given, null, null, {
       id: 5,
       trackIds: [30, 20, 10],
+      anchorOccurrence: 0,
     });
 
     items.find((item) => item.id === "remove-from-playlist")?.onSelect();
 
-    expect(given.removeFromPlaylist).toHaveBeenCalledWith(5, [2, 0]);
+    expect(given.removeFromPlaylist).toHaveBeenCalledWith(5, [0, 2]);
+  });
+
+  it("removes the copy the menu was opened on when the playlist holds the track twice", () => {
+    const given = handlers();
+    const trackIds = [10, 20, 10, 30, 10];
+    for (const [anchorOccurrence, expected] of [
+      [0, 0],
+      [1, 2],
+      [2, 4],
+    ]) {
+      const items = TrackMenuItems.build([10], given, null, false, {
+        id: 5,
+        trackIds,
+        anchorOccurrence,
+      });
+      items.find((item) => item.id === "remove-from-playlist")?.onSelect();
+      expect(given.removeFromPlaylist).toHaveBeenLastCalledWith(5, [expected]);
+    }
+  });
+
+  it("removes every copy of each selected track when several rows are selected", () => {
+    const given = handlers();
+    const items = TrackMenuItems.build([10, 10, 30], given, null, null, {
+      id: 5,
+      trackIds: [10, 20, 10, 30],
+      anchorOccurrence: 0,
+    });
+    items.find((item) => item.id === "remove-from-playlist")?.onSelect();
+    expect(given.removeFromPlaylist).toHaveBeenCalledWith(5, [0, 2, 3]);
   });
 
   it("hands the track to each single-track item", () => {

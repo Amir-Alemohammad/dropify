@@ -30,8 +30,15 @@ export function TrackMenuHost({ menu, onClose }: TrackMenuHostProps) {
   );
   const openPlaylist = useOpenPlaylist();
   const inPlaylist = useMemo<OpenPlaylist | null>(
-    () => (openPlaylist ? { id: openPlaylist.id, trackIds: openPlaylist.track_ids } : null),
-    [openPlaylist],
+    () =>
+      openPlaylist
+        ? {
+            id: openPlaylist.id,
+            trackIds: openPlaylist.track_ids,
+            anchorOccurrence: menu?.anchorOccurrence ?? 0,
+          }
+        : null,
+    [openPlaylist, menu?.anchorOccurrence],
   );
   /** The menu the picker was opened from; a different (or no) menu shows the menu itself. */
   const [pickerFor, setPickerFor] = useState<TrackMenuRequest | null>(null);

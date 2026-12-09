@@ -1,4 +1,7 @@
+import type { RefObject } from "react";
+
 import type { AppErrorPayload } from "./generated/AppErrorPayload";
+import type { PlayContext } from "./generated/PlayContext";
 import type { Playlist } from "./generated/Playlist";
 import type { TrackId } from "./generated/TrackId";
 import type { MenuOrigin } from "./menu";
@@ -39,4 +42,39 @@ export interface PlaylistPickerMenuProps {
   ids: TrackId[];
   origin: MenuOrigin;
   onClose: () => void;
+}
+
+/** Where focus goes once the order a move produced has been drawn. */
+export interface PendingFocus {
+  index: number;
+  /** False when focus was elsewhere (a pointer drag): the row only becomes the tab stop. */
+  takeFocus: boolean;
+}
+
+export interface PlaylistReorderOptions {
+  playlistId: number;
+  /** The shown rows' track ids; a new array means a new order arrived. */
+  order: readonly TrackId[];
+  listRef: RefObject<HTMLElement | null>;
+  /** Makes the row at an index the tab stop, and gives it focus when asked. */
+  activate: (index: number, takeFocus: boolean) => void;
+}
+
+export interface PlaylistHeaderActionsProps {
+  playlist: Playlist;
+  /** What Play and Shuffle start: the playlist's tracks in its own order. */
+  context: PlayContext;
+}
+
+/** What the playlist header's action area is showing. */
+export type HeaderMode = "idle" | "rename" | "delete";
+
+export interface PlaylistNameFieldProps {
+  /** The text the field starts with. */
+  initialName?: string;
+  /** Label of the button that saves the name. */
+  submitLabel: string;
+  /** Saves the cleaned name; a refusal throws and shows under the field. */
+  onSubmit: (name: string) => Promise<void>;
+  onCancel: () => void;
 }

@@ -215,6 +215,7 @@ describe("TrackRow", () => {
       expect(onOpenMenu).toHaveBeenCalledWith(
         expect.objectContaining({ id: 7 }),
         expect.objectContaining({ x: 30, y: 40, opener: row() }),
+        0,
       );
     });
 
@@ -227,8 +228,58 @@ describe("TrackRow", () => {
       expect(onOpenMenu).toHaveBeenCalledWith(
         expect.objectContaining({ id: 7 }),
         expect.objectContaining({ opener: more }),
+        0,
       );
       expect(onPlay).not.toHaveBeenCalled();
+    });
+
+    it("shows a grip and the reorder data attributes only when the list can be reordered", () => {
+      const handleProps = {
+        onPointerDown: vi.fn(),
+        onPointerMove: vi.fn(),
+        onPointerUp: vi.fn(),
+        onPointerCancel: vi.fn(),
+        onLostPointerCapture: vi.fn(),
+      };
+      const onKeyDown = vi.fn();
+      const { container } = render(
+        <TrackRow
+          track={makeTrack(7)}
+          index={3}
+          setSize={5}
+          current={false}
+          playing={false}
+          selected={false}
+          tabbable
+          menuOpen={false}
+          reorder={{
+            rowProps: {
+              "data-row-index": 3,
+              "data-dragging": false,
+              "data-drop-edge": undefined,
+              onKeyDown,
+            },
+            handleProps,
+          }}
+          onPlay={vi.fn()}
+          onOpenArtist={vi.fn()}
+          onSelect={vi.fn()}
+          onOpenMenu={vi.fn()}
+          onFocusRow={vi.fn()}
+        />,
+      );
+
+      expect(container.querySelector(".row-grip")).not.toBeNull();
+      expect(row().getAttribute("data-row-index")).toBe("3");
+      fireEvent.keyDown(row(), { key: "ArrowUp", altKey: true });
+      expect(onKeyDown).toHaveBeenCalled();
+    });
+
+    it("has no grip in a plain list", () => {
+      renderRow(makeTrack(7));
+
+      expect(document.querySelector(".row-grip")).toBeNull();
+      expect(row().hasAttribute("data-row-index")).toBe(false);
     });
 
     it("keeps the artist and more buttons out of the Tab order", () => {
@@ -253,7 +304,7 @@ describe("TrackRow", () => {
 
       fireEvent.focus(row());
 
-      expect(onFocusRow).toHaveBeenCalledWith(7);
+      expect(onFocusRow).toHaveBeenCalledWith(0);
     });
   });
 });
