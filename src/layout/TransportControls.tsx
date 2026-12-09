@@ -1,7 +1,7 @@
 import { Icon } from "../components/Icon";
 import { IconButton } from "../components/IconButton";
 import { PLAYER_LABELS } from "../constants/labels";
-import { usePlayToggle } from "../hooks/usePlayToggle";
+import { PlayToggler } from "../services/PlayToggler";
 import { usePlayerStore } from "../state/usePlayerStore";
 
 const onClass = (on: boolean) => (on ? "is-on" : undefined);
@@ -15,7 +15,6 @@ export function TransportControls() {
   const previous = usePlayerStore((state) => state.previous);
   const next = usePlayerStore((state) => state.next);
   const cycleRepeat = usePlayerStore((state) => state.cycleRepeat);
-  const togglePlay = usePlayToggle();
 
   return (
     <div className="ctrl-row">
@@ -31,7 +30,7 @@ export function TransportControls() {
         type="button"
         className="play-btn"
         aria-label={playing ? "Pause" : "Play"}
-        onClick={togglePlay}
+        onClick={() => PlayToggler.toggle()}
       >
         <Icon name={playing ? "pause" : "play"} />
       </button>

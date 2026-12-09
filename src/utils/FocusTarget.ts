@@ -1,5 +1,5 @@
 const TEXT_INPUT_TYPES = new Set(["text", "search", "email", "url", "tel", "password", "number"]);
-const INTERACTIVE_SELECTOR = "button, a[href], select, summary, [role='button'], [role='slider']";
+const SPACE_USING_SELECTOR = "button, a[href], select, summary, textarea, [role='button']";
 
 /** Answers what kind of control an event came from. */
 export class FocusTarget {
@@ -13,10 +13,14 @@ export class FocusTarget {
     return target instanceof HTMLInputElement && TEXT_INPUT_TYPES.has(target.type);
   }
 
-  static isInteractive(target: EventTarget | null): boolean {
-    return (
-      target instanceof HTMLElement &&
-      (target.matches(INTERACTIVE_SELECTOR) || target instanceof HTMLInputElement)
-    );
+  /** Controls where Space has its own meaning; sliders and range inputs are not among them. */
+  static keepsSpace(target: EventTarget | null): boolean {
+    if (!(target instanceof HTMLElement)) {
+      return false;
+    }
+    if (target instanceof HTMLInputElement) {
+      return target.type !== "range";
+    }
+    return target.isContentEditable || target.matches(SPACE_USING_SELECTOR);
   }
 }

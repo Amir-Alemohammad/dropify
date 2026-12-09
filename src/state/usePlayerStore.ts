@@ -10,14 +10,22 @@ import { useUiStore } from "./useUiStore";
 /** Resolves to the unsubscribe function; set while started, so a second `start()` shares it. */
 let started: Promise<() => void> | null = null;
 
-export const usePlayerStore = create<PlayerStoreState>((set) => {
+export const usePlayerStore = create<PlayerStoreState>((set, get) => {
   /** Applies a command's answer; a failed command shows its message as a toast. */
   async function run(command: () => Promise<PlayerState>): Promise<void> {
     try {
-      set({ player: await command() });
+      confirm(await command());
     } catch (failure) {
       useUiStore.getState().showToast(errorMessage(failure));
     }
+  }
+
+  /** Takes the core's state; a pending volume it has caught up with is done. */
+  function confirm(player: PlayerState): void {
+    set((state) => ({
+      player,
+      pendingVolume: state.pendingVolume === player.volume ? null : state.pendingVolume,
+    }));
   }
 
   /** Events that arrive while the snapshot loads are held back, then replayed in order on top of it. */
@@ -27,7 +35,7 @@ export const usePlayerStore = create<PlayerStoreState>((set) => {
     const apply = (change: () => void) => (loading ? held.push(change) : change());
 
     const unsubscribers = await Promise.all([
-      PlayerService.onState((player) => apply(() => set({ player }))),
+      PlayerService.onState((player) => apply(() => confirm(player))),
       PlayerService.onPosition(({ position_ms }) =>
         apply(() => set((state) => ({ player: { ...state.player, position_ms } }))),
       ),
@@ -56,6 +64,7 @@ export const usePlayerStore = create<PlayerStoreState>((set) => {
   return {
     player: IDLE_PLAYER_STATE,
     queue: null,
+    pendingVolume: null,
 
     start: () => {
       started ??= subscribeAndLoad().catch((failure: unknown) => {
@@ -72,7 +81,13 @@ export const usePlayerStore = create<PlayerStoreState>((set) => {
     previous: () => run(() => PlayerService.previous()),
     setShuffle: (shuffle) => run(() => PlayerService.setShuffle(shuffle)),
     cycleRepeat: () => run(() => PlayerService.cycleRepeat()),
-    setVolume: (volume) => run(() => PlayerService.setVolume(volume)),
+    requestedVolume: () => get().pendingVolume ?? get().player.volume,
+    setVolume: async (volume) => {
+      set({ pendingVolume: volume });
+      await run(() => PlayerService.setVolume(volume));
+      // A failed command leaves nothing to wait for.
+      set((state) => (state.pendingVolume === volume ? { pendingVolume: null } : state));
+    },
     toggleMute: () => run(() => PlayerService.toggleMute()),
   };
 });

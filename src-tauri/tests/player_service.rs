@@ -338,6 +338,20 @@ fn volume_and_mute_update_the_state_and_the_output() {
 }
 
 #[test]
+fn changing_the_volume_while_muted_unmutes() {
+    let h = Harness::new();
+    let a = h.add("tone-vbr.mp3", "Long");
+    h.play(&[a], a);
+    h.player.toggle_mute().unwrap();
+
+    let state = h.player.set_volume(60).unwrap();
+    assert_eq!(state.volume, 60);
+    assert!(!state.muted);
+    h.device.tick();
+    assert_eq!(h.device.amplitude(), VolumeCurve::amplitude(60.0));
+}
+
+#[test]
 fn a_volume_above_one_hundred_is_refused() {
     let h = Harness::new();
     let error = h.player.set_volume(101).unwrap_err();

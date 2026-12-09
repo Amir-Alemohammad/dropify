@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 
 import { PLAYER_LABELS } from "../constants/labels";
-import { VOLUME_MAX, VOLUME_MIN, VOLUME_STEP } from "../constants/shortcuts";
+import { VOLUME_MAX, VOLUME_MIN, VOLUME_STEP } from "../constants/player";
 import { usePlayerStore } from "../state/usePlayerStore";
 import { clampVolume } from "../utils/clampVolume";
 import { Icon } from "./Icon";
@@ -9,6 +9,7 @@ import { Icon } from "./Icon";
 /** Mute toggle plus a 0-100 slider; the mouse wheel over the slider moves it by 5 (FR-008-4). */
 export function VolumeSlider() {
   const volume = usePlayerStore((state) => state.player.volume);
+  const pendingVolume = usePlayerStore((state) => state.pendingVolume);
   const muted = usePlayerStore((state) => state.player.muted);
   const setVolume = usePlayerStore((state) => state.setVolume);
   const toggleMute = usePlayerStore((state) => state.toggleMute);
@@ -19,10 +20,12 @@ export function VolumeSlider() {
     const element = slider.current;
     const onWheel = (event: WheelEvent) => {
       event.preventDefault();
+      if (event.deltaY === 0) {
+        return;
+      }
       const direction = event.deltaY < 0 ? 1 : -1;
-      void setVolume(
-        clampVolume(usePlayerStore.getState().player.volume + direction * VOLUME_STEP),
-      );
+      const requested = usePlayerStore.getState().requestedVolume();
+      void setVolume(clampVolume(requested + direction * VOLUME_STEP));
     };
     element?.addEventListener("wheel", onWheel, { passive: false });
     return () => element?.removeEventListener("wheel", onWheel);
@@ -45,7 +48,7 @@ export function VolumeSlider() {
         className="vol"
         min={VOLUME_MIN}
         max={VOLUME_MAX}
-        value={muted ? 0 : volume}
+        value={pendingVolume ?? (muted ? 0 : volume)}
         aria-label={PLAYER_LABELS.volume}
         onChange={(event) => void setVolume(Number(event.target.value))}
       />

@@ -1,4 +1,5 @@
-import { SHORTCUT_BINDINGS, VOLUME_STEP } from "../constants/shortcuts";
+import { VOLUME_STEP } from "../constants/player";
+import { SHORTCUT_BINDINGS } from "../constants/shortcuts";
 import type { ShortcutActionName, ShortcutBinding, ShortcutPlayer } from "../types/shortcuts";
 import { FocusTarget } from "../utils/FocusTarget";
 import { clampVolume } from "../utils/clampVolume";
@@ -16,7 +17,7 @@ export class ShortcutController {
       return false;
     }
     const binding = this.bindings.find((candidate) => this.matches(candidate, event));
-    if (!binding || this.yieldsTo(binding, event)) {
+    if (!binding || this.ignores(binding, event)) {
       return false;
     }
     this.perform(binding.action);
@@ -33,8 +34,11 @@ export class ShortcutController {
     );
   }
 
-  private yieldsTo(binding: ShortcutBinding, event: KeyboardEvent): boolean {
-    return binding.yieldsToInteractive === true && FocusTarget.isInteractive(event.target);
+  private ignores(binding: ShortcutBinding, event: KeyboardEvent): boolean {
+    const repeatedHold = event.repeat && binding.repeatable !== true;
+    const keptByControl =
+      binding.yieldsToInteractive === true && FocusTarget.keepsSpace(event.target);
+    return repeatedHold || keptByControl;
   }
 
   private perform(action: ShortcutActionName): void {

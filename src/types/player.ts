@@ -6,6 +6,8 @@ export interface PlayerData {
   player: PlayerState;
   /** Null until the first queue snapshot arrives. */
   queue: QueueSnapshot | null;
+  /** The volume last asked for while its answer is still on the way; steps start from it. */
+  pendingVolume: number | null;
 }
 
 export interface PlayerActions {
@@ -19,6 +21,8 @@ export interface PlayerActions {
   setShuffle: (shuffle: boolean) => Promise<void>;
   cycleRepeat: () => Promise<void>;
   setVolume: (volume: number) => Promise<void>;
+  /** The pending volume if there is one, else the core's. */
+  requestedVolume: () => number;
   toggleMute: () => Promise<void>;
 }
 

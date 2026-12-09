@@ -1,0 +1,66 @@
+import { cleanup, render } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("../../services/PlayerService", () => ({
+  PlayerService: { next: vi.fn(), togglePlay: vi.fn(), setVolume: vi.fn() },
+}));
+
+import { IDLE_PLAYER_STATE } from "../../constants/player";
+import { PlayerService } from "../../services/PlayerService";
+import { useLibraryStore } from "../../state/useLibraryStore";
+import { usePlayerStore } from "../../state/usePlayerStore";
+import { useShortcuts } from "../useShortcuts";
+
+const service = vi.mocked(PlayerService);
+
+function Probe() {
+  useShortcuts();
+  return <input aria-label="field" />;
+}
+
+const press = (init: KeyboardEventInit, target: EventTarget = window) => {
+  const event = new KeyboardEvent("keydown", { cancelable: true, bubbles: true, ...init });
+  target.dispatchEvent(event);
+  return event;
+};
+
+describe("useShortcuts", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    service.next.mockResolvedValue(IDLE_PLAYER_STATE);
+    service.togglePlay.mockResolvedValue(IDLE_PLAYER_STATE);
+    usePlayerStore.setState({
+      player: { ...IDLE_PLAYER_STATE, current: 1 },
+      pendingVolume: null,
+    });
+    useLibraryStore.setState({ order: [1] });
+  });
+  afterEach(cleanup);
+
+  it("adds one window listener and removes it on unmount", () => {
+    const add = vi.spyOn(window, "addEventListener");
+    const remove = vi.spyOn(window, "removeEventListener");
+    const view = render(<Probe />);
+    view.rerender(<Probe />);
+    expect(add.mock.calls.filter(([name]) => name === "keydown")).toHaveLength(1);
+    view.unmount();
+    expect(remove.mock.calls.filter(([name]) => name === "keydown")).toHaveLength(1);
+    add.mockRestore();
+    remove.mockRestore();
+  });
+
+  it("prevents the default only for a handled key", () => {
+    render(<Probe />);
+    expect(press({ key: "ArrowRight", ctrlKey: true }).defaultPrevented).toBe(true);
+    expect(service.next).toHaveBeenCalledTimes(1);
+    expect(press({ key: "ArrowRight" }).defaultPrevented).toBe(false);
+    expect(service.next).toHaveBeenCalledTimes(1);
+  });
+
+  it("ignores keys typed into a text field", () => {
+    const view = render(<Probe />);
+    const field = view.getByLabelText("field");
+    expect(press({ key: " " }, field).defaultPrevented).toBe(false);
+    expect(service.togglePlay).not.toHaveBeenCalled();
+  });
+});

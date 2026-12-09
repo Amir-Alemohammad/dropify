@@ -217,12 +217,14 @@ impl PlayerSession {
         effects.report_position(position_ms);
     }
 
+    /// Sets the level; changing the volume while muted unmutes.
     pub(super) fn set_volume(
         &mut self,
         level: u8,
         effects: &mut PlayerEffects,
     ) -> Result<(), AppError> {
         self.volume.set_level(level)?;
+        self.volume.set_muted(false);
         self.send_volume(effects);
         Ok(())
     }

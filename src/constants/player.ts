@@ -27,3 +27,9 @@ export const SEEK_HOLD_REDRAW_MARGIN_MS = 50;
 
 /** Arrow keys on the seek bar and the direction each one seeks in. */
 export const SEEK_KEY_DIRECTION = { ArrowRight: 1, ArrowLeft: -1 } as const;
+
+/** Volume moves by this much per wheel notch or Ctrl+Up/Down (FR-008-4). */
+export const VOLUME_STEP = 5;
+
+export const VOLUME_MIN = 0;
+export const VOLUME_MAX = 100;

@@ -67,6 +67,43 @@ describe("ShortcutController", () => {
     expect(player.togglePlay).not.toHaveBeenCalled();
   });
 
+  it("lets Space toggle play on a slider and a range input", () => {
+    const range = document.createElement("input");
+    range.type = "range";
+    const slider = document.createElement("div");
+    slider.setAttribute("role", "slider");
+    expect(controller.handle(press(" ", {}, range), false)).toBe(true);
+    expect(controller.handle(press(" ", {}, slider), false)).toBe(true);
+    expect(player.togglePlay).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(["a", "select", "textarea"])("lets a focused %s keep Space", (tag) => {
+    const element = document.createElement(tag);
+    if (tag === "a") {
+      element.setAttribute("href", "#x");
+    }
+    expect(controller.handle(press(" ", {}, element), false)).toBe(false);
+  });
+
+  it("lets a checkbox keep Space", () => {
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    expect(controller.handle(press(" ", {}, box), false)).toBe(false);
+  });
+
+  it("ignores held Space, next and previous but repeats volume", () => {
+    expect(controller.handle(press(" ", { repeat: true }), false)).toBe(false);
+    expect(controller.handle(press("ArrowRight", { ctrlKey: true, repeat: true }), false)).toBe(
+      false,
+    );
+    expect(controller.handle(press("ArrowLeft", { ctrlKey: true, repeat: true }), false)).toBe(
+      false,
+    );
+    expect(controller.handle(press("ArrowUp", { ctrlKey: true, repeat: true }), false)).toBe(true);
+    expect(player.togglePlay).not.toHaveBeenCalled();
+    expect(player.setVolume).toHaveBeenCalledTimes(1);
+  });
+
   it("ignores plain arrows and other modifier combinations", () => {
     expect(controller.handle(press("ArrowRight"), false)).toBe(false);
     expect(controller.handle(press("ArrowRight", { ctrlKey: true, shiftKey: true }), false)).toBe(

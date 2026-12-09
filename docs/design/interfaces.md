@@ -156,7 +156,7 @@ All commands use `#[tauri::command(rename_all = "snake_case")]`. UI services pas
 | `play_context` | `PlayContext`, `start: TrackId` | `PlayerState` | 005 |
 | `toggle_play` `play` `pause` `next` `previous` | — | `PlayerState` | 005 |
 | `seek` | `position_ms` | `PlayerState` | 005 |
-| `set_volume` `toggle_mute` `set_shuffle` `cycle_repeat` | `volume: u8` (0-100, higher is `invalid_input`) / — / `shuffle: bool` / — | `PlayerState` | 005 |
+| `set_volume` `toggle_mute` `set_shuffle` `cycle_repeat` | `volume: u8` (0-100, higher is `invalid_input`; changing it while muted unmutes) / — / `shuffle: bool` / — | `PlayerState` | 005 |
 | `play_next` `enqueue` | `ids: Vec<TrackId>` | `QueueSnapshot` | 005 |
 | `remove_up_next` `move_up_next` `clear_up_next` `jump_to` | `index` / `from`, `to` / — / `index` (an index out of range is `invalid_input`) | `QueueSnapshot` | 005, 008 |
 | `get_player_state` `get_queue` | — | `PlayerState` / `QueueSnapshot` | 005, 008 |

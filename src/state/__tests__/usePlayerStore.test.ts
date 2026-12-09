@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../services/PlayerService", () => ({
   PlayerService: {
+    setVolume: vi.fn(),
     getPlayerState: vi.fn(),
     getQueue: vi.fn(),
     onState: vi.fn(),
@@ -39,7 +40,7 @@ function captureSubscriptions() {
 describe("usePlayerStore", () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    usePlayerStore.setState({ player: IDLE_PLAYER_STATE, queue: null });
+    usePlayerStore.setState({ player: IDLE_PLAYER_STATE, queue: null, pendingVolume: null });
     useUiStore.setState({ toast: null });
   });
 
@@ -112,5 +113,37 @@ describe("usePlayerStore", () => {
     expect(state.player.current).toBe(9);
     expect(state.player.position_ms).toBe(700);
     expect(state.queue?.current).toBe(9);
+  });
+
+  describe("requested volume", () => {
+    it("steps start from the pending volume until the core confirms it", async () => {
+      service.setVolume.mockReturnValue(new Promise(() => {}));
+      const store = usePlayerStore.getState();
+      void store.setVolume(55);
+      expect(usePlayerStore.getState().requestedVolume()).toBe(55);
+      expect(usePlayerStore.getState().pendingVolume).toBe(55);
+    });
+
+    it("is cleared when player:state reports that volume", async () => {
+      const { handlers } = captureSubscriptions();
+      service.getPlayerState.mockResolvedValue(IDLE_PLAYER_STATE);
+      service.getQueue.mockResolvedValue(queue);
+      await usePlayerStore.getState().start();
+      service.setVolume.mockReturnValue(new Promise(() => {}));
+
+      void usePlayerStore.getState().setVolume(55);
+      void usePlayerStore.getState().setVolume(60);
+      handlers.state({ ...IDLE_PLAYER_STATE, volume: 55 } as never);
+      expect(usePlayerStore.getState().pendingVolume).toBe(60);
+      handlers.state({ ...IDLE_PLAYER_STATE, volume: 60 } as never);
+      expect(usePlayerStore.getState().pendingVolume).toBeNull();
+      expect(usePlayerStore.getState().requestedVolume()).toBe(60);
+    });
+
+    it("is dropped when the command fails", async () => {
+      service.setVolume.mockRejectedValue(new Error("no device"));
+      await usePlayerStore.getState().setVolume(55);
+      expect(usePlayerStore.getState().pendingVolume).toBeNull();
+    });
   });
 });

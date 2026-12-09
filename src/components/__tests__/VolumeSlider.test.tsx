@@ -18,7 +18,7 @@ describe("VolumeSlider", () => {
     // A command answers with the new state; the unchanged one is enough here.
     service.setVolume.mockResolvedValue({ ...IDLE_PLAYER_STATE, volume: 50 });
     service.toggleMute.mockResolvedValue({ ...IDLE_PLAYER_STATE, volume: 50 });
-    usePlayerStore.setState({ player: { ...IDLE_PLAYER_STATE, volume: 50 } });
+    usePlayerStore.setState({ player: { ...IDLE_PLAYER_STATE, volume: 50 }, pendingVolume: null });
   });
   afterEach(cleanup);
 
@@ -35,7 +35,25 @@ describe("VolumeSlider", () => {
     expect(service.setVolume).toHaveBeenLastCalledWith(55);
     expect(up.defaultPrevented).toBe(true);
     slider.dispatchEvent(new WheelEvent("wheel", { deltaY: 100, cancelable: true, bubbles: true }));
-    expect(service.setVolume).toHaveBeenLastCalledWith(45);
+    expect(service.setVolume).toHaveBeenLastCalledWith(50);
+  });
+
+  it("ignores a wheel event with no vertical movement", () => {
+    render(<VolumeSlider />);
+    screen
+      .getByRole("slider", { name: "Volume" })
+      .dispatchEvent(new WheelEvent("wheel", { deltaX: 40, deltaY: 0, cancelable: true }));
+    expect(service.setVolume).not.toHaveBeenCalled();
+  });
+
+  it("adds up three quick notches before the core answers", () => {
+    service.setVolume.mockReturnValue(new Promise(() => {}));
+    render(<VolumeSlider />);
+    const slider = screen.getByRole("slider", { name: "Volume" });
+    for (let notch = 0; notch < 3; notch += 1) {
+      slider.dispatchEvent(new WheelEvent("wheel", { deltaY: -100, cancelable: true }));
+    }
+    expect(service.setVolume.mock.calls.map(([volume]) => volume)).toEqual([55, 60, 65]);
   });
 
   it("clamps the wheel at 0 and 100", () => {

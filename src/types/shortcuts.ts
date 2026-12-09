@@ -6,8 +6,10 @@ export interface ShortcutBinding {
   key: string;
   ctrl: boolean;
   action: ShortcutActionName;
-  /** A focused button or other control keeps this key for itself (Space clicks a button). */
+  /** A focused control that uses this key itself keeps it (Space clicks a button; a range input does not use Space). */
   yieldsToInteractive?: boolean;
+  /** A held key keeps firing; otherwise only the first press counts. */
+  repeatable?: boolean;
 }
 
 /** What the controller calls; the player wires these to the playback store. */
