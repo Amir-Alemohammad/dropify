@@ -2,8 +2,8 @@ use unicode_normalization::char::is_combining_mark;
 use unicode_normalization::UnicodeNormalization;
 
 use crate::constants::text_normalization::{
-    ALEF_MAKSURA, ARABIC_INDIC_ZERO, ARABIC_KAF, ARABIC_YEH, DIGIT_COUNT, PERSIAN_KAF, PERSIAN_YEH,
-    PERSIAN_ZERO, SEPARATOR_CHARS, TATWEEL,
+    ALEF_MAKSURA, ARABIC_AE, ARABIC_INDIC_ZERO, ARABIC_KAF, ARABIC_YEH, DIGIT_COUNT, HEH,
+    PERSIAN_KAF, PERSIAN_YEH, PERSIAN_ZERO, SEPARATOR_CHARS, TATWEEL,
 };
 
 /// Folds text so that spelling variants compare equal (FR-006-10).
@@ -54,6 +54,7 @@ impl TextNormalizer {
         match ch {
             ARABIC_YEH | ALEF_MAKSURA => PERSIAN_YEH,
             ARABIC_KAF => PERSIAN_KAF,
+            ARABIC_AE => HEH,
             _ => Self::ascii_digit(ch).unwrap_or(ch),
         }
     }

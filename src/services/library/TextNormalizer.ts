@@ -1,8 +1,10 @@
 import {
+  ARABIC_AE,
   ARABIC_KAF,
   ARABIC_YEH_LIKE,
   COMBINING_MARKS,
   DIGIT_COUNT,
+  HEH,
   NON_ASCII_DIGITS,
   PERSIAN_KAF,
   PERSIAN_YEH,
@@ -25,6 +27,7 @@ export class TextNormalizer {
       .replace(TATWEEL, "")
       .replace(ARABIC_YEH_LIKE, PERSIAN_YEH)
       .replace(ARABIC_KAF, PERSIAN_KAF)
+      .replace(ARABIC_AE, HEH)
       .replace(NON_ASCII_DIGITS, TextNormalizer.toAsciiDigit)
       .replace(SEPARATORS, " ")
       .toLowerCase();

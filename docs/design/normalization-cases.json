@@ -150,9 +150,9 @@
     "expected": "شی"
   },
   {
-    "name": "heh with yeh above",
+    "name": "heh with yeh above becomes heh",
     "input": "ۀ",
-    "expected": "ە"
+    "expected": "ه"
   },
   {
     "name": "fullwidth latin",
@@ -163,5 +163,15 @@
     "name": "fullwidth digits",
     "input": "１２３",
     "expected": "123"
+  },
+  {
+    "name": "heh with yeh above matches plain heh",
+    "input": "خانۀ",
+    "expected": "خانه"
+  },
+  {
+    "name": "plain heh word",
+    "input": "خانه",
+    "expected": "خانه"
   }
 ]
