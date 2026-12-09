@@ -49,6 +49,19 @@ impl ContextOrder {
         Self { order, cursor }
     }
 
+    /// A shuffled context for a new pass, positioned before its first track and not starting
+    /// with `just_played` when it holds other tracks.
+    pub fn shuffled_pass<R: Rng + ?Sized>(
+        ids: &[TrackId],
+        just_played: Option<TrackId>,
+        rng: &mut R,
+    ) -> Self {
+        Self {
+            order: ShuffleOrder::new_pass(ids, just_played, rng).into_ids(),
+            cursor: None,
+        }
+    }
+
     /// The last context track reached.
     pub fn anchor(&self) -> Option<TrackId> {
         self.cursor.map(|index| self.order[index])

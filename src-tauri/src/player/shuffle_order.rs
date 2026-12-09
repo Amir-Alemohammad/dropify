@@ -24,6 +24,19 @@ impl ShuffleOrder {
         }
     }
 
+    /// Shuffles `ids` for a new pass. `just_played` never comes first unless it is the only track.
+    pub fn new_pass<R: Rng + ?Sized>(
+        ids: &[TrackId],
+        just_played: Option<TrackId>,
+        rng: &mut R,
+    ) -> Self {
+        let mut order = Self::new(ids, None, rng);
+        if order.ids.len() > 1 && order.ids.first().copied() == just_played {
+            order.ids.swap(0, 1);
+        }
+        order
+    }
+
     pub fn into_ids(self) -> Vec<TrackId> {
         self.ids
     }

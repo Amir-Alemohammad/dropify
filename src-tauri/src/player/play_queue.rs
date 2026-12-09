@@ -105,13 +105,15 @@ impl PlayQueue {
     /// The next track, or `None` when playback should stop. `auto` is true when the previous
     /// track ended by itself; Repeat One only replays then (FR-005-6).
     pub fn next(&mut self, auto: bool) -> Option<TrackId> {
-        let current = self.current?;
-        if auto && self.repeat == RepeatMode::One {
-            return Some(current);
+        if let Some(current) = self.current {
+            if auto && self.repeat == RepeatMode::One {
+                return Some(current);
+            }
         }
         if let Some(id) = self.up_next.pop_front() {
             return Some(self.play_off_context(id));
         }
+        self.current?;
         let id = self.advance_context()?;
         Some(self.play_on_context(id))
     }
@@ -231,6 +233,15 @@ impl PlayQueue {
         }
     }
 
+    /// The order of a Repeat All pass after the last one ran out; a shuffled pass does not
+    /// start with the track that just ended.
+    fn new_pass(&mut self) -> ContextOrder {
+        if !self.shuffle {
+            return self.build_order(None);
+        }
+        ContextOrder::shuffled_pass(&self.context.track_ids, self.current, &mut *self.rng)
+    }
+
     /// Next context track; with Repeat All the context starts again when it runs out.
     fn advance_context(&mut self) -> Option<TrackId> {
         if let Some(id) = self.order.advance() {
@@ -239,7 +250,7 @@ impl PlayQueue {
         if self.repeat != RepeatMode::All {
             return None;
         }
-        self.order = self.build_order(None);
+        self.order = self.new_pass();
         self.order.advance()
     }
 

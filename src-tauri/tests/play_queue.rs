@@ -142,6 +142,46 @@ fn repeat_all_reshuffles_each_pass_with_shuffle_on() {
 }
 
 #[test]
+fn next_with_nothing_held_starts_the_first_up_next_track() {
+    let mut queue = queue();
+    queue.enqueue(&[id(10), id(11)]);
+    queue.play_next(&[id(9)]);
+    assert_eq!(queue.next(false), Some(id(9)));
+    assert_eq!(queue.current(), Some(id(9)));
+    assert_eq!(queue.next(true), Some(id(10)));
+}
+
+#[test]
+fn next_with_nothing_held_and_nothing_queued_gives_nothing() {
+    assert_eq!(queue().next(false), None);
+}
+
+#[test]
+fn a_new_shuffled_repeat_all_pass_never_starts_with_the_track_that_just_ended() {
+    for seed in 0..200 {
+        let mut queue = PlayQueue::new(Box::new(StdRng::seed_from_u64(seed)));
+        queue.set_shuffle(true);
+        queue.set_repeat(RepeatMode::All);
+        queue.start(context(4), id(1));
+        let mut last = queue.current().unwrap();
+        for _ in 0..24 {
+            let played = queue.next(true).unwrap();
+            assert_ne!(played, last, "seed {seed}");
+            last = played;
+        }
+    }
+}
+
+#[test]
+fn a_one_track_repeat_all_context_repeats_that_track() {
+    let mut queue = queue();
+    queue.set_shuffle(true);
+    queue.set_repeat(RepeatMode::All);
+    queue.start(context(1), id(1));
+    assert_eq!(queue.next(true), Some(id(1)));
+}
+
+#[test]
 fn repeat_off_stops_after_the_last_track() {
     let mut queue = started(3, 3);
     assert_eq!(queue.next(true), None);
