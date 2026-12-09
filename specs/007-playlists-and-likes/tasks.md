@@ -2,7 +2,7 @@
 
 Plan: [plan.md](plan.md). Tags: `[assistant]` done by the assistant, `[owner]` done by the owner.
 
-- [ ] [assistant] Task 1: Migration 0002 and LikeRepository (FR-007-1, FR-007-8)
+- [ ] [assistant] Task 1: Migration 0004 and LikeRepository (FR-007-1, FR-007-8)
 - [ ] [assistant] Task 2: PlaylistRepository and PlaylistService (FR-007-2 to FR-007-8; AC-007-4, AC-007-5 at service level)
 - [ ] [assistant] Task 3: Commands, Liked view and playlist store (AC-007-1)
 - [ ] [assistant] Task 4: Sidebar playlists, inline create, Add to playlist menu (FR-007-2, FR-007-4, FR-007-7)
