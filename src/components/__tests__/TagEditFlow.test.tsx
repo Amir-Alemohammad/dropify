@@ -15,8 +15,13 @@ import { CONTEXT_MENU_LABELS, TAG_EDITOR_LABELS, TRACK_ROW_LABELS } from "../../
 import { makeTrack } from "../../services/library/__tests__/trackFixture";
 import { Selection } from "../../services/library/Selection";
 import { usePlayerStore } from "../../state/usePlayerStore";
+import { useTrackDialogStore } from "../../state/useTrackDialogStore";
 import { useSelectionStore } from "../../state/useSelectionStore";
 import type { TrackDetails } from "../../types/generated/TrackDetails";
+import { useLibraryStore } from "../../state/useLibraryStore";
+import { useUiStore } from "../../state/useUiStore";
+import { TracksView } from "../../views/TracksView";
+import { TrackDialogHost } from "../TrackDialogHost";
 import { TrackList } from "../TrackList";
 
 const READ_ONLY_MESSAGE =
@@ -52,7 +57,12 @@ function stubCore(save: () => Promise<unknown>) {
 
 /** Opens Edit tags for the second row the way the owner does, then types a new title and artist. */
 async function editSecondTrack(openWith: "more" | "rightClick") {
-  render(<TrackList tracks={tracks} onPlay={vi.fn()} onOpenArtist={vi.fn()} />);
+  render(
+    <>
+      <TrackList tracks={tracks} onPlay={vi.fn()} onOpenArtist={vi.fn()} />
+      <TrackDialogHost />
+    </>,
+  );
   if (openWith === "more") {
     fireEvent.click(screen.getAllByRole("button", { name: TRACK_ROW_LABELS.more })[1]);
   } else {
@@ -74,6 +84,7 @@ describe("Edit tags from the track menu, through to the core command", () => {
     vi.resetAllMocks();
     usePlayerStore.setState({ player: IDLE_PLAYER_STATE });
     useSelectionStore.setState({ selection: Selection.empty() });
+    useTrackDialogStore.setState({ dialog: null });
   });
   afterEach(() => cleanup());
 
@@ -142,6 +153,40 @@ describe("Edit tags from the track menu, through to the core command", () => {
     save();
 
     expect((await screen.findByRole("alert")).textContent).toBe(tauriArgError);
+    expect(screen.getByRole("dialog")).toBeTruthy();
+  });
+});
+
+describe("Edit tags in a view that the edit empties (I1)", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    usePlayerStore.setState({ player: IDLE_PLAYER_STATE });
+    useSelectionStore.setState({ selection: Selection.empty() });
+    useTrackDialogStore.setState({ dialog: null });
+    const lastNeedingTags = makeTrack(2, { needs_tags: true });
+    useLibraryStore.setState({ tracksById: { 2: lastNeedingTags }, order: [2] });
+    useUiStore.setState({ view: "needsTags", artist: null, query: "", sorts: {} });
+  });
+  afterEach(() => cleanup());
+
+  it("keeps the dialog open with the error when the file write fails after the view emptied", async () => {
+    stubCore(() => {
+      // The core publishes library:changed first, then returns the write error.
+      useLibraryStore
+        .getState()
+        .applyChange({ changed: [makeTrack(2, { needs_tags: false })], removed: [] });
+      return Promise.reject({ code: "tag_write", message: READ_ONLY_MESSAGE });
+    });
+    render(<TracksView view="needsTags" />);
+    fireEvent.click(screen.getAllByRole("button", { name: TRACK_ROW_LABELS.more })[0]);
+    fireEvent.click(screen.getByRole("menuitem", { name: CONTEXT_MENU_LABELS.editTags }));
+    fireEvent.change(await screen.findByDisplayValue("Title 2"), { target: { value: "Fixed" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: TAG_EDITOR_LABELS.writeToFile }));
+
+    save();
+
+    expect((await screen.findByRole("alert")).textContent).toBe(READ_ONLY_MESSAGE);
+    expect(screen.queryByRole("listbox")).toBeNull();
     expect(screen.getByRole("dialog")).toBeTruthy();
   });
 });

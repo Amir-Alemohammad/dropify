@@ -33,3 +33,32 @@ describe("ViewPlayback.shuffle", () => {
     expect(PlayerService.playContext).toHaveBeenCalledWith(context, 40);
   });
 });
+
+describe("ViewPlayback.playFromFirst (FR-006-2: plays the view in order)", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.mocked(PlayerService.setShuffle).mockResolvedValue(IDLE_PLAYER_STATE);
+    vi.mocked(PlayerService.playContext).mockResolvedValue(IDLE_PLAYER_STATE);
+  });
+
+  it("turns shuffle off first when an earlier Shuffle left it on", async () => {
+    usePlayerStore.setState({ player: { ...IDLE_PLAYER_STATE, shuffle: true } });
+
+    await ViewPlayback.playFromFirst(context);
+
+    expect(PlayerService.setShuffle).toHaveBeenCalledWith(false);
+    expect(PlayerService.setShuffle.mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(PlayerService.playContext).mock.invocationCallOrder[0],
+    );
+    expect(PlayerService.playContext).toHaveBeenCalledWith(context, 10);
+  });
+
+  it("leaves the player alone when shuffle is already off", async () => {
+    usePlayerStore.setState({ player: { ...IDLE_PLAYER_STATE, shuffle: false } });
+
+    await ViewPlayback.playFromFirst(context);
+
+    expect(PlayerService.setShuffle).not.toHaveBeenCalled();
+    expect(PlayerService.playContext).toHaveBeenCalledWith(context, 10);
+  });
+});

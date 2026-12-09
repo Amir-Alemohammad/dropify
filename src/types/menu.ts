@@ -65,3 +65,11 @@ export interface MenuDialog {
   kind: "edit" | "properties";
   id: TrackId;
 }
+
+/** The open track dialog, and how to open or close it. */
+export interface TrackDialogState {
+  dialog: MenuDialog | null;
+  openEdit: (id: TrackId) => void;
+  openProperties: (id: TrackId) => void;
+  close: () => void;
+}

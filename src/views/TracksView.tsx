@@ -1,6 +1,7 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 
 import { EmptyState } from "../components/EmptyState";
+import { TrackDialogHost } from "../components/TrackDialogHost";
 import { TrackList } from "../components/TrackList";
 import { ViewPlayButtons } from "../components/ViewPlayButtons";
 import { VIEW_HEADER_LABELS } from "../constants/labels";
@@ -8,6 +9,7 @@ import { useVisibleTracks } from "../hooks/useVisibleTracks";
 import { ViewHeader } from "../layout/ViewHeader";
 import { ViewContextBuilder } from "../services/library/ViewContextBuilder";
 import { ViewPlayback } from "../services/ViewPlayback";
+import { useSelectionStore } from "../state/useSelectionStore";
 import { useUiStore } from "../state/useUiStore";
 import type { Track } from "../types/generated/Track";
 import type { TrackViewId } from "../types/view";
@@ -30,6 +32,9 @@ export function TracksView({ view }: { view: TrackViewId }) {
     [context],
   );
 
+  // A selection belongs to the view it was made in.
+  useEffect(() => useSelectionStore.getState().clear(), [view, artist]);
+
   const totalMs = tracks.reduce((sum, track) => sum + track.duration_ms, 0);
   const subtitle = `${VIEW_HEADER_LABELS.trackCount(tracks.length)} · ${formatTotalTime(totalMs)}`;
 
@@ -47,6 +52,7 @@ export function TracksView({ view }: { view: TrackViewId }) {
       ) : (
         <TrackList tracks={tracks} onPlay={playTrack} onOpenArtist={openArtist} />
       )}
+      <TrackDialogHost />
     </>
   );
 }

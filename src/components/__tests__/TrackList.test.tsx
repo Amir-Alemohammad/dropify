@@ -20,7 +20,9 @@ import { Selection } from "../../services/library/Selection";
 import { TagService } from "../../services/TagService";
 import { PlayerService } from "../../services/PlayerService";
 import { usePlayerStore } from "../../state/usePlayerStore";
+import { useTrackDialogStore } from "../../state/useTrackDialogStore";
 import { useSelectionStore } from "../../state/useSelectionStore";
+import { TrackDialogHost } from "../TrackDialogHost";
 import { TrackList } from "../TrackList";
 
 /** Gives every element a size; removed again by `restoreListSize`. */
@@ -43,7 +45,12 @@ const tracksOf = (count: number) => Array.from({ length: count }, (_, i) => make
 
 function renderList(count: number) {
   const onPlay = vi.fn();
-  render(<TrackList tracks={tracksOf(count)} onPlay={onPlay} onOpenArtist={vi.fn()} />);
+  render(
+    <>
+      <TrackList tracks={tracksOf(count)} onPlay={onPlay} onOpenArtist={vi.fn()} />
+      <TrackDialogHost />
+    </>,
+  );
   return { onPlay };
 }
 
@@ -55,6 +62,7 @@ describe("TrackList", () => {
     vi.mocked(LibraryService.showInFolder).mockResolvedValue();
     usePlayerStore.setState({ player: IDLE_PLAYER_STATE });
     useSelectionStore.setState({ selection: Selection.empty() });
+    useTrackDialogStore.setState({ dialog: null });
   });
   afterEach(() => {
     cleanup();

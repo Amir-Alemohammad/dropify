@@ -30,3 +30,5 @@ export const SEARCH_INPUT_SELECTOR = 'input[type="search"]';
 /** A list row (role option) and the ⋯ button inside it. */
 export const ROW_SELECTOR = '[role="option"]';
 export const ROW_MORE_SELECTOR = ".more";
+/** The one row that Tab reaches in the list (roving tabindex). */
+export const TABBABLE_ROW_SELECTOR = `${ROW_SELECTOR}[tabindex="0"]`;

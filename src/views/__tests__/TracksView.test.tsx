@@ -15,6 +15,7 @@ import { makeTrack } from "../../services/library/__tests__/trackFixture";
 import { PlayerService } from "../../services/PlayerService";
 import { useLibraryStore } from "../../state/useLibraryStore";
 import { usePlayerStore } from "../../state/usePlayerStore";
+import { useSelectionStore } from "../../state/useSelectionStore";
 import { useUiStore } from "../../state/useUiStore";
 import type { Track } from "../../types/generated/Track";
 import { TracksView } from "../TracksView";
@@ -147,5 +148,17 @@ describe("TracksView", () => {
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Yan");
     expect(screen.queryByText("Bravo")).toBeNull();
     expect(screen.getByText("1 track · 1 s")).toBeTruthy();
+  });
+
+  it("clears the selection when the view changes, even for rows that are in both views", () => {
+    const { rerender } = render(<TracksView view="all" />);
+    fireEvent.click(screen.getByText("Bravo"), { ctrlKey: true });
+    expect(useSelectionStore.getState().selection.has(1)).toBe(true);
+
+    useUiStore.setState({ view: "artist", artist: "Zed" });
+    rerender(<TracksView view="artist" />);
+
+    expect(screen.getByText("Bravo")).toBeTruthy();
+    expect(useSelectionStore.getState().selection.has(1)).toBe(false);
   });
 });

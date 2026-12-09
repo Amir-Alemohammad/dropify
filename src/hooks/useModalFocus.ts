@@ -1,14 +1,16 @@
 import { type RefObject, useEffect } from "react";
 
+import { FocusReturn } from "../services/FocusReturn";
+
 const FOCUSABLE =
   'button:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
 
-/** Moves focus into the dialog, wraps Tab inside it, and returns focus to the opener on unmount. */
+/** Moves focus into the dialog, wraps Tab inside it, and returns focus to the opener on unmount (see `FocusReturn` when the opener is gone). */
 export function useModalFocus(dialog: RefObject<HTMLElement | null>): void {
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
     dialog.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
-    return () => opener?.focus();
+    return () => FocusReturn.to(opener);
   }, [dialog]);
 
   useEffect(() => {

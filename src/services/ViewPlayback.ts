@@ -11,9 +11,13 @@ export class ViewPlayback {
     return player.player.current === id ? player.togglePlay() : player.playContext(context, id);
   }
 
-  static playFromFirst(context: PlayContext): Promise<void> {
+  /** Plays the view in order: an earlier Shuffle must not carry over, so shuffle goes off first. */
+  static async playFromFirst(context: PlayContext): Promise<void> {
     const [first] = context.track_ids;
-    return usePlayerStore.getState().playContext(context, first);
+    if (usePlayerStore.getState().player.shuffle) {
+      await usePlayerStore.getState().setShuffle(false);
+    }
+    await usePlayerStore.getState().playContext(context, first);
   }
 
   /** Turns shuffle on and starts from a random row of the view's order (FR-006-2). */

@@ -56,4 +56,16 @@ describe("ModalDialog", () => {
     expect(onEscape).toHaveBeenCalledTimes(1);
     expect(onOutside).not.toHaveBeenCalled();
   });
+
+  it("does not let Escape reach a native document listener, which is how the queue drawer hears it", () => {
+    const drawer = vi.fn();
+    document.addEventListener("keydown", drawer);
+    const { onEscape } = open();
+
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    document.removeEventListener("keydown", drawer);
+
+    expect(onEscape).toHaveBeenCalledTimes(1);
+    expect(drawer).not.toHaveBeenCalled();
+  });
 });
