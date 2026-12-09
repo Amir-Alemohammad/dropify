@@ -40,6 +40,7 @@
 - Title and artist in the player bar are plain text (ruling R70): wire them to open the source view (scrolled to the row) and the artist view once real navigation exists.
 - "Play next" and "Add to queue" from a track row's menu (AC-008-4 and AC-005-2 through the real UI; spec 008 checked them through a dev-console `invoke`).
 - `ShortcutController` (src/services/ShortcutController.ts, key map in src/constants/shortcuts.ts) is shared: add the library shortcuts there instead of a second listener.
+- In the owner check session, also confirm one mouse-wheel notch over the volume slider moves the volume by 5; if not, lower `WHEEL_NOTCH_PX` (src/constants) to 40. Glance at the taller seek-bar hit area and the queue button's accent while the drawer is open.
 - AC-002-7: check there is no audio gap while a library scan runs (press Rescan during playback) in the owner check session.
 - When `TagEditorDialog` is mounted, Escape must not also close the overlay queue drawer (`useOverlayDrawer` listens on `document`; the dialog's Escape handler does not stop propagation), and the global player shortcuts (`useShortcuts`) must pause while a modal is open, for example by skipping events from inside `[aria-modal="true"]`.
 - The window title must refresh when the playing track's tags change: `title_updater.rs` updates only on `player:state`, so also refresh on `library:changed` for the current track id.
