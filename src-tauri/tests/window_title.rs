@@ -4,7 +4,9 @@ use std::time::{Duration, Instant};
 
 use dropify_lib::desktop::{TitleSyncSink, TitleTarget, TrackLookup, WindowTitle};
 use dropify_lib::events::EventSink;
-use dropify_lib::types::{AudioFormat, LibraryChanged, NameSource, PlayerState, RepeatMode, Track, TrackId};
+use dropify_lib::types::{
+    AudioFormat, LibraryChanged, NameSource, PlayerState, RepeatMode, Track, TrackId,
+};
 use serde_json::{json, Value};
 
 fn track(id: i64, title: Option<&str>, artist: Option<&str>) -> Track {
@@ -189,7 +191,11 @@ fn a_library_change_of_the_playing_track_refreshes_the_title() {
     let target = Arc::new(RecordingTarget::default());
     let sink = TitleSyncSink::new(Arc::new(ForwardedSink::default()), target.clone());
     let lookup = SharedLookup::default();
-    lookup.0.lock().unwrap().insert(1, track(1, Some("Song"), Some("Singer")));
+    lookup
+        .0
+        .lock()
+        .unwrap()
+        .insert(1, track(1, Some("Song"), Some("Singer")));
     sink.bind(Arc::new(lookup.clone()));
     sink.send("player:state", state(Some(1), true)).unwrap();
     target.wait_for_count(1);
@@ -210,7 +216,11 @@ fn a_library_change_of_another_track_leaves_the_title_alone() {
     let target = Arc::new(RecordingTarget::default());
     let sink = TitleSyncSink::new(Arc::new(ForwardedSink::default()), target.clone());
     let lookup = SharedLookup::default();
-    lookup.0.lock().unwrap().insert(1, track(1, Some("Song"), Some("Singer")));
+    lookup
+        .0
+        .lock()
+        .unwrap()
+        .insert(1, track(1, Some("Song"), Some("Singer")));
     sink.bind(Arc::new(lookup));
     sink.send("player:state", state(Some(1), true)).unwrap();
     target.wait_for_count(1);

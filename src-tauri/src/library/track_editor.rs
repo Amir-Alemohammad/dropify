@@ -68,7 +68,10 @@ impl TrackEditor {
         if !edit.write_to_file {
             return Ok(());
         }
-        let (title, artist) = (Self::filled(&edit.file_title), Self::filled(&edit.file_artist));
+        let (title, artist) = (
+            Self::filled(&edit.file_title),
+            Self::filled(&edit.file_artist),
+        );
         self.file_writer.write(edit.track_id, title, artist)
     }
 
