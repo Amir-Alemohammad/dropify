@@ -114,9 +114,9 @@
 
 Ruling R68 moved these manual checks here, because spec 005 has no UI to drive playback and an agent-driven run would play sound on the owner's speakers. Spec 005 recorded only the decode check (AC-005-7) in its `tasks.md` Notes.
 
-- [ ] AC-005-1 to AC-005-5: play, pause, seek, next, previous and queue behaviour, through the player bar UI.
-- [ ] AC-005-9: close the window while playing; PSS stays under 80 MB, measured from `/proc/<pid>/smaps_rollup` summed over the app's process tree.
-- [ ] AC-005-10: quit at about 1:23, restart; same track, same position, same queue, paused.
-- [ ] AC-005-11: owner unplugs headphones during playback (R58); playback pauses, and Play resumes on the new device. If unplug does not pause under PipeWire, add a follow-up for a default-sink listener (R63).
-- [ ] AC-002-7: no audio gap while a library scan runs.
-- [ ] Owner's audible check: real playback of the `.m4a` files and a few MP3s sounds clean (no clicks, no long gaps between tracks).
+- [x] AC-005-1 to AC-005-5: play, pause, seek, next, previous and queue behaviour, through the player bar UI.
+- [ ] AC-005-9 (moved to 009, R77): close the window while playing; PSS stays under 80 MB, measured from `/proc/<pid>/smaps_rollup` summed over the app's process tree.
+- [x] AC-005-10: quit at about 1:23, restart; same track, same position, same queue, paused.
+- [x] AC-005-11: owner unplugs headphones during playback (R58); playback pauses, and Play resumes on the new device. If unplug does not pause under PipeWire, add a follow-up for a default-sink listener (R63).
+- [ ] AC-002-7 (moved to 006): no audio gap while a library scan runs.
+- [x] Owner's audible check: real playback of the `.m4a` files and a few MP3s sounds clean (no clicks, no long gaps between tracks).
