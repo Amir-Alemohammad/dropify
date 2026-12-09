@@ -8,6 +8,7 @@ const TRUNCATED_SIZE: u64 = 10 * 1024;
 const FIXTURES: &[(&str, u64)] = &[
     ("tone-cbr.mp3", DEFAULT_LIMIT),
     ("tone-vbr.mp3", VBR_LIMIT),
+    ("tone-vbr-noxing.mp3", DEFAULT_LIMIT),
     ("tone.m4a", DEFAULT_LIMIT),
     ("tone.flac", DEFAULT_LIMIT),
     ("tone.ogg", DEFAULT_LIMIT),

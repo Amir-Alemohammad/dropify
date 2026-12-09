@@ -18,6 +18,10 @@ pub enum AppError {
     InvalidInput(String),
     #[error("could not decode audio: {0}")]
     Decode(String),
+    #[error("unsupported audio codec: {0}")]
+    UnsupportedCodec(String),
+    #[error("playback decode failed: {0}")]
+    DecodeFailed(String),
     /// Holds only the reason; the message adds the "Couldn't save into the file" frame once.
     #[error("{}{}{}", TAG_WRITE_FAILED_PREFIX, .0, TAG_WRITE_FAILED_SUFFIX)]
     TagWrite(String),
@@ -69,6 +73,8 @@ impl AppError {
             Self::NotFound(_) => "not_found",
             Self::InvalidInput(_) => "invalid_input",
             Self::Decode(_) => "decode",
+            Self::UnsupportedCodec(_) => "unsupported_codec",
+            Self::DecodeFailed(_) => "decode_failed",
             Self::TagWrite(_) => "tag_write",
             Self::Folder(_) => "folder",
             Self::Internal(_) => "internal",

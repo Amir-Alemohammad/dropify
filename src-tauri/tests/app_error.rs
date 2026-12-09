@@ -20,6 +20,16 @@ fn every_variant_serialises_to_code_and_message() {
         ),
         (AppError::Decode("bad frame".into()), "decode", "bad frame"),
         (
+            AppError::UnsupportedCodec("opus".into()),
+            "unsupported_codec",
+            "opus",
+        ),
+        (
+            AppError::DecodeFailed("cut short".into()),
+            "decode_failed",
+            "cut short",
+        ),
+        (
             AppError::TagWrite("read only".into()),
             "tag_write",
             "read only",

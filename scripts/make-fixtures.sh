@@ -12,6 +12,7 @@ fi
 OUT="$1"
 SHORT_SECONDS=3
 LONG_SECONDS=150
+SEEK_SECONDS=5
 BITEXACT=(-fflags +bitexact -flags:a +bitexact -map_metadata -1)
 WORK_DIR="$(mktemp -d)"
 trap 'rm -rf "$WORK_DIR"' EXIT
@@ -32,6 +33,8 @@ tone() {
 
 tone "$SHORT_SECONDS" "$OUT/tone-cbr.mp3" -c:a libmp3lame -b:a 128k
 tone "$LONG_SECONDS" "$OUT/tone-vbr.mp3" -c:a libmp3lame -q:a 9 -ac 1 -ar 22050
+# No Xing/Info header: the seek table must be built from frame headers alone.
+tone "$SEEK_SECONDS" "$OUT/tone-vbr-noxing.mp3" -c:a libmp3lame -q:a 9 -ac 1 -ar 22050 -write_xing 0
 tone "$SHORT_SECONDS" "$OUT/tone.m4a" -c:a aac -b:a 64k
 tone "$SHORT_SECONDS" "$OUT/tone.flac" -c:a flac
 tone "$SHORT_SECONDS" "$OUT/tone.ogg" -c:a libvorbis -q:a 2

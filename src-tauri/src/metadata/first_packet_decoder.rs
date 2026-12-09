@@ -5,7 +5,7 @@ use symphonia::core::codecs::CodecParameters;
 use symphonia::core::formats::{FormatReader, TrackType};
 use symphonia::core::packet::Packet;
 
-use super::DurationProbe;
+use super::container_opener::ContainerOpener;
 use crate::errors::AppError;
 
 /// Proves a file's audio still opens: finds its first audio packet and decodes it.
@@ -15,8 +15,8 @@ pub struct FirstPacketDecoder;
 
 impl FirstPacketDecoder {
     pub fn check(path: &Path) -> Result<(), AppError> {
-        let mut format = DurationProbe::open(path)
-            .ok_or_else(|| Self::failure("the container cannot be opened"))?;
+        let mut format = ContainerOpener::open(path)
+            .map_err(|_| Self::failure("the container cannot be opened"))?;
         let track = format
             .default_track(TrackType::Audio)
             .ok_or_else(|| Self::failure("the file has no audio track"))?;

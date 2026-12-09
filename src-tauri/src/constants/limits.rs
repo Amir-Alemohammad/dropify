@@ -20,3 +20,6 @@ pub const COVER_JPEG_QUALITY: u8 = 85;
 pub const COVER_BACKGROUND_RGB: [u8; 3] = [24, 24, 24];
 /// Most `library:scan-progress` events sent to the UI per second (the last one always goes out).
 pub const SCAN_PROGRESS_MAX_PER_SEC: u32 = 10;
+/// How far (ms) a track may end before the length its container declares before playback
+/// counts it as cut short.
+pub const EARLY_END_TOLERANCE_MS: u64 = 1_000;

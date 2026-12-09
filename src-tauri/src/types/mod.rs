@@ -1,6 +1,7 @@
 //! Shared data types exchanged with the UI (exported to TypeScript).
 
 mod app_error_payload;
+mod audio;
 mod audio_format;
 mod file_entry;
 mod file_stamp;
@@ -21,6 +22,7 @@ mod track_id;
 mod track_metadata;
 
 pub use app_error_payload::AppErrorPayload;
+pub use audio::DecodedInfo;
 pub use audio_format::AudioFormat;
 pub use file_entry::FileEntry;
 pub use file_stamp::FileStamp;
