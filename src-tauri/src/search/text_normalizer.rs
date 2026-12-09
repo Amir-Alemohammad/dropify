@@ -11,6 +11,12 @@ use crate::constants::text_normalization::{
 /// The rules and their order match the TypeScript twin
 /// (`src/services/library/TextNormalizer.ts`); both read
 /// `docs/design/normalization-cases.json` in their tests.
+///
+/// The result is a comparison key only, never display text: NFKD also folds
+/// hamza and madda (آ, أ, إ to ا), ligatures and fullwidth forms. Known
+/// parity gaps outside Persian/English names: JS `toLowerCase` applies final
+/// sigma and Rust does not; `\s` and `char::is_whitespace` differ on U+FEFF
+/// and U+0085.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct TextNormalizer;
 

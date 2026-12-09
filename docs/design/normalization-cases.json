@@ -1,23 +1,167 @@
 [
-  { "name": "arabic yeh equals persian yeh", "input": "علي", "expected": "علی" },
-  { "name": "arabic kaf equals persian kaf", "input": "كار", "expected": "کار" },
-  { "name": "alef maksura becomes persian yeh", "input": "موسى", "expected": "موسی" },
-  { "name": "persian digits become ascii", "input": "۱۲۳", "expected": "123" },
-  { "name": "arabic-indic digits become ascii", "input": "١٢٣", "expected": "123" },
-  { "name": "mixed digit scripts", "input": "۰٩x۷٨", "expected": "09x78" },
-  { "name": "zwnj becomes space", "input": "می‌رسم", "expected": "می رسم" },
-  { "name": "underscore becomes space", "input": "Example", "expected": "Example" },
-  { "name": "hyphen becomes space", "input": "Jay-Z", "expected": "jay z" },
-  { "name": "repeated spaces collapse and ends trim", "input": "  Jay-Z   Song ", "expected": "jay z song" },
-  { "name": "separators next to spaces collapse", "input": " _ a -_- b ‌", "expected": "a b" },
-  { "name": "harakat are dropped", "input": "مَحمّد", "expected": "محمد" },
-  { "name": "superscript alef is dropped", "input": "رحمٰن", "expected": "رحمن" },
-  { "name": "latin diacritics are dropped through nfkd", "input": "Beyoncé Zoë", "expected": "beyonce zoe" },
-  { "name": "tatweel is dropped", "input": "سلـــام", "expected": "سلام" },
-  { "name": "mixed case lowers", "input": "Example", "expected": "Example" },
-  { "name": "empty input", "input": "", "expected": "" },
-  { "name": "only separators", "input": "_-‌ ", "expected": "" },
-  { "name": "telegram name with underscores and track number", "input": "Example", "expected": "shayea gole yakh (128).mp3" },
-  { "name": "telegram persian name with arabic letters and digits", "input": "محسن_چاوشی_-_ايران_١٣٩٩", "expected": "محسن چاوشی ایران 1399" },
-  { "name": "telegram name with zwnj and harakat", "input": "همایون‌شجریان - بیداد", "expected": "همایون شجریان بیداد" }
+  {
+    "name": "arabic yeh equals persian yeh",
+    "input": "علي",
+    "expected": "علی"
+  },
+  {
+    "name": "arabic kaf equals persian kaf",
+    "input": "كار",
+    "expected": "کار"
+  },
+  {
+    "name": "alef maksura becomes persian yeh",
+    "input": "موسى",
+    "expected": "موسی"
+  },
+  {
+    "name": "persian digits become ascii",
+    "input": "۱۲۳",
+    "expected": "123"
+  },
+  {
+    "name": "arabic-indic digits become ascii",
+    "input": "١٢٣",
+    "expected": "123"
+  },
+  {
+    "name": "mixed digit scripts",
+    "input": "۰٩x۷٨",
+    "expected": "09x78"
+  },
+  {
+    "name": "zwnj becomes space",
+    "input": "می‌رسم",
+    "expected": "می رسم"
+  },
+  {
+    "name": "underscore becomes space",
+    "input": "Example",
+    "expected": "Example"
+  },
+  {
+    "name": "hyphen becomes space",
+    "input": "Jay-Z",
+    "expected": "jay z"
+  },
+  {
+    "name": "repeated spaces collapse and ends trim",
+    "input": "  Jay-Z   Song ",
+    "expected": "jay z song"
+  },
+  {
+    "name": "separators next to spaces collapse",
+    "input": " _ a -_- b ‌",
+    "expected": "a b"
+  },
+  {
+    "name": "harakat are dropped",
+    "input": "مَحمّد",
+    "expected": "محمد"
+  },
+  {
+    "name": "superscript alef is dropped",
+    "input": "رحمٰن",
+    "expected": "رحمن"
+  },
+  {
+    "name": "latin diacritics are dropped through nfkd",
+    "input": "Beyoncé Zoë",
+    "expected": "beyonce zoe"
+  },
+  {
+    "name": "tatweel is dropped",
+    "input": "سلـــام",
+    "expected": "سلام"
+  },
+  {
+    "name": "mixed case lowers",
+    "input": "Example",
+    "expected": "Example"
+  },
+  {
+    "name": "empty input",
+    "input": "",
+    "expected": ""
+  },
+  {
+    "name": "only separators",
+    "input": "_-‌ ",
+    "expected": ""
+  },
+  {
+    "name": "telegram name with underscores and track number",
+    "input": "Example",
+    "expected": "shayea gole yakh (128).mp3"
+  },
+  {
+    "name": "telegram persian name with arabic letters and digits",
+    "input": "محسن_چاوشی_-_ايران_١٣٩٩",
+    "expected": "محسن چاوشی ایران 1399"
+  },
+  {
+    "name": "telegram name with zwnj and harakat",
+    "input": "همایون‌شجریان - بیداد",
+    "expected": "همایون شجریان بیداد"
+  },
+  {
+    "name": "lam-alef ligature",
+    "input": "ﻻ",
+    "expected": "لا"
+  },
+  {
+    "name": "allah ligature",
+    "input": "ﷲ",
+    "expected": "الله"
+  },
+  {
+    "name": "arabic presentation form beh",
+    "input": "ﺑ",
+    "expected": "ب"
+  },
+  {
+    "name": "arabic presentation form heh",
+    "input": "ﻫ",
+    "expected": "ه"
+  },
+  {
+    "name": "alef with madda",
+    "input": "آب",
+    "expected": "اب"
+  },
+  {
+    "name": "alef with hamza above",
+    "input": "أحمد",
+    "expected": "احمد"
+  },
+  {
+    "name": "alef with hamza below",
+    "input": "إيمان",
+    "expected": "ایمان"
+  },
+  {
+    "name": "waw with hamza",
+    "input": "مؤمن",
+    "expected": "مومن"
+  },
+  {
+    "name": "yeh with hamza",
+    "input": "شئ",
+    "expected": "شی"
+  },
+  {
+    "name": "heh with yeh above",
+    "input": "ۀ",
+    "expected": "ە"
+  },
+  {
+    "name": "fullwidth latin",
+    "input": "ＡＢＣ",
+    "expected": "abc"
+  },
+  {
+    "name": "fullwidth digits",
+    "input": "１２３",
+    "expected": "123"
+  }
 ]
