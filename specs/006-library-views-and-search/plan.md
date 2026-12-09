@@ -35,6 +35,13 @@
 - During the in-app write checks, count how many real files the tag writer refuses because lofty's strict read fails (for example zero-length ID3v2 frames). If refusals are common, plan a fix.
 - Known minor: an MP3 whose ID3v2 tag sits after junk bytes gets a second tag at the front holding only title and artist, which hides the old tag's other fields (they are not erased).
 
+### Carry-forward from spec 008
+
+- Title and artist in the player bar are plain text (ruling R70): wire them to open the source view (scrolled to the row) and the artist view once real navigation exists.
+- "Play next" and "Add to queue" from a track row's menu (AC-008-4 and AC-005-2 through the real UI; spec 008 checked them through a dev-console `invoke`).
+- `ShortcutController` (src/services/ShortcutController.ts, key map in src/constants/shortcuts.ts) is shared: add the library shortcuts there instead of a second listener.
+- AC-002-7: check there is no audio gap while a library scan runs (press Rescan during playback) in the owner check session.
+
 ## Review Focus
 
 1. **Normalization parity:** Rust and TypeScript `TextNormalizer` give identical output for every shared case (Task 1).

@@ -21,6 +21,12 @@
 - Hidden-window memory target under 80 MB PSS (P4), measured as in spec 010.
 - Tests one file at a time (P10).
 
+## Carry-forward from spec 005 and 008
+
+- AC-005-9 (ruling R77): today closing the window quits the app. Task 4 (WindowLifecycle) must keep playback running with the window closed; then measure PSS with the window closed while playing (target under 80 MB, P4), summing `/proc/<pid>/smaps_rollup` over the app's process tree, and record it in spec 005's tasks.md Notes.
+- The window title is set by the core (`TitleSyncSink`, src-tauri/src/desktop/), so it keeps following the track while the WebView is destroyed; recheck it when the window is re-created.
+- Headphone unplug pausing playback was confirmed by the owner on 2026-12-09 (AC-005-11), so the R63 PipeWire default-sink listener is not needed.
+
 ## Review Focus
 
 1. **Destroy and recreate:** after five hide and show cycles, the view, scroll position and player state are restored and memory does not grow (Task 4).
