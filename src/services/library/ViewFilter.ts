@@ -3,6 +3,7 @@ import { RECENT_DAYS, SECONDS_PER_DAY } from "../../constants/views";
 import type { Track } from "../../types/generated/Track";
 import type { Clock, ViewSpec } from "../../types/view";
 import { TextNormalizer } from "./TextNormalizer";
+import { TrackKeys } from "./TrackKeys";
 
 /** Picks the tracks a library view shows (FR-006-13 for Recent). */
 export class ViewFilter {
@@ -34,8 +35,7 @@ export class ViewFilter {
   }
 
   private hasArtist(key: string) {
-    return (track: Track) =>
-      key !== "" && track.artist !== null && TextNormalizer.normalize(track.artist) === key;
+    return (track: Track) => key !== "" && track.artist !== null && TrackKeys.artist(track) === key;
   }
 
   /** Playlists keep their own order, so the result follows `trackIds`, not the library. */

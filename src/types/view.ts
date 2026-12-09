@@ -41,12 +41,11 @@ export interface ArtistGroup {
   count: number;
 }
 
-/** A track with its normalized sort keys, computed once per sort. */
-export interface KeyedTrack {
-  track: Track;
-  title: string;
+/** A track's normalized text keys; each is filled in the first time it is asked for. */
+export interface TextKeys {
+  title?: string;
   /** Empty when the track has no artist. */
-  artist: string;
+  artist?: string;
 }
 
 /** A view with its own sidebar item; the Artist view sits under Artists. */

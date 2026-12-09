@@ -1,42 +1,37 @@
 import { SORT_COLLATOR } from "../../constants/sort";
 import type { Track } from "../../types/generated/Track";
-import type { KeyedTrack, SortKey } from "../../types/view";
-import { TextNormalizer } from "./TextNormalizer";
+import type { SortKey } from "../../types/view";
+import { TrackKeys } from "./TrackKeys";
 
-/** Orders tracks by a sort key; normalized text keys are computed once per call. */
+/** Orders tracks by a sort key; text keys come from the per-track cache, number keys need no text. */
 export class TrackSorter {
   sort(tracks: readonly Track[], key: SortKey): Track[] {
-    const keyed = tracks.map(TrackSorter.toKeyed);
-    return keyed.sort((a, b) => this.compare(a, b, key)).map((entry) => entry.track);
+    return [...tracks].sort(this.comparatorFor(key));
   }
 
-  private static toKeyed(track: Track): KeyedTrack {
-    return {
-      track,
-      title: TextNormalizer.normalize(track.title ?? track.file_name),
-      artist: TextNormalizer.normalize(track.artist ?? ""),
-    };
-  }
-
-  private compare(a: KeyedTrack, b: KeyedTrack, key: SortKey): number {
+  private comparatorFor(key: SortKey): (a: Track, b: Track) => number {
     switch (key) {
       case "added":
-        return b.track.first_seen_at - a.track.first_seen_at;
+        return (a, b) => b.first_seen_at - a.first_seen_at;
       case "title":
-        return SORT_COLLATOR.compare(a.title, b.title);
+        return this.compareTitles;
       case "artist":
-        return this.compareArtists(a, b) || SORT_COLLATOR.compare(a.title, b.title);
+        return (a, b) => this.compareArtists(a, b) || this.compareTitles(a, b);
       case "duration":
-        return b.track.duration_ms - a.track.duration_ms;
+        return (a, b) => b.duration_ms - a.duration_ms;
       case "playCount":
-        return b.track.play_count - a.track.play_count;
+        return (a, b) => b.play_count - a.play_count;
     }
   }
 
-  private compareArtists(a: KeyedTrack, b: KeyedTrack): number {
-    if (a.artist === "" || b.artist === "") {
-      return Number(a.artist === "") - Number(b.artist === "");
+  private readonly compareTitles = (a: Track, b: Track): number =>
+    SORT_COLLATOR.compare(TrackKeys.title(a), TrackKeys.title(b));
+
+  private compareArtists(a: Track, b: Track): number {
+    const [first, second] = [TrackKeys.artist(a), TrackKeys.artist(b)];
+    if (first === "" || second === "") {
+      return Number(first === "") - Number(second === "");
     }
-    return SORT_COLLATOR.compare(a.artist, b.artist);
+    return SORT_COLLATOR.compare(first, second);
   }
 }
