@@ -11,6 +11,7 @@ interface RowPatch {
   playing?: boolean;
   selected?: boolean;
   tabbable?: boolean;
+  menuOpen?: boolean;
 }
 
 function renderRow(track: Track, patch: RowPatch = {}) {
@@ -28,6 +29,7 @@ function renderRow(track: Track, patch: RowPatch = {}) {
       playing={patch.playing ?? false}
       selected={patch.selected ?? false}
       tabbable={patch.tabbable ?? true}
+      menuOpen={patch.menuOpen ?? false}
       onPlay={onPlay}
       onOpenArtist={onOpenArtist}
       onSelect={onSelect}
@@ -202,6 +204,23 @@ describe("TrackRow", () => {
         expect.objectContaining({ opener: more }),
       );
       expect(onPlay).not.toHaveBeenCalled();
+    });
+
+    it("keeps the artist and more buttons out of the Tab order", () => {
+      renderRow(makeTrack(7, { artist: "Example" }));
+
+      expect(screen.getByRole("button", { name: "Example" }).getAttribute("tabindex")).toBe("-1");
+      expect(
+        screen.getByRole("button", { name: TRACK_ROW_LABELS.more }).getAttribute("tabindex"),
+      ).toBe("-1");
+    });
+
+    it("tells screen readers whether its menu is open", () => {
+      renderRow(makeTrack(7), { menuOpen: true });
+
+      expect(
+        screen.getByRole("button", { name: TRACK_ROW_LABELS.more }).getAttribute("aria-expanded"),
+      ).toBe("true");
     });
 
     it("reports focus so the roving row follows it", () => {

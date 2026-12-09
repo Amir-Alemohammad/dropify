@@ -42,10 +42,15 @@ export interface TrackMenuHandlers {
   edit: (id: TrackId) => void;
   showInFolder: (id: TrackId) => void;
   properties: (id: TrackId) => void;
+  openArtist: (artist: string) => void;
 }
 
 /** An open track menu: the tracks it acts on, in visible order, and where it is. */
 export interface TrackMenuRequest {
+  /** The track the menu was opened on (its ⋯ button shows aria-expanded). */
+  anchorId: TrackId;
+  /** The anchor track's artist, if it has one; Go to artist opens it. */
+  anchorArtist: string | null;
   ids: TrackId[];
   origin: MenuOrigin;
 }

@@ -4,7 +4,8 @@ import type { MenuItem, TrackMenuHandlers } from "../../types/menu";
 
 /** The items of the ⋯ menu (FR-006-6). Several selected tracks get only the items that apply to all. */
 export class TrackMenuItems {
-  static build(ids: TrackId[], handlers: TrackMenuHandlers): MenuItem[] {
+  /** `artist` is the single track's artist, if it has one; it is what Go to artist opens. */
+  static build(ids: TrackId[], handlers: TrackMenuHandlers, artist: string | null): MenuItem[] {
     const shared = [
       { id: "play-next", label: LABELS.playNext, onSelect: () => handlers.playNext(ids) },
       { id: "enqueue", label: LABELS.addToQueue, onSelect: () => handlers.enqueue(ids) },
@@ -21,11 +22,15 @@ export class TrackMenuItems {
       return [...shared, playlist];
     }
     const [id] = ids;
+    const goToArtist: MenuItem[] = artist
+      ? [{ id: "artist", label: LABELS.goToArtist, onSelect: () => handlers.openArtist(artist) }]
+      : [];
     return [
       shared[0],
       shared[1],
       { id: "edit", label: LABELS.editTags, onSelect: () => handlers.edit(id) },
       playlist,
+      ...goToArtist,
       {
         id: "show",
         label: LABELS.showInFolder,

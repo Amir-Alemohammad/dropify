@@ -85,7 +85,7 @@ describe("useShortcuts", () => {
       </>,
     );
 
-    press({ key: "f", ctrlKey: true });
+    press({ key: "f", code: "KeyF", ctrlKey: true });
 
     expect(document.activeElement).toBe(view.getByLabelText("search"));
   });
@@ -94,11 +94,43 @@ describe("useShortcuts", () => {
     render(
       <>
         <Probe />
-        <div role="dialog" aria-modal="true" />
+        <div className="dialog" role="dialog" aria-modal="true" />
       </>,
     );
 
     expect(press({ key: "ArrowRight", ctrlKey: true }).defaultPrevented).toBe(false);
     expect(service.next).not.toHaveBeenCalled();
+  });
+
+  it("Ctrl+F focuses search on the Persian layout too", () => {
+    const view = render(
+      <>
+        <Probe />
+        <input type="search" aria-label="search" />
+      </>,
+    );
+
+    press({ key: "ب", code: "KeyF", ctrlKey: true });
+
+    expect(document.activeElement).toBe(view.getByLabelText("search"));
+  });
+
+  it("keeps the player shortcuts while the overlay queue drawer is open", () => {
+    render(
+      <>
+        <Probe />
+        <aside className="queue" role="dialog" aria-modal="true" />
+      </>,
+    );
+
+    expect(press({ key: "ArrowRight", ctrlKey: true }).defaultPrevented).toBe(true);
+    expect(service.next).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not swallow Enter or Escape when they have nothing to act on", () => {
+    render(<Probe />);
+
+    expect(press({ key: "Enter" }).defaultPrevented).toBe(false);
+    expect(press({ key: "Escape" }).defaultPrevented).toBe(false);
   });
 });

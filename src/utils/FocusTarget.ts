@@ -1,5 +1,8 @@
-import { OPEN_MODAL_SELECTOR } from "../constants/trackList";
-import { SPACE_USING_SELECTOR, TEXT_INPUT_TYPES } from "../constants/shortcuts";
+import {
+  OPEN_MODAL_SELECTOR,
+  SPACE_USING_SELECTOR,
+  TEXT_INPUT_TYPES,
+} from "../constants/shortcuts";
 
 /** Answers what kind of control an event came from. */
 export class FocusTarget {

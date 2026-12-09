@@ -5,6 +5,7 @@ import { LibraryService } from "../services/LibraryService";
 import { MenuActionRunner } from "../services/library/MenuActionRunner";
 import { TrackMenuItems } from "../services/library/TrackMenuItems";
 import { PlayerService } from "../services/PlayerService";
+import { useUiStore } from "../state/useUiStore";
 import type { MenuDialog, TrackMenuHandlers, TrackMenuHostProps } from "../types/menu";
 import { ContextMenu } from "./ContextMenu";
 import { TagEditorDialog } from "./TagEditorDialog";
@@ -21,6 +22,7 @@ export function TrackMenuHost({ menu, onClose }: TrackMenuHostProps) {
       edit: (id) => setDialog({ kind: "edit", id }),
       showInFolder: (id) => void MenuActionRunner.run(() => LibraryService.showInFolder(id)),
       properties: (id) => setDialog({ kind: "properties", id }),
+      openArtist: (artist) => useUiStore.getState().openArtist(artist),
     }),
     [],
   );
@@ -31,7 +33,11 @@ export function TrackMenuHost({ menu, onClose }: TrackMenuHostProps) {
       {menu && (
         <ContextMenu
           label={CONTEXT_MENU_LABELS.menu}
-          items={TrackMenuItems.build(menu.ids, handlers)}
+          items={TrackMenuItems.build(
+            menu.ids,
+            handlers,
+            menu.ids.length === 1 ? menu.anchorArtist : null,
+          )}
           origin={menu.origin}
           onClose={onClose}
         />

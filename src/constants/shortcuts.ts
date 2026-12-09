@@ -7,7 +7,7 @@ export const SHORTCUT_BINDINGS: readonly ShortcutBinding[] = [
   { key: "ArrowUp", ctrl: true, action: "volumeUp", repeatable: true },
   { key: "ArrowDown", ctrl: true, action: "volumeDown", repeatable: true },
   { key: " ", ctrl: false, action: "togglePlay", yieldsToInteractive: true },
-  { key: "f", ctrl: true, action: "focusSearch" },
+  { key: "f", code: "KeyF", ctrl: true, action: "focusSearch" },
   { key: "Enter", ctrl: false, action: "playFocusedRow", yieldsToInteractive: true },
   { key: "F10", ctrl: false, shift: true, action: "openRowMenu" },
   { key: "ContextMenu", ctrl: false, action: "openRowMenu" },
@@ -27,3 +27,6 @@ export const TEXT_INPUT_TYPES: ReadonlySet<string> = new Set([
 
 /** Controls where Space already has its own meaning. */
 export const SPACE_USING_SELECTOR = "button, a[href], select, summary, textarea, [role='button']";
+
+/** A real modal dialog (the ModalDialog shell). The overlay queue drawer also sets aria-modal but is not one. */
+export const OPEN_MODAL_SELECTOR = '.dialog[aria-modal="true"]';

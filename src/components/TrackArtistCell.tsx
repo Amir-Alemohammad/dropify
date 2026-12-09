@@ -16,6 +16,8 @@ export function TrackArtistCell({ artist, onOpenArtist }: TrackArtistCellProps) 
     <button
       type="button"
       className="t-artist"
+      // Reached through the menu's Go to artist; Tab stays on the one roving row.
+      tabIndex={-1}
       onClick={(event) => {
         event.stopPropagation();
         onOpenArtist(name);

@@ -1,5 +1,4 @@
-const UNITS = ["B", "KB", "MB", "GB"] as const;
-const STEP = 1024;
+import { SIZE_STEP as STEP, SIZE_UNITS as UNITS } from "../constants/fileSize";
 
 /** A file size for people: 1,536 becomes "1.5 KB". */
 export function formatBytes(bytes: number): string {

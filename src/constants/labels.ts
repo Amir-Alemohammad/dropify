@@ -161,10 +161,12 @@ export const CONTEXT_MENU_LABELS = {
   addToPlaylist: "Add to playlist",
   showInFolder: "Show in folder",
   properties: "Properties",
+  goToArtist: "Go to artist",
 } as const;
 
 export const TRACK_PROPERTIES_LABELS = {
   heading: "Properties",
+  loading: "Loading…",
   close: "Close",
   path: "Path",
   size: "Size",

@@ -30,6 +30,3 @@ export const SEARCH_INPUT_SELECTOR = 'input[type="search"]';
 /** A list row (role option) and the ⋯ button inside it. */
 export const ROW_SELECTOR = '[role="option"]';
 export const ROW_MORE_SELECTOR = ".more";
-/** Anything that marks an open modal dialog. */
-export const OPEN_MODAL_SELECTOR = '[aria-modal="true"]';
-export const MENU_ITEM_SELECTOR = '[role="menuitem"]';

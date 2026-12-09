@@ -22,6 +22,7 @@ export const TrackRow = memo(function TrackRow({
   playing,
   selected,
   tabbable,
+  menuOpen,
   focusRef,
   onPlay,
   onOpenArtist,
@@ -76,7 +77,9 @@ export const TrackRow = memo(function TrackRow({
           icon="more"
           label={TRACK_ROW_LABELS.more}
           className="more"
+          tabIndex={-1}
           aria-haspopup="menu"
+          aria-expanded={menuOpen}
           onClick={(event) => onOpenMenu(track, MenuOrigins.belowButton(event.currentTarget))}
         />
       </span>

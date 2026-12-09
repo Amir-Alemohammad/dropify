@@ -1,4 +1,4 @@
-import { MENU_ITEM_SELECTOR } from "../../constants/trackList";
+import { MENU_ITEM_SELECTOR } from "../../constants/menu";
 
 /** Moves focus between the items of a menu with the keyboard. */
 export class MenuFocus {

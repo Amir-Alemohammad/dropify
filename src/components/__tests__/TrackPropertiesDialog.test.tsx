@@ -85,4 +85,11 @@ describe("TrackPropertiesDialog", () => {
 
     await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("gone"));
   });
+
+  it("shows a loading note until the details arrive", async () => {
+    vi.mocked(TagService.details).mockReturnValue(new Promise(() => undefined));
+    render(<TrackPropertiesDialog trackId={5} onClose={vi.fn()} />);
+
+    expect(screen.getByRole("status").textContent).toBe(LABELS.loading);
+  });
 });

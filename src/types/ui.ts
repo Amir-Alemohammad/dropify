@@ -50,3 +50,10 @@ export interface CoverGradient {
   from: string;
   to: string;
 }
+
+export interface ModalDialogProps {
+  /** Id of the heading that names the dialog. */
+  labelledBy: string;
+  onEscape: () => void;
+  children: ReactNode;
+}

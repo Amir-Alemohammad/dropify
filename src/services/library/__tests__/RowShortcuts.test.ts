@@ -64,4 +64,15 @@ describe("RowShortcuts", () => {
 
     expect(useSelectionStore.getState().selection.size).toBe(0);
   });
+
+  it("reports whether it acted", () => {
+    mount('<button id="other"></button>');
+    document.getElementById("other")?.focus();
+    const shortcuts = new RowShortcuts();
+
+    expect(shortcuts.focusSearch()).toBe(false);
+    expect(shortcuts.playFocusedRow()).toBe(false);
+    expect(shortcuts.openRowMenu()).toBe(false);
+    expect(shortcuts.dismiss()).toBe(false);
+  });
 });

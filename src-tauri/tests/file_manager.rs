@@ -40,12 +40,22 @@ fn show_selects_the_file_through_dbus_with_plain_arguments() {
     let calls = calls.lock().unwrap();
     assert_eq!(calls.len(), 1);
     assert_eq!(calls[0].0, "gdbus");
-    assert!(calls[0]
-        .1
-        .contains(&"org.freedesktop.FileManager1.ShowItems".to_owned()));
-    assert!(calls[0]
-        .1
-        .contains(&"['file:///music/a%20b/it%27s.mp3']".to_owned()));
+    let expected: Vec<String> = [
+        "call",
+        "--session",
+        "--dest",
+        "org.freedesktop.FileManager1",
+        "--object-path",
+        "/org/freedesktop/FileManager1",
+        "--method",
+        "org.freedesktop.FileManager1.ShowItems",
+        "['file:///music/a%20b/it%27s.mp3']",
+        "",
+    ]
+    .iter()
+    .map(|part| (*part).to_owned())
+    .collect();
+    assert_eq!(calls[0].1, expected);
 }
 
 #[test]

@@ -118,4 +118,30 @@ describe("ContextMenu", () => {
     expect(menu.style.left).toBe("10px");
     expect(menu.style.top).toBe("20px");
   });
+
+  it("keeps Escape from reaching the window, so the selection stays", () => {
+    const { menu } = open(items());
+    const onWindow = vi.fn();
+    window.addEventListener("keydown", onWindow);
+
+    fireEvent.keyDown(menu, { key: "Escape" });
+
+    window.removeEventListener("keydown", onWindow);
+    expect(onWindow).not.toHaveBeenCalled();
+  });
+
+  it("closes when the page scrolls or the window resizes", () => {
+    const { onClose } = open(items());
+
+    fireEvent.scroll(document.body);
+    fireEvent(window, new Event("resize"));
+
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it("suppresses the native context menu on itself", () => {
+    const { menu } = open(items());
+
+    expect(fireEvent.contextMenu(menu)).toBe(false);
+  });
 });

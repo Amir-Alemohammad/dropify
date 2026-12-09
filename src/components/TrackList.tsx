@@ -44,6 +44,7 @@ export function TrackList({ tracks, onPlay, onOpenArtist }: TrackListProps) {
         playing={playing && track.id === currentId}
         selected={selection.has(track.id)}
         tabbable={track.id === navigation.tabbableId}
+        menuOpen={menu?.anchorId === track.id}
         focusRef={track.id === navigation.tabbableId ? navigation.focusRef : undefined}
         onPlay={onPlay}
         onOpenArtist={onOpenArtist}
@@ -57,6 +58,7 @@ export function TrackList({ tracks, onPlay, onOpenArtist }: TrackListProps) {
       currentId,
       playing,
       selection,
+      menu?.anchorId,
       navigation.tabbableId,
       navigation.focusRef,
       navigation.onFocusRow,
@@ -81,6 +83,7 @@ export function TrackList({ tracks, onPlay, onOpenArtist }: TrackListProps) {
           <VirtualRows
             tracks={tracks}
             activeIndex={navigation.activeIndex}
+            scrollTarget={navigation.scrollTarget}
             scrollRef={scrollRef}
             renderRow={renderRow}
           />

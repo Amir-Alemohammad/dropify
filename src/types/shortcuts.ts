@@ -13,6 +13,8 @@ export type ShortcutActionName =
 export interface ShortcutBinding {
   /** `KeyboardEvent.key` value. */
   key: string;
+  /** `KeyboardEvent.code`; when set it is matched instead of `key`, so letters work on any layout and with Caps Lock. */
+  code?: string;
   ctrl: boolean;
   /** Shift must be held; when omitted it must not be. */
   shift?: boolean;
@@ -34,11 +36,11 @@ export interface ShortcutPlayer {
 
 /** The library list's side of the shortcuts (FR-006-15); the list wires these to its rows. */
 export interface LibraryShortcuts {
-  focusSearch: () => void;
-  /** Plays the row that has focus, as a click on it would. */
-  playFocusedRow: () => void;
-  /** Opens the ⋯ menu of the row that has focus. */
-  openRowMenu: () => void;
-  /** Esc: closes menus and clears the selection. */
-  dismiss: () => void;
+  focusSearch: () => boolean;
+  /** Plays the row that has focus, as a click on it would. False when no row has focus. */
+  playFocusedRow: () => boolean;
+  /** Opens the ⋯ menu of the row that has focus. False when no row has focus. */
+  openRowMenu: () => boolean;
+  /** Esc: clears the selection. False when there was none. (The open menu closes itself.) */
+  dismiss: () => boolean;
 }

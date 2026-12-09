@@ -26,18 +26,22 @@ export class ShortcutController {
     if (!binding || this.ignores(binding, event)) {
       return false;
     }
-    this.perform(binding.action);
-    return true;
+    return this.perform(binding.action);
   }
 
   private matches(binding: ShortcutBinding, event: KeyboardEvent): boolean {
     return (
-      binding.key === event.key &&
+      this.keyMatches(binding, event) &&
       binding.ctrl === event.ctrlKey &&
       !event.altKey &&
       !event.metaKey &&
       (binding.shift ?? false) === event.shiftKey
     );
+  }
+
+  /** A binding with a `code` matches the physical key; otherwise the typed character. */
+  private keyMatches(binding: ShortcutBinding, event: KeyboardEvent): boolean {
+    return binding.code === undefined ? binding.key === event.key : binding.code === event.code;
   }
 
   private ignores(binding: ShortcutBinding, event: KeyboardEvent): boolean {
@@ -47,18 +51,19 @@ export class ShortcutController {
     return repeatedHold || keptByControl;
   }
 
-  private perform(action: ShortcutActionName): void {
+  /** Returns true when the action did something. */
+  private perform(action: ShortcutActionName): boolean {
     switch (action) {
       case "next":
-        return this.player.next();
+        return this.done(() => this.player.next());
       case "previous":
-        return this.player.previous();
+        return this.done(() => this.player.previous());
       case "togglePlay":
-        return this.player.togglePlay();
+        return this.done(() => this.player.togglePlay());
       case "volumeUp":
-        return this.changeVolume(VOLUME_STEP);
+        return this.done(() => this.changeVolume(VOLUME_STEP));
       case "volumeDown":
-        return this.changeVolume(-VOLUME_STEP);
+        return this.done(() => this.changeVolume(-VOLUME_STEP));
       case "focusSearch":
         return this.library.focusSearch();
       case "playFocusedRow":
@@ -68,6 +73,11 @@ export class ShortcutController {
       case "dismiss":
         return this.library.dismiss();
     }
+  }
+
+  private done(action: () => void): true {
+    action();
+    return true;
   }
 
   private changeVolume(delta: number): void {

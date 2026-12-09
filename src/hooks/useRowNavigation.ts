@@ -6,6 +6,7 @@ import type { TrackId } from "../types/generated/TrackId";
 /** Roving tabindex over the rows: one row is tabbable, Up and Down move to the previous or next. */
 export function useRowNavigation(order: readonly TrackId[]) {
   const [activeId, setActiveId] = useState<TrackId | null>(null);
+  const [scrollTarget, setScrollTarget] = useState<number | null>(null);
   const wantsFocus = useRef(false);
 
   const tabbableId = activeId !== null && order.includes(activeId) ? activeId : (order[0] ?? null);
@@ -31,14 +32,15 @@ export function useRowNavigation(order: readonly TrackId[]) {
         return;
       }
       event.preventDefault();
-      const next = order[Math.min(order.length - 1, Math.max(0, activeIndex + step))];
-      if (next !== undefined) {
+      const nextIndex = Math.min(order.length - 1, Math.max(0, activeIndex + step));
+      if (order[nextIndex] !== undefined) {
         wantsFocus.current = true;
-        setActiveId(next);
+        setActiveId(order[nextIndex]);
+        setScrollTarget(nextIndex);
       }
     },
     [order, activeIndex],
   );
 
-  return { tabbableId, activeIndex, focusRef, onFocusRow, onKeyDown };
+  return { tabbableId, activeIndex, scrollTarget, focusRef, onFocusRow, onKeyDown };
 }

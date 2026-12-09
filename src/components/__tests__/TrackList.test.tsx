@@ -12,12 +12,28 @@ import { makeTrack } from "../../services/library/__tests__/trackFixture";
 import { IDLE_PLAYER_STATE } from "../../constants/player";
 import { CONTEXT_MENU_LABELS, TRACK_ROW_LABELS } from "../../constants/labels";
 import { LibraryService } from "../../services/LibraryService";
+import { RowShortcuts } from "../../services/library/RowShortcuts";
+import { useUiStore } from "../../state/useUiStore";
 import { Selection } from "../../services/library/Selection";
 import { TagService } from "../../services/TagService";
 import { PlayerService } from "../../services/PlayerService";
 import { usePlayerStore } from "../../state/usePlayerStore";
 import { useSelectionStore } from "../../state/useSelectionStore";
 import { TrackList } from "../TrackList";
+
+/** Gives every element a size; removed again by `restoreListSize`. */
+function stubListSize(width: number, height: number) {
+  Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, value: width });
+  Object.defineProperty(HTMLElement.prototype, "clientHeight", {
+    configurable: true,
+    value: height,
+  });
+}
+
+function restoreListSize() {
+  Reflect.deleteProperty(HTMLElement.prototype, "clientWidth");
+  Reflect.deleteProperty(HTMLElement.prototype, "clientHeight");
+}
 
 const tracksOf = (count: number) => Array.from({ length: count }, (_, i) => makeTrack(i + 1));
 
@@ -36,7 +52,10 @@ describe("TrackList", () => {
     usePlayerStore.setState({ player: IDLE_PLAYER_STATE });
     useSelectionStore.setState({ selection: Selection.empty() });
   });
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    restoreListSize();
+  });
 
   it("renders every row up to the virtualization limit", () => {
     renderList(VIRTUALIZE_ABOVE);
@@ -94,6 +113,16 @@ describe("TrackList", () => {
       renderList(3);
 
       expect(options().map((row) => row.getAttribute("tabindex"))).toEqual(["0", "-1", "-1"]);
+    });
+
+    it("has exactly one tab stop in the whole list, buttons included", () => {
+      renderList(4);
+
+      const stops = document
+        .querySelector(".rows")
+        ?.querySelectorAll('[tabindex="0"], button:not([tabindex="-1"]):not(:disabled)');
+      expect(stops).toHaveLength(1);
+      expect(stops?.[0]).toBe(options()[0]);
     });
 
     it("moves focus and the tab stop with the arrow keys and stops at the ends", () => {
@@ -249,6 +278,55 @@ describe("TrackList", () => {
       fireEvent.keyDown(screen.getByRole("menu"), { key: "ArrowDown" });
 
       expect(document.activeElement).toBe(screen.getAllByRole("menuitem")[1]);
+    });
+  });
+
+  describe("menu extras and virtualised focus", () => {
+    it("Go to artist opens that artist's view", () => {
+      useUiStore.setState({ view: "all", artist: null });
+      renderList(3);
+
+      fireEvent.contextMenu(screen.getAllByRole("option")[1]);
+      fireEvent.click(screen.getByRole("menuitem", { name: CONTEXT_MENU_LABELS.goToArtist }));
+
+      expect(useUiStore.getState().artist).toBe("Artist 2");
+    });
+
+    it("marks the more button of the open menu as expanded", () => {
+      renderList(3);
+      const more = () => screen.getAllByRole("button", { name: TRACK_ROW_LABELS.more });
+
+      fireEvent.click(more()[1]);
+
+      expect(more().map((button) => button.getAttribute("aria-expanded"))).toEqual([
+        "false",
+        "true",
+        "false",
+      ]);
+    });
+
+    it("keeps the focused row drawn when it is scrolled out of view, so Enter still plays it", () => {
+      // happy-dom has no layout; give the list a window so the virtualizer can compute a range.
+      stubListSize(800, 600);
+      const { onPlay } = renderList(VIRTUALIZE_ABOVE + 500);
+      const rows = () => Array.from(document.querySelectorAll<HTMLElement>(".row.track"));
+      rows()[0].focus();
+      fireEvent.keyDown(rows()[0], { key: "ArrowDown" });
+      const focused = document.activeElement as HTMLElement;
+      expect(focused.getAttribute("data-track-id")).toBe("2");
+
+      const wrap = document.querySelector(".list-wrap") as HTMLElement;
+      wrap.scrollTop = 40_000;
+      fireEvent.scroll(wrap);
+
+      const ids = rows().map((row) => row.getAttribute("data-track-id"));
+      expect(ids).toContain("2");
+      expect(ids).not.toContain("1");
+      expect(document.activeElement).toBe(focused);
+      expect(rows().filter((row) => row.getAttribute("tabindex") === "0")).toEqual([focused]);
+
+      new RowShortcuts().playFocusedRow();
+      expect(onPlay).toHaveBeenCalledWith(expect.objectContaining({ id: 2 }));
     });
   });
 });

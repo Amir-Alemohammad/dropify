@@ -27,6 +27,8 @@ export interface TrackRowProps extends TrackActions, RowActions {
   selected: boolean;
   /** The one row that Tab reaches (roving tabindex). */
   tabbable: boolean;
+  /** This row's menu is open. */
+  menuOpen: boolean;
   /** Set on the roving row so a keyboard move can give it focus once it is drawn. */
   focusRef?: RefCallback<HTMLDivElement>;
   /** This is the track the player has loaded. */
@@ -45,6 +47,8 @@ export interface VirtualRowsProps {
   tracks: readonly Track[];
   /** Position of the row that keyboard focus moved to; it is scrolled into view. */
   activeIndex: number;
+  /** Row to scroll into view after a keyboard move; null leaves the scroll alone. */
+  scrollTarget: number | null;
   scrollRef: RefObject<HTMLDivElement | null>;
   renderRow: RenderRow;
 }

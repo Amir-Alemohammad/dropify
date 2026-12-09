@@ -32,13 +32,22 @@ export function ContextMenu({ label, items, origin, onClose }: ContextMenuProps)
         onClose();
       }
     };
+    // The menu is fixed to the window, so it would drift from its row when anything scrolls or resizes.
     document.addEventListener("pointerdown", closeOutside);
-    return () => document.removeEventListener("pointerdown", closeOutside);
+    document.addEventListener("scroll", onClose, true);
+    window.addEventListener("resize", onClose);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("scroll", onClose, true);
+      window.removeEventListener("resize", onClose);
+    };
   }, [onClose]);
 
   function onKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
     if (event.key === "Escape" || event.key === "Tab") {
       event.preventDefault();
+      // Esc closes the menu only; it must not also clear the selection (window shortcut).
+      event.stopPropagation();
       onClose();
     } else if (menuRef.current && MenuFocus.handle(menuRef.current, event.key)) {
       event.preventDefault();
@@ -53,6 +62,7 @@ export function ContextMenu({ label, items, origin, onClose }: ContextMenuProps)
       aria-label={label}
       style={position}
       onKeyDown={onKeyDown}
+      onContextMenu={(event) => event.preventDefault()}
     >
       {items.map((item) => (
         <button

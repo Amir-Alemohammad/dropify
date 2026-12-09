@@ -30,6 +30,10 @@ describe("ShortcutController", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     player.volume.mockReturnValue(50);
+    library.focusSearch.mockReturnValue(true);
+    library.playFocusedRow.mockReturnValue(true);
+    library.openRowMenu.mockReturnValue(true);
+    library.dismiss.mockReturnValue(true);
     controller = new ShortcutController(player, library);
   });
 
@@ -121,13 +125,33 @@ describe("ShortcutController", () => {
 
   describe("library shortcuts (FR-006-15)", () => {
     it("Ctrl+F focuses search", () => {
-      expect(controller.handle(press("f", { ctrlKey: true }), false)).toBe(true);
+      expect(controller.handle(press("f", { ctrlKey: true, code: "KeyF" }), false)).toBe(true);
       expect(library.focusSearch).toHaveBeenCalledTimes(1);
     });
 
     it("Enter plays the focused row", () => {
       expect(controller.handle(press("Enter"), false)).toBe(true);
       expect(library.playFocusedRow).toHaveBeenCalledTimes(1);
+    });
+
+    it("Ctrl+F works on any layout and with Caps Lock, by physical key", () => {
+      expect(controller.handle(press("ب", { ctrlKey: true, code: "KeyF" }), false)).toBe(true);
+      expect(controller.handle(press("F", { ctrlKey: true, code: "KeyF" }), false)).toBe(true);
+      expect(library.focusSearch).toHaveBeenCalledTimes(2);
+    });
+
+    it("Ctrl+another letter key is not search", () => {
+      expect(controller.handle(press("f", { ctrlKey: true, code: "KeyG" }), false)).toBe(false);
+    });
+
+    it("reports Enter, Shift+F10 and Esc as unhandled when they did nothing", () => {
+      library.playFocusedRow.mockReturnValue(false);
+      library.openRowMenu.mockReturnValue(false);
+      library.dismiss.mockReturnValue(false);
+
+      expect(controller.handle(press("Enter"), false)).toBe(false);
+      expect(controller.handle(press("F10", { shiftKey: true }), false)).toBe(false);
+      expect(controller.handle(press("Escape"), false)).toBe(false);
     });
 
     it("lets a focused button keep Enter", () => {
