@@ -2,6 +2,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
 import { useLibraryStore } from "./state/useLibraryStore";
+import { usePlayerStore } from "./state/usePlayerStore";
 import { TauriThemeSource } from "./services/TauriThemeSource";
 import { ThemeController } from "./services/ThemeController";
 import "./styles/fonts.css";
@@ -25,6 +26,12 @@ useLibraryStore
   .start()
   .then((stop) => window.addEventListener("pagehide", stop))
   .catch((failure) => console.error("Library could not be loaded.", failure));
+
+usePlayerStore
+  .getState()
+  .start()
+  .then((stop) => window.addEventListener("pagehide", stop))
+  .catch((failure) => console.error("Player could not be loaded.", failure));
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>

@@ -1,0 +1,109 @@
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("../../services/PlayerService", () => ({
+  PlayerService: {
+    playContext: vi.fn(),
+    togglePlay: vi.fn(),
+    next: vi.fn(),
+    previous: vi.fn(),
+    setShuffle: vi.fn(),
+    cycleRepeat: vi.fn(),
+  },
+}));
+
+import { PLAYER_LABELS } from "../../constants/labels";
+import { PlayerService } from "../../services/PlayerService";
+import { IDLE_PLAYER_STATE } from "../../constants/player";
+import { useLibraryStore } from "../../state/useLibraryStore";
+import { usePlayerStore } from "../../state/usePlayerStore";
+import { useUiStore } from "../../state/useUiStore";
+import type { PlayerState } from "../../types/generated/PlayerState";
+import type { Track } from "../../types/generated/Track";
+import { PlayerBar } from "../PlayerBar";
+
+const service = vi.mocked(PlayerService);
+
+const track = (id: number, title: string, artist: string | null) =>
+  ({ id, title, artist, cover_path: null }) as Track;
+
+const playerState = (patch: Partial<PlayerState>): PlayerState => ({
+  ...IDLE_PLAYER_STATE,
+  ...patch,
+});
+
+describe("PlayerBar", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    usePlayerStore.setState({ player: IDLE_PLAYER_STATE, queue: null });
+    useLibraryStore.setState({
+      tracksById: { 1: track(1, "Alpha", "Ann"), 2: track(2, "Beta", null) },
+      order: [1, 2],
+    });
+    useUiStore.setState({ queueOpen: false, toast: null });
+  });
+  afterEach(cleanup);
+
+  it("shows the empty state when nothing is loaded", () => {
+    render(<PlayerBar />);
+    expect(screen.getByText(PLAYER_LABELS.emptyTitle)).toBeTruthy();
+    expect(screen.getByText(PLAYER_LABELS.emptyHint)).toBeTruthy();
+  });
+
+  it("shows title and artist with automatic direction and a full-text tooltip", () => {
+    usePlayerStore.setState({ player: playerState({ current: 1, playing: true }) });
+    render(<PlayerBar />);
+
+    const title = screen.getByText("Alpha");
+    expect(title.getAttribute("dir")).toBe("auto");
+    expect(title.getAttribute("title")).toBe("Alpha");
+    expect(screen.getByText("Ann").getAttribute("dir")).toBe("auto");
+    expect(screen.getByRole("button", { name: "Pause" })).toBeTruthy();
+  });
+
+  it("renders the like heart disabled with its tooltip", () => {
+    usePlayerStore.setState({ player: playerState({ current: 1 }) });
+    render(<PlayerBar />);
+
+    const heart = screen.getByRole("button", { name: PLAYER_LABELS.like });
+    expect(heart.getAttribute("aria-disabled")).toBe("true");
+    expect(heart.getAttribute("title")).toBe(PLAYER_LABELS.likeSoon);
+  });
+
+  it("starts the whole library from the top when Play is pressed with nothing loaded", () => {
+    service.playContext.mockResolvedValue(playerState({ current: 1, playing: true }));
+    render(<PlayerBar />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Play" }));
+
+    expect(service.playContext).toHaveBeenCalledWith(
+      { kind: "All", label: PLAYER_LABELS.allTracks, track_ids: [1, 2] },
+      1,
+    );
+    expect(service.togglePlay).not.toHaveBeenCalled();
+  });
+
+  it("toggles playback when a track is loaded", () => {
+    service.togglePlay.mockResolvedValue(playerState({ current: 1, playing: true }));
+    usePlayerStore.setState({ player: playerState({ current: 1 }) });
+    render(<PlayerBar />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Play" }));
+    expect(service.togglePlay).toHaveBeenCalledTimes(1);
+  });
+
+  it("marks repeat One with a 1 and shuffle with the accent class", () => {
+    usePlayerStore.setState({ player: playerState({ repeat: "One", shuffle: true }) });
+    render(<PlayerBar />);
+
+    expect(screen.getByText("1")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Shuffle" }).className).toContain("is-on");
+    expect(screen.getByRole("button", { name: "Repeat" }).className).toContain("is-on");
+  });
+
+  it("keeps the queue button working", () => {
+    render(<PlayerBar />);
+    fireEvent.click(screen.getByRole("button", { name: "Show queue" }));
+    expect(useUiStore.getState().queueOpen).toBe(true);
+  });
+});

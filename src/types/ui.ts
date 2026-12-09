@@ -27,6 +27,8 @@ export interface BidiTextProps {
   text: string;
   as?: BidiTextTag;
   className?: string;
+  /** Full text shown on hover when the visible text is truncated. */
+  tooltip?: string;
 }
 
 /** sm = queue item (34 px), md = track row (40 px), lg = now playing (52 px), artist = fluid circle. */

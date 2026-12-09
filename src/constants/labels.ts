@@ -24,3 +24,12 @@ export const CHOOSE_FOLDER_LABELS = {
   choose: "Choose folder",
   scanning: "Scanning…",
 } as const;
+
+export const PLAYER_LABELS = {
+  emptyTitle: "Nothing playing",
+  emptyHint: "Pick a track to start",
+  like: "Like",
+  likeSoon: "Likes arrive with playlists",
+  allTracks: "All tracks",
+  repeatOneMark: "1",
+} as const;

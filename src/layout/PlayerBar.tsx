@@ -2,6 +2,8 @@ import { Icon } from "../components/Icon";
 import { IconButton } from "../components/IconButton";
 import { QUEUE_DRAWER_ID } from "../constants/layout";
 import { useUiStore } from "../state/useUiStore";
+import { NowPlaying } from "./NowPlaying";
+import { TransportControls } from "./TransportControls";
 
 export function PlayerBar() {
   const queueOpen = useUiStore((state) => state.queueOpen);
@@ -9,15 +11,10 @@ export function PlayerBar() {
 
   return (
     <footer className="player" aria-label="Player">
-      <p className="np t-secondary">Nothing playing</p>
-      <div className="ctrl-row">
-        <IconButton icon="shuffle" label="Shuffle" />
-        <IconButton icon="previous" label="Previous" />
-        <button type="button" className="play-btn" aria-label="Play">
-          <Icon name="play" />
-        </button>
-        <IconButton icon="next" label="Next" />
-        <IconButton icon="repeat" label="Repeat" />
+      <NowPlaying />
+      <div className="ctrl">
+        <TransportControls />
+        {/* SeekBar slot (spec 008 Task 2). */}
       </div>
       <div className="right-ctrls">
         <IconButton
@@ -28,6 +25,7 @@ export function PlayerBar() {
           onClick={toggleQueue}
         />
         <Icon name="volume" />
+        {/* Spec-001 stub; Task 3 replaces it with the VolumeSlider. */}
         <input
           type="range"
           className="vol"
