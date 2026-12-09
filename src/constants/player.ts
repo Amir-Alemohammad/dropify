@@ -12,3 +12,12 @@ export const IDLE_PLAYER_STATE: PlayerState = {
   repeat: "Off",
   context_label: null,
 };
+
+/** Arrow keys on the focused seek bar move the position by this much (FR-008-4). */
+export const SEEK_STEP_MS = 5_000;
+
+/** After a seek, the bar keeps showing the target for at most this long if no matching position event arrives. */
+export const SEEK_HOLD_TIMEOUT_MS = 1_500;
+
+/** A position event counts as "arrived at the seek target" when it is at or after the target by no more than this. */
+export const SEEK_SETTLE_WINDOW_MS = 1_000;

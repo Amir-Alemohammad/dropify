@@ -1,0 +1,55 @@
+.seek {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: min(480px, 40vw);
+}
+
+.seek__time {
+  min-width: 4ch;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.seek__time:first-child {
+  text-align: end;
+}
+
+.seek__bar {
+  position: relative;
+  flex: 1;
+  height: 4px;
+  border-radius: 4px;
+  background: var(--surface-2);
+  cursor: pointer;
+  touch-action: none;
+  outline-offset: 6px;
+}
+
+.seek__bar[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.seek__fill {
+  height: 100%;
+  border-radius: 4px;
+  background: var(--accent);
+}
+
+.seek__thumb {
+  position: absolute;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  margin-inline-start: -6px;
+  border-radius: 50%;
+  background: var(--fg);
+  transform: translateY(-50%);
+}
+
+@media (max-width: 760px) {
+  .seek {
+    width: 100%;
+  }
+}

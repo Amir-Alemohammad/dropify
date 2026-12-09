@@ -16,6 +16,7 @@ import "./styles/cover.css";
 import "./styles/layout.css";
 import "./styles/sidebar.css";
 import "./styles/player-bar.css";
+import "./styles/seek-bar.css";
 import "./styles/folder-box.css";
 import "./styles/dialog.css";
 

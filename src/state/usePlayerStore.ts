@@ -67,6 +67,7 @@ export const usePlayerStore = create<PlayerStoreState>((set) => {
 
     playContext: (context, start) => run(() => PlayerService.playContext(context, start)),
     togglePlay: () => run(() => PlayerService.togglePlay()),
+    seek: (positionMs) => run(() => PlayerService.seek(positionMs)),
     next: () => run(() => PlayerService.next()),
     previous: () => run(() => PlayerService.previous()),
     setShuffle: (shuffle) => run(() => PlayerService.setShuffle(shuffle)),

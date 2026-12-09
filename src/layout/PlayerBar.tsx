@@ -1,5 +1,6 @@
 import { Icon } from "../components/Icon";
 import { IconButton } from "../components/IconButton";
+import { SeekBar } from "../components/SeekBar";
 import { QUEUE_DRAWER_ID } from "../constants/layout";
 import { useUiStore } from "../state/useUiStore";
 import { NowPlaying } from "./NowPlaying";
@@ -14,7 +15,7 @@ export function PlayerBar() {
       <NowPlaying />
       <div className="ctrl">
         <TransportControls />
-        {/* SeekBar slot (spec 008 Task 2). */}
+        <SeekBar />
       </div>
       <div className="right-ctrls">
         <IconButton

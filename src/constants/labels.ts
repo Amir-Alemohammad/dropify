@@ -32,4 +32,6 @@ export const PLAYER_LABELS = {
   likeSoon: "Likes arrive with playlists",
   allTracks: "All tracks",
   repeatOneMark: "1",
+  seek: "Seek",
+  seekOf: "of",
 } as const;
