@@ -6,7 +6,7 @@ use rand::Rng;
 use super::context_order::ContextOrder;
 use super::up_next_list::UpNextList;
 use crate::constants::timing::PREVIOUS_RESTART_THRESHOLD;
-use crate::types::{PlayContext, PreviousAction, QueueSnapshot, RepeatMode, TrackId};
+use crate::types::{PlayContext, PreviousAction, QueueSnapshot, RepeatMode, SavedSession, TrackId};
 
 /// What plays now and next: the current track, the up-next list, then the rest of a frozen
 /// context. Pure logic: no I/O and no clock; the random source is injected.
@@ -69,20 +69,37 @@ impl PlayQueue {
         self.on_context_track = self.order.anchor() == Some(start_id);
     }
 
-    /// Sets the queue back to a saved session: `current` in `context`, then `up_next`.
-    pub fn restore(
-        &mut self,
-        context: PlayContext,
-        current: TrackId,
-        up_next: &[TrackId],
-        shuffle: bool,
-        repeat: RepeatMode,
-    ) {
-        self.shuffle = shuffle;
-        self.repeat = repeat;
-        self.start(context, current);
+    /// Sets the queue back to a saved session: the saved current track in its context, in the
+    /// saved play order when it still fits the context, then the saved up-next list.
+    pub fn restore(&mut self, saved: SavedSession) {
+        let Some(current) = saved.current_track_id else {
+            return;
+        };
+        self.shuffle = saved.shuffle;
+        self.repeat = saved.repeat;
+        self.start(saved.context, current);
+        if let Some(order) =
+            ContextOrder::saved(&self.context.track_ids, saved.order, saved.order_cursor)
+        {
+            self.order = order;
+            self.on_context_track = self.order.anchor() == Some(current);
+        }
         self.up_next.clear();
-        self.up_next.push_back(up_next);
+        self.up_next.push_back(&saved.up_next);
+    }
+
+    /// Forgets the current track, the context and the up-next list; shuffle and repeat stay.
+    pub fn clear(&mut self) {
+        self.context = PlayContext::empty();
+        self.order = ContextOrder::default();
+        self.up_next.clear();
+        self.current = None;
+        self.on_context_track = false;
+    }
+
+    /// The play order of the context and the index of the last track reached in it.
+    pub fn play_order(&self) -> (&[TrackId], Option<usize>) {
+        (self.order.ids(), self.order.cursor())
     }
 
     /// The next track, or `None` when playback should stop. `auto` is true when the previous

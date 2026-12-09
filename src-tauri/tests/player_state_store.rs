@@ -1,6 +1,9 @@
 mod common;
 
 use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use crossbeam_channel::Receiver;
 
 use common::fixture;
 use common::null_audio_output::NullAudioOutput;
@@ -88,15 +91,22 @@ impl Library {
     }
 
     fn player(&self) -> PlayerService {
+        self.player_with_ticks(crossbeam_channel::never())
+    }
+
+    /// A player whose autosave fires only on the given ticks.
+    fn player_with_ticks(&self, ticks: Receiver<Instant>) -> PlayerService {
         let (output, _device) = NullAudioOutput::new();
         let covers = Arc::new(CoverCache::new(&self.paths.cache_dir().join("covers")));
-        PlayerService::start(PlayerDeps::new(
+        let mut deps = PlayerDeps::new(
             self.db.clone(),
             self.settings.clone(),
             EventEmitter::new(Arc::new(RecordingSink::default())),
             Arc::new(TrackCatalog::new(self.db.clone(), covers)),
             Box::new(output),
-        ))
+        );
+        deps.autosave_ticks = ticks;
+        PlayerService::start(deps)
     }
 
     fn store(&self) -> PlayerStateStore {
@@ -127,6 +137,8 @@ fn saved_session(ids: &[TrackId]) -> SavedSession {
         position_ms: SAVED_POSITION_MS,
         context: Library::context(ids),
         up_next: vec![ids[2]],
+        order: ids.to_vec(),
+        order_cursor: Some(0),
         shuffle: true,
         repeat: RepeatMode::All,
         volume: 40,
@@ -169,7 +181,7 @@ fn nothing_saved_loads_nothing() {
 fn a_corrupt_row_is_ignored_and_the_player_starts_empty() {
     let lib = Library::new();
     lib.write_state_sql(
-        "INSERT INTO player_state VALUES (1, 7, 100, 'not json', '[]', 0, '\"Off\"', 50, 0, 0)",
+        "INSERT INTO player_state VALUES (1, 7, 100, 'not json', '[]', '[]', NULL, 0, '\"Off\"', 50, 0, 0)",
     );
     let player = lib.player();
 
@@ -274,4 +286,145 @@ fn a_player_that_never_played_saves_nothing() {
     player.save();
 
     assert_eq!(lib.store().load(), None);
+}
+
+const WAIT: Duration = Duration::from_secs(10);
+
+/// Polls `done` until it holds; a safety net only, the waits are on the player's own work.
+fn wait_for(what: &str, done: impl Fn() -> bool) {
+    let deadline = Instant::now() + WAIT;
+    while !done() {
+        assert!(Instant::now() < deadline, "never happened: {what}");
+        std::thread::yield_now();
+    }
+}
+
+#[test]
+fn a_shuffled_queue_comes_back_in_the_same_order() {
+    let lib = Library::new();
+    let ids: Vec<TrackId> = ["A", "B", "C", "D", "E", "F"]
+        .iter()
+        .map(|title| lib.add(title))
+        .collect();
+    let first = lib.player();
+    first.play_context(Library::context(&ids), ids[0]).unwrap();
+    first.set_shuffle(true).unwrap();
+    first.next().unwrap();
+    first.next().unwrap();
+    let before = first.get_queue().unwrap();
+    first.save();
+    drop(first);
+
+    let second = lib.player();
+    second.restore();
+
+    let after = second.get_queue().unwrap();
+    assert_eq!(after.current, before.current);
+    assert_eq!(after.then, before.then);
+    assert_eq!(before.then.len(), 3);
+    let mut heard = Vec::new();
+    for _ in 0..before.then.len() {
+        heard.push(second.next().unwrap().current.unwrap());
+    }
+    assert_eq!(heard, before.then);
+}
+
+#[test]
+fn nothing_present_leaves_nothing_current() {
+    let lib = Library::new();
+    let (a, b) = (lib.add("A"), lib.add("B"));
+    let first = lib.player();
+    first.play_context(Library::context(&[a, b]), a).unwrap();
+    first.save();
+    drop(first);
+    lib.remove_file("A");
+    lib.remove_file("B");
+
+    let second = lib.player();
+    second.restore();
+
+    assert_eq!(second.get_player_state().unwrap().current, None);
+    let queue = second.get_queue().unwrap();
+    assert_eq!(queue.current, None);
+    assert!(queue.then.is_empty());
+}
+
+#[test]
+fn a_muted_session_restores_muted_at_its_volume() {
+    let lib = Library::new();
+    let a = lib.add("A");
+    let first = lib.player();
+    first.play_context(Library::context(&[a]), a).unwrap();
+    first.set_volume(30).unwrap();
+    first.toggle_mute().unwrap();
+    first.save();
+    drop(first);
+
+    let second = lib.player();
+    second.restore();
+
+    let state = second.get_player_state().unwrap();
+    assert!(state.muted);
+    assert_eq!(state.volume, 30);
+}
+
+#[test]
+fn a_missing_up_next_track_is_restored_as_saved() {
+    let lib = Library::new();
+    let (a, b) = (lib.add("A"), lib.add("B"));
+    let first = lib.player();
+    first.play_context(Library::context(&[a]), a).unwrap();
+    first.enqueue(vec![b]).unwrap();
+    first.save();
+    drop(first);
+    lib.remove_file("B");
+
+    let second = lib.player();
+    second.restore();
+
+    assert_eq!(second.get_queue().unwrap().up_next, vec![b]);
+}
+
+#[test]
+fn a_saved_volume_above_100_is_clamped() {
+    let lib = Library::new();
+    let a = lib.add("A");
+    let saved = SavedSession {
+        volume: 200,
+        order: vec![a],
+        order_cursor: Some(0),
+        current_track_id: Some(a),
+        context: Library::context(&[a]),
+        up_next: Vec::new(),
+        position_ms: 0,
+        ..saved_session(&[a, a, a])
+    };
+    lib.store().save(&saved).unwrap();
+    let player = lib.player();
+
+    player.restore();
+
+    assert_eq!(player.get_player_state().unwrap().volume, 100);
+}
+
+#[test]
+fn the_autosave_fires_on_each_tick_and_stops_with_the_player() {
+    let lib = Library::new();
+    let a = lib.add("A");
+    let (ticker, ticks) = crossbeam_channel::unbounded();
+    let player = lib.player_with_ticks(ticks);
+    player.play_context(Library::context(&[a]), a).unwrap();
+    player.seek(2_000).unwrap();
+    assert_eq!(lib.store().load(), None);
+
+    ticker.send(Instant::now()).unwrap();
+    wait_for("the tick saved the session", || {
+        lib.store().load().is_some()
+    });
+    assert_eq!(lib.store().load().unwrap().position_ms, 2_000);
+
+    drop(player);
+    wait_for("the autosave thread ended", || {
+        ticker.send(Instant::now()).is_err()
+    });
 }

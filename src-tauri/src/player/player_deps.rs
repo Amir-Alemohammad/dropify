@@ -1,10 +1,12 @@
 use std::sync::Arc;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
+use crossbeam_channel::Receiver;
 use rand::rngs::StdRng;
 use rand::{Rng, SeedableRng};
 
 use super::AudioOutput;
+use crate::constants::timing::SESSION_AUTOSAVE_INTERVAL;
 use crate::db::Database;
 use crate::events::EventEmitter;
 use crate::library::{Clock, SystemClock, TrackCatalog};
@@ -23,6 +25,8 @@ pub struct PlayerDeps {
     pub clock: Arc<dyn Clock>,
     /// Shuffles the queue.
     pub rng: Box<dyn Rng + Send>,
+    /// Each tick saves a playing session; tests send their own instead of waiting.
+    pub autosave_ticks: Receiver<Instant>,
 }
 
 impl PlayerDeps {
@@ -42,6 +46,7 @@ impl PlayerDeps {
             output,
             clock: Arc::new(SystemClock),
             rng: Box::new(StdRng::seed_from_u64(Self::time_seed())),
+            autosave_ticks: crossbeam_channel::tick(SESSION_AUTOSAVE_INTERVAL),
         }
     }
 

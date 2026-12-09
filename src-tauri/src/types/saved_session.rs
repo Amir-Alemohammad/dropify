@@ -8,6 +8,10 @@ pub struct SavedSession {
     pub position_ms: u64,
     pub context: PlayContext,
     pub up_next: Vec<TrackId>,
+    /// The order the rest of the context plays in (shuffled or not), and the index of the last
+    /// track reached in it, so the same tracks follow after a restart.
+    pub order: Vec<TrackId>,
+    pub order_cursor: Option<usize>,
     pub shuffle: bool,
     pub repeat: RepeatMode,
     /// 0-100.

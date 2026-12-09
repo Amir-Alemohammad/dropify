@@ -63,11 +63,14 @@ impl PlayerSession {
     /// Nothing while no library track is held, so an earlier save is not overwritten.
     pub(super) fn saved_session(&self) -> Option<SavedSession> {
         let id = self.current_track()?.id?;
+        let (order, order_cursor) = self.queue.play_order();
         Some(SavedSession {
             current_track_id: Some(id),
             position_ms: self.position_ms,
             context: self.queue.context().clone(),
             up_next: self.queue.up_next().to_vec(),
+            order: order.to_vec(),
+            order_cursor,
             shuffle: self.queue.shuffle(),
             repeat: self.queue.repeat(),
             volume: self.volume.level(),
@@ -160,16 +163,6 @@ impl PlayerSession {
         };
         effects.command(EngineCommand::Preload(next.map(|track| track.path)));
         Ok(())
-    }
-
-    /// Holds `track` paused at `start_ms` without opening it: the next play loads it there.
-    pub(super) fn hold_restored(
-        &mut self,
-        track: LocatedTrack,
-        start_ms: u64,
-        effects: &mut PlayerEffects,
-    ) {
-        self.hold(track, start_ms, effects);
     }
 
     /// Plays from the held position: the engine holds the track, or it is loaded again there.
@@ -347,7 +340,8 @@ impl PlayerSession {
         found
     }
 
-    fn hold(&mut self, track: LocatedTrack, start_ms: u64, effects: &mut PlayerEffects) {
+    /// Holds `track` at `start_ms` without telling the engine; the next play loads it there.
+    pub(super) fn hold(&mut self, track: LocatedTrack, start_ms: u64, effects: &mut PlayerEffects) {
         self.now = Some(NowPlaying::new(track, start_ms));
         self.position_ms = start_ms;
         effects.queue_changed();

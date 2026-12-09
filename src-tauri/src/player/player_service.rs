@@ -16,7 +16,6 @@ use super::session_keeper::SessionKeeper;
 use super::track_locator::TrackLocator;
 use super::track_navigator::TrackNavigator;
 use super::{AudioEngine, PlayQueue, PlayerDeps, PlayerStateStore};
-use crate::constants::timing::SESSION_AUTOSAVE_INTERVAL;
 use crate::errors::AppError;
 use crate::library::TrackRepository;
 use crate::types::{EngineCommand, PlayContext, PlayerState, QueueSnapshot, TrackId};
@@ -53,7 +52,7 @@ impl PlayerService {
         let shared = Arc::new(PlayerShared::new(session, runner));
         EngineListener::spawn(shared.clone(), events);
         let keeper = Arc::new(SessionKeeper::new(shared.clone(), store));
-        let autosave = SessionAutosave::spawn(keeper.clone(), SESSION_AUTOSAVE_INTERVAL);
+        let autosave = SessionAutosave::spawn(keeper.clone(), deps.autosave_ticks);
         Self {
             shared,
             engine,

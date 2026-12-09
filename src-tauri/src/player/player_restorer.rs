@@ -19,16 +19,17 @@ impl PlayerRestorer {
         let Some(id) = saved.current_track_id else {
             return Ok(());
         };
-        session.queue_mut().restore(
-            saved.context,
-            id,
-            &saved.up_next,
-            saved.shuffle,
-            saved.repeat,
-        );
-        if let Some(track) = session.settle(Some(id))? {
-            let start_ms = Self::start_ms(&track, id, saved.position_ms);
-            session.hold_restored(track, start_ms, effects);
+        let position_ms = saved.position_ms;
+        session.queue_mut().restore(saved);
+        match session.settle(Some(id))? {
+            Some(track) => {
+                let start_ms = Self::start_ms(&track, id, position_ms);
+                session.hold(track, start_ms, effects);
+            }
+            None => {
+                session.queue_mut().clear();
+                effects.queue_changed();
+            }
         }
         Ok(())
     }

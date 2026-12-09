@@ -21,6 +21,27 @@ impl ContextOrder {
         }
     }
 
+    /// An order saved earlier, with its cursor; `None` unless it holds exactly the tracks of
+    /// `ids` and the cursor lies inside it.
+    pub fn saved(ids: &[TrackId], order: Vec<TrackId>, cursor: Option<usize>) -> Option<Self> {
+        let mut expected = ids.to_vec();
+        let mut found = order.clone();
+        expected.sort_unstable();
+        found.sort_unstable();
+        let cursor_fits = cursor.is_none_or(|index| index < order.len());
+        (expected == found && cursor_fits).then_some(Self { order, cursor })
+    }
+
+    /// Every track of the context in play order.
+    pub fn ids(&self) -> &[TrackId] {
+        &self.order
+    }
+
+    /// The index of the last track reached.
+    pub fn cursor(&self) -> Option<usize> {
+        self.cursor
+    }
+
     /// A shuffled context with `start` first when it is in the list.
     pub fn shuffled<R: Rng + ?Sized>(ids: &[TrackId], start: Option<TrackId>, rng: &mut R) -> Self {
         let order = ShuffleOrder::new(ids, start, rng).into_ids();
