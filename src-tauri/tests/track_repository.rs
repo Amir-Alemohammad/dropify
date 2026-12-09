@@ -237,3 +237,38 @@ fn update_file_stores_the_new_fingerprint() {
     assert_eq!(found.iter().map(|r| r.id).collect::<Vec<_>>(), vec![id]);
     assert!(repo.find_missing_by_fingerprint("old").unwrap().is_empty());
 }
+
+#[test]
+fn last_error_is_stored_and_cleared() {
+    let (_db, repo) = setup();
+    let id = insert(&repo, "a/song.mp3", "fp1");
+    assert_eq!(repo.get(id).unwrap().unwrap().last_error, None);
+
+    repo.set_last_error(id, Some("the file is damaged"))
+        .unwrap();
+    assert_eq!(
+        repo.get(id).unwrap().unwrap().last_error.as_deref(),
+        Some("the file is damaged")
+    );
+
+    repo.set_last_error(id, None).unwrap();
+    assert_eq!(repo.get(id).unwrap().unwrap().last_error, None);
+}
+
+#[test]
+fn play_count_counts_only_completed_plays() {
+    let (db, repo) = setup();
+    let id = insert(&repo, "a/song.mp3", "fp1");
+    db.with_conn(|conn| {
+        for completed in [true, false, true] {
+            conn.execute(
+                "INSERT INTO plays (track_id, played_at, completed) VALUES (?1, ?2, ?3)",
+                rusqlite::params![id.0, NOW, completed],
+            )?;
+        }
+        Ok(())
+    })
+    .unwrap();
+
+    assert_eq!(repo.get(id).unwrap().unwrap().play_count, 2);
+}

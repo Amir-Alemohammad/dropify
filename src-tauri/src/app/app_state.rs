@@ -1,10 +1,12 @@
 use std::sync::Arc;
 
+use super::ServiceHandle;
 use crate::db::Database;
 use crate::errors::AppError;
 use crate::events::EventEmitter;
-use crate::library::{LibraryDeps, LibraryHandle, LibraryService};
+use crate::library::{LibraryDeps, LibraryService};
 use crate::paths::AppPaths;
+use crate::player::{PlayerDeps, PlayerService, RodioOutput};
 use crate::settings::SettingsStore;
 
 /// Shared state managed by Tauri. Grows as services are added.
@@ -14,7 +16,9 @@ pub struct AppState {
     pub settings: Arc<SettingsStore>,
     pub events: EventEmitter,
     /// The library, or the reason the database could not be opened.
-    pub library: LibraryHandle,
+    pub library: ServiceHandle<LibraryService>,
+    /// The player on the sound card, or the reason the database could not be opened.
+    pub player: ServiceHandle<PlayerService>,
 }
 
 impl AppState {
@@ -25,20 +29,38 @@ impl AppState {
         database: Result<Database, AppError>,
     ) -> Self {
         let settings = Arc::new(settings);
-        let library = match database {
-            Ok(database) => LibraryHandle::ready(LibraryService::new(LibraryDeps::production(
-                Arc::new(database),
-                settings.clone(),
-                events.clone(),
-                &paths,
-            ))),
-            Err(error) => LibraryHandle::unavailable(Self::database_message(error)),
+        let (library, player) = match database {
+            Ok(database) => {
+                let database = Arc::new(database);
+                (
+                    ServiceHandle::ready(LibraryService::new(LibraryDeps::production(
+                        database.clone(),
+                        settings.clone(),
+                        events.clone(),
+                        &paths,
+                    ))),
+                    ServiceHandle::ready(PlayerService::start(PlayerDeps::new(
+                        database,
+                        settings.clone(),
+                        events.clone(),
+                        Box::new(RodioOutput::new()),
+                    ))),
+                )
+            }
+            Err(error) => {
+                let message = Self::database_message(error);
+                (
+                    ServiceHandle::unavailable(message.clone()),
+                    ServiceHandle::unavailable(message),
+                )
+            }
         };
         Self {
             paths,
             settings,
             events,
             library,
+            player,
         }
     }
 

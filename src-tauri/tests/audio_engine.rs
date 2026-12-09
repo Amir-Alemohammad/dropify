@@ -47,8 +47,14 @@ impl Harness {
         self.commands.send(command).expect("engine is running");
     }
 
+    /// Loads `path` at `start_ms` and takes the engine's acknowledgement.
+    fn load(&self, path: PathBuf, start_ms: u64) {
+        self.send(EngineCommand::Load { path, start_ms });
+        assert!(matches!(self.next_event(), EngineEvent::Loaded));
+    }
+
     fn load_path_and_play(&self, path: PathBuf) {
-        self.send(EngineCommand::Load { path, start_ms: 0 });
+        self.load(path, 0);
         self.send(EngineCommand::Play);
     }
 
@@ -218,10 +224,7 @@ fn seek_moves_the_next_position_past_the_target() {
 #[test]
 fn load_can_start_part_way_in() {
     let engine = Harness::new();
-    engine.send(EngineCommand::Load {
-        path: fixture("tone.flac"),
-        start_ms: 1_000,
-    });
+    engine.load(fixture("tone.flac"), 1_000);
     engine.send(EngineCommand::Play);
     let position = engine.tick_position();
     assert!(position >= 1_000 + INTERVAL_MS / 2, "position {position}");
@@ -289,10 +292,7 @@ fn a_track_shorter_than_the_preload_time_hands_over_without_a_gap() {
     let dir = tempfile::tempdir().expect("temp dir");
     let short = write_short_wav(dir.path());
     let engine = Harness::new();
-    engine.send(EngineCommand::Load {
-        path: short,
-        start_ms: 0,
-    });
+    engine.load(short, 0);
     engine.send(EngineCommand::Preload(Some(fixture("tone.flac"))));
     engine.send(EngineCommand::Play);
     engine.assert_gapless_hand_over_to(&fixture("tone.flac"));
@@ -465,6 +465,24 @@ fn seeking_past_the_real_end_of_a_file_that_overstates_its_length_finishes() {
     assert!(matches!(engine.next_event(), EngineEvent::Finished));
 }
 
+#[test]
+fn a_load_past_the_end_finishes_rather_than_failing() {
+    let engine = Harness::new();
+    engine.load(fixture("tone.wav"), 60_000);
+    assert!(matches!(engine.next_event(), EngineEvent::Finished));
+}
+
+#[test]
+fn a_load_past_the_real_end_of_a_file_that_overstates_its_length_finishes() {
+    let bytes = std::fs::read(fixture("tone.wav")).expect("read fixture");
+    let dir = tempfile::tempdir().expect("temp dir");
+    let cut = dir.path().join("cut.wav");
+    std::fs::write(&cut, &bytes[..bytes.len() / 2]).expect("write cut wav");
+    let engine = Harness::new();
+    engine.load(cut, 2_500);
+    assert!(matches!(engine.next_event(), EngineEvent::Finished));
+}
+
 /// Control for the gap measure: a track loaded only after the previous one finished starts
 /// at least one tick late.
 #[test]
@@ -531,10 +549,7 @@ fn a_truncated_file_reports_a_decode_error() {
 #[test]
 fn a_file_that_cannot_open_reports_an_error_on_load() {
     let engine = Harness::new();
-    engine.send(EngineCommand::Load {
-        path: PathBuf::from("/nonexistent/dropify/absent.mp3"),
-        start_ms: 0,
-    });
+    engine.load(PathBuf::from("/nonexistent/dropify/absent.mp3"), 0);
     match engine.next_event() {
         EngineEvent::Error(error) => assert_eq!(error.code(), "io"),
         other => panic!("expected an error, got {other:?}"),
@@ -591,9 +606,6 @@ fn stop_ends_playback_quietly() {
     engine.send(EngineCommand::Stop);
     engine.send(EngineCommand::Play);
     engine.device.tick();
-    engine.send(EngineCommand::Load {
-        path: PathBuf::from("/nonexistent/dropify/marker.mp3"),
-        start_ms: 0,
-    });
+    engine.load(PathBuf::from("/nonexistent/dropify/marker.mp3"), 0);
     assert!(matches!(engine.next_event(), EngineEvent::Error(_)));
 }

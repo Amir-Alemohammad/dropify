@@ -26,6 +26,10 @@ pub struct TrackRow {
     pub first_seen_at: i64,
     /// Unix seconds; `None` while the file is present.
     pub missing_since: Option<i64>,
+    /// Why the track last failed to play; cleared when it plays to the end.
+    pub last_error: Option<String>,
+    /// Plays that reached the completed ratio, counted from `plays`.
+    pub play_count: u32,
 }
 
 impl TrackRow {
@@ -50,7 +54,8 @@ impl TrackRow {
     pub const SELECT: &'static str = "SELECT t.id, t.rel_path, t.size, t.file_modified_at, \
         t.fingerprint, t.format, t.duration_ms, t.bitrate, t.tag_title, t.tag_artist, \
         t.tag_album, t.has_cover, t.guessed_title, t.guessed_artist, o.title, o.artist, \
-        t.first_seen_at, t.missing_since \
+        t.first_seen_at, t.missing_since, t.last_error, \
+        (SELECT COUNT(*) FROM plays p WHERE p.track_id = t.id AND p.completed = 1) \
         FROM tracks t LEFT JOIN overrides o ON o.track_id = t.id";
 
     pub fn from_row(row: &Row<'_>) -> rusqlite::Result<Self> {
@@ -81,6 +86,8 @@ impl TrackRow {
             override_artist: row.get(15)?,
             first_seen_at: row.get(16)?,
             missing_since: row.get(17)?,
+            last_error: row.get(18)?,
+            play_count: row.get(19)?,
         })
     }
 }

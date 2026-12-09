@@ -31,10 +31,19 @@ pub const QUEUE_SNAPSHOT_THEN_LIMIT: usize = 200;
 /// Larger than any MPEG audio frame.
 pub const MP3_TAIL_SCAN_BYTES: usize = 8 * 1024;
 /// Highest volume level; levels run from 0 (silent) to this.
-pub const VOLUME_LEVEL_MAX: f32 = 100.0;
+pub const VOLUME_LEVEL_MAX: f32 = PLAYER_VOLUME_MAX as f32;
 /// Ratio between full amplitude and the amplitude one step above silence on the volume curve
 /// (100 = 40 dB of range): `amp = (range^(level/max) - 1) / (range - 1)`.
 pub const VOLUME_CURVE_RANGE: f32 = 100.0;
 /// Engine events waiting for the player before position updates are dropped (other events
 /// wait for room).
 pub const ENGINE_EVENT_CAPACITY: usize = 64;
+/// Tracks in a row that may fail to play before playback stops (FR-005-12).
+pub const MAX_CONSECUTIVE_FAILURES: u32 = 3;
+/// Share of a track's length that must be heard for its play to count as completed
+/// (FR-005-15).
+pub const COMPLETED_PLAY_RATIO: f64 = 0.5;
+/// Loudest volume level the player accepts (the UI's 0-100 slider).
+pub const PLAYER_VOLUME_MAX: u8 = 100;
+/// Volume level of a fresh player.
+pub const PLAYER_VOLUME_DEFAULT: u8 = 100;

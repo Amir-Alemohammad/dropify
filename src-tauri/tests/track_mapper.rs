@@ -22,6 +22,8 @@ fn row() -> TrackRow {
         override_artist: None,
         first_seen_at: 1_000,
         missing_since: None,
+        last_error: None,
+        play_count: 0,
     }
 }
 
@@ -191,6 +193,24 @@ fn copies_file_fields_and_uses_placeholders_for_later_specs() {
     assert_eq!(track.play_count, 0);
     assert_eq!(track.cover_path, None);
     assert_eq!(track.last_error, None);
+}
+
+#[test]
+fn copies_the_play_count_and_the_last_error() {
+    let r = TrackRow {
+        play_count: 4,
+        last_error: some("the file is damaged"),
+        ..row()
+    };
+    let track = TrackMapper::to_track(&r, None, &covers());
+    assert_eq!(track.play_count, 4);
+    assert_eq!(track.last_error.as_deref(), Some("the file is damaged"));
+}
+
+#[test]
+fn display_title_follows_the_name_rule() {
+    assert_eq!(TrackMapper::display_title(&fully_named()), "O title");
+    assert_eq!(TrackMapper::display_title(&row()), "Artist - Song");
 }
 
 #[test]

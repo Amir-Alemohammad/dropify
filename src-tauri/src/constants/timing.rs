@@ -18,3 +18,6 @@ pub const OUTPUT_IDLE_RELEASE: std::time::Duration = std::time::Duration::from_s
 /// [`OUTPUT_IDLE_RELEASE`] in engine clock ticks.
 pub const OUTPUT_IDLE_RELEASE_TICKS: u32 =
     (OUTPUT_IDLE_RELEASE.as_millis() / POSITION_EVENT_INTERVAL.as_millis()) as u32;
+/// A step between two position reports longer than this is a jump (a seek, or a track change
+/// the player had not seen yet), not time heard.
+pub const LISTEN_STEP_MAX: std::time::Duration = std::time::Duration::from_secs(1);

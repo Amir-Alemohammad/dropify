@@ -30,6 +30,9 @@ impl AudioEngine {
     /// room, so a consumer that stops reading (or blocks on a lock held by a thread waiting on
     /// this engine) stalls the engine thread after the channel fills. Sound already queued
     /// keeps playing.
+    ///
+    /// Every `Load` is answered with `Loaded` before anything about the new track, so the
+    /// consumer can drop events still queued about what played before.
     pub fn spawn(output: Box<dyn AudioOutput>) -> (Sender<EngineCommand>, Receiver<EngineEvent>) {
         let (command_sender, commands) = unbounded();
         let (event_sender, events) = bounded(ENGINE_EVENT_CAPACITY);

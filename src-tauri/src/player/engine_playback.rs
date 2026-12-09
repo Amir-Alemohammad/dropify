@@ -75,13 +75,17 @@ impl EnginePlayback {
         }
     }
 
+    /// Acknowledges the load first, so the player can tell its events from older ones. A
+    /// start past the real end ends the track instead of failing it.
     fn load(&mut self, path: PathBuf, start_ms: u64) {
         self.stop();
-        match EngineTrack::open(path, start_ms) {
-            Ok((track, decoder)) => {
+        self.events.send(EngineEvent::Loaded);
+        match EngineTrack::open_at(path, start_ms) {
+            Ok(Some((track, decoder))) => {
                 self.current = Some(track);
                 self.stage(decoder);
             }
+            Ok(None) => self.events.send(EngineEvent::Finished),
             Err(error) => self.events.send(EngineEvent::Error(error)),
         }
     }
@@ -243,7 +247,7 @@ impl EnginePlayback {
             return;
         };
         self.events.send(EngineEvent::NextStarted(path.clone()));
-        match EngineTrack::open(path, 0) {
+        match EngineTrack::open(path) {
             Ok((track, decoder)) => {
                 self.current = Some(track);
                 self.stage(decoder);
@@ -265,7 +269,7 @@ impl EnginePlayback {
         let Some(path) = self.next.path().map(PathBuf::from) else {
             return;
         };
-        match EngineTrack::open(path, 0) {
+        match EngineTrack::open(path) {
             Ok((track, decoder)) => {
                 self.device.append(decoder);
                 self.next.queue(track);

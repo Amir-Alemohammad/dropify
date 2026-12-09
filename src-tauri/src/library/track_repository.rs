@@ -226,6 +226,17 @@ impl TrackRepository {
         })
     }
 
+    /// Stores why the track failed to play, or clears it with `None`.
+    pub fn set_last_error(&self, id: TrackId, reason: Option<&str>) -> Result<(), AppError> {
+        self.db.with_conn(|conn| {
+            conn.execute(
+                "UPDATE tracks SET last_error = ?1 WHERE id = ?2",
+                params![reason, id.0],
+            )?;
+            Ok(())
+        })
+    }
+
     pub fn get(&self, id: TrackId) -> Result<Option<TrackRow>, AppError> {
         self.query_optional("WHERE t.id = ?1", params![id.0])
     }

@@ -10,6 +10,7 @@ pub mod logging;
 pub mod mpeg;
 pub mod name_rules;
 pub mod paths;
+pub mod player_messages;
 pub mod settings;
 pub mod tag_writing;
 pub mod text_normalization;

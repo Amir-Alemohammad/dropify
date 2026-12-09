@@ -286,3 +286,46 @@ fn shuffle_order_is_repeatable_for_a_seed_and_differs_between_seeds() {
     assert_eq!(build(3), build(3));
     assert_ne!(build(3), build(4));
 }
+
+#[test]
+fn peek_next_gives_up_next_then_the_context_without_moving() {
+    let mut queue = started(5, 1);
+    assert_eq!(queue.peek_next(), Some(id(2)));
+    queue.play_next(&[id(9)]);
+    assert_eq!(queue.peek_next(), Some(id(9)));
+    assert_eq!(queue.current(), Some(id(1)));
+    assert_eq!(queue.next(true), Some(id(9)));
+    assert_eq!(queue.peek_next(), Some(id(2)));
+}
+
+#[test]
+fn peek_next_with_repeat_one_gives_the_current_track() {
+    let mut queue = started(5, 3);
+    queue.set_repeat(RepeatMode::One);
+    assert_eq!(queue.peek_next(), Some(id(3)));
+}
+
+#[test]
+fn peek_next_at_the_end_follows_the_repeat_mode() {
+    let mut queue = started(3, 3);
+    assert_eq!(queue.peek_next(), None);
+    queue.set_repeat(RepeatMode::All);
+    assert_eq!(queue.peek_next(), Some(id(1)));
+    assert_eq!(queue.next(true), Some(id(1)));
+}
+
+#[test]
+fn peek_next_does_not_guess_a_new_shuffled_pass() {
+    let mut queue = started(3, 1);
+    queue.set_shuffle(true);
+    queue.set_repeat(RepeatMode::All);
+    drain_context(&mut queue);
+    assert_eq!(queue.peek_next(), None);
+}
+
+/// Moves to the last context track of the current pass.
+fn drain_context(queue: &mut PlayQueue) {
+    while queue.snapshot(1).then_total > 0 {
+        queue.next(false);
+    }
+}

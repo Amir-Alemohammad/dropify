@@ -44,6 +44,11 @@ impl PlayQueue {
         &self.context
     }
 
+    /// How many tracks the owner queued by hand.
+    pub fn up_next_len(&self) -> usize {
+        self.up_next.len()
+    }
+
     pub fn shuffle(&self) -> bool {
         self.shuffle
     }
@@ -72,6 +77,22 @@ impl PlayQueue {
         }
         let id = self.advance_context()?;
         Some(self.play_on_context(id))
+    }
+
+    /// The track `next(true)` would give, without moving: what the engine queues for a
+    /// gapless hand-over. `None` at the end, and at the end of a shuffled pass with Repeat All,
+    /// whose new order is only drawn when it is reached.
+    pub fn peek_next(&self) -> Option<TrackId> {
+        let current = self.current?;
+        if self.repeat == RepeatMode::One {
+            return Some(current);
+        }
+        self.up_next
+            .as_slice()
+            .first()
+            .or_else(|| self.order.upcoming().first())
+            .or_else(|| self.first_of_new_pass())
+            .copied()
     }
 
     /// Restart the current track after more than 3 s of play, otherwise go back (FR-005-7).
@@ -176,6 +197,12 @@ impl PlayQueue {
         }
         self.order = self.build_order(None);
         self.order.advance()
+    }
+
+    /// Where Repeat All starts again in the original order.
+    fn first_of_new_pass(&self) -> Option<&TrackId> {
+        let restarts = self.repeat == RepeatMode::All && !self.shuffle;
+        restarts.then(|| self.context.track_ids.first()).flatten()
     }
 
     /// The context track before the current one; from an up-next track, the context track

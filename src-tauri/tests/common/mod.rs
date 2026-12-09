@@ -108,4 +108,5 @@ pub mod null_device;
 pub mod null_device_state;
 pub mod null_renderer;
 pub mod null_stream;
+pub mod recording_sink;
 pub mod silence_gap_meter;

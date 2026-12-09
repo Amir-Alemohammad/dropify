@@ -6,7 +6,11 @@ use dropify_lib::db::{Database, Migrator};
 use dropify_lib::errors::AppError;
 use rusqlite::Connection;
 
-const TABLES: [&str; 4] = ["tracks", "overrides", "scans", "schema_migrations"];
+const TABLES: [&str; 5] = ["tracks", "overrides", "scans", "schema_migrations", "plays"];
+
+fn latest() -> u32 {
+    MIGRATIONS.last().expect("migrations").0
+}
 
 fn version(conn: &Connection) -> u32 {
     conn.query_row(
@@ -27,10 +31,10 @@ fn table_count(conn: &Connection, name: &str) -> u32 {
 }
 
 #[test]
-fn fresh_database_gets_version_one_and_four_tables() {
+fn fresh_database_gets_the_latest_version_and_every_table() {
     let db = Database::open_in_memory().expect("open");
     db.with_conn(|conn| {
-        assert_eq!(version(conn), 1);
+        assert_eq!(version(conn), latest());
         for table in TABLES {
             assert_eq!(table_count(conn, table), 1, "table {table}");
         }
@@ -42,18 +46,21 @@ fn fresh_database_gets_version_one_and_four_tables() {
 #[test]
 fn running_twice_applies_nothing_new() {
     let mut conn = Connection::open_in_memory().unwrap();
-    assert_eq!(Migrator::run(&mut conn, MIGRATIONS).unwrap(), 1);
+    assert_eq!(
+        Migrator::run(&mut conn, MIGRATIONS).unwrap(),
+        MIGRATIONS.len()
+    );
     assert_eq!(Migrator::run(&mut conn, MIGRATIONS).unwrap(), 0);
-    let rows: u32 = conn
+    let rows: i64 = conn
         .query_row("SELECT COUNT(*) FROM schema_migrations", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(rows, 1);
+    assert_eq!(rows as usize, MIGRATIONS.len());
 }
 
 #[test]
 fn broken_migration_rolls_back_and_keeps_version_one() {
     let mut conn = Connection::open_in_memory().unwrap();
-    Migrator::run(&mut conn, MIGRATIONS).unwrap();
+    Migrator::run(&mut conn, &MIGRATIONS[..1]).unwrap();
     let broken = [
         MIGRATIONS[0],
         (
@@ -92,7 +99,7 @@ fn open_sets_wal_and_foreign_keys_and_persists_on_disk() {
     let reopened = Database::open(&path).expect("reopen");
     reopened
         .with_conn(|conn| {
-            assert_eq!(version(conn), 1);
+            assert_eq!(version(conn), latest());
             Ok(())
         })
         .unwrap();
@@ -126,4 +133,25 @@ fn with_tx_rolls_back_when_the_closure_fails() {
         .with_conn(|conn| Ok(conn.query_row("SELECT COUNT(*) FROM scans", [], |r| r.get(0))?))
         .unwrap();
     assert_eq!(rows, 0);
+}
+
+#[test]
+fn plays_go_with_their_track_and_tracks_keep_a_last_error() {
+    let db = Database::open_in_memory().unwrap();
+    db.with_tx(|tx| {
+        tx.execute(
+            "INSERT INTO tracks (rel_path, size, file_modified_at, fingerprint, format, \
+             duration_ms, first_seen_at, last_error) VALUES ('a.mp3', 1, 1, 'f', 'mp3', 1, 1, 'bad')",
+            [],
+        )?;
+        tx.execute(
+            "INSERT INTO plays (track_id, played_at, completed) VALUES (1, 5, 1)",
+            [],
+        )?;
+        tx.execute("DELETE FROM tracks WHERE id = 1", [])?;
+        let left: u32 = tx.query_row("SELECT COUNT(*) FROM plays", [], |r| r.get(0))?;
+        assert_eq!(left, 0);
+        Ok(())
+    })
+    .unwrap();
 }

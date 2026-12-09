@@ -4,6 +4,8 @@
 
 **Goal:** Likes on every track (row and player bar) with a Liked view, and named, ordered playlists the owner creates, fills, reorders, renames and deletes, all stored in the library database and surviving a file going missing and coming back.
 
+> Note (R53, spec 005): this spec's migration is `0004_playlists_likes.sql` (register it as version 4), because spec 005 took 0002 and 0003 first; read 0002 below as 0004.
+
 **Architecture:** Migration `0002_playlists_likes.sql` adds `likes`, `playlists` and `playlist_items`. `LikeRepository` and `PlaylistRepository` hold the SQL; `PlaylistService` is the facade the commands call and the only place that emits `playlists:changed` and `library:changed` (for like changes). Likes and playlist items reference `tracks.id`, so the fingerprint restore of spec 002 (same `id` comes back) keeps them. Missing tracks stay in `playlist_items`; `TrackRepository` already hides them, and `PlaylistService` filters them out of the `track_ids` it returns. The UI uses `PlaylistService` (TS) and `usePlaylistStore`; the Playlist view is `TracksView` with a playlist `ViewSpec`.
 
 **Tech Stack:** Rust (`rusqlite`), Tauri 2 commands and events, React + TypeScript, Zustand, native HTML5 drag and drop (no extra library), Vitest.

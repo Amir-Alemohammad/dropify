@@ -10,7 +10,8 @@ use crate::errors::AppError;
 /// not apply such a seek again after `NextStarted`.
 #[derive(Debug, Clone, PartialEq)]
 pub enum EngineCommand {
-    /// Replaces whatever plays with `path`, held paused at `start_ms`.
+    /// Replaces whatever plays with `path`, held paused at `start_ms`. Answered at once with
+    /// `Loaded`. At or past the end the file really has, the track is over: `Finished`.
     Load {
         path: PathBuf,
         start_ms: u64,
@@ -33,6 +34,9 @@ pub enum EngineCommand {
 /// What the audio engine thread reports back.
 #[derive(Debug)]
 pub enum EngineEvent {
+    /// The engine took a `Load`: every later event is about the track it loaded. Events
+    /// before it are about whatever played before.
+    Loaded,
     /// Position of the current track in milliseconds, sent while playing and after a seek.
     Position(u64),
     /// The current track ended and the preloaded one at this path took over.

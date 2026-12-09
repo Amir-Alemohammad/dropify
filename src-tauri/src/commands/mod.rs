@@ -2,6 +2,7 @@
 
 pub mod app;
 pub mod library;
+pub mod player;
 mod run_blocking;
 pub mod settings;
 pub mod tags;

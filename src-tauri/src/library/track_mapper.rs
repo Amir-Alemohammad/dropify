@@ -32,9 +32,17 @@ impl TrackMapper {
             is_new: previous_scan_at.is_some_and(|at| row.first_seen_at > at),
             needs_tags,
             liked: false,
-            play_count: 0,
-            last_error: None,
+            play_count: row.play_count,
+            last_error: row.last_error.clone(),
         }
+    }
+
+    /// The title the UI shows for `row`: the display-name rule, down to the file name.
+    pub fn display_title(row: &TrackRow) -> String {
+        let file_name = row.file_name();
+        Self::pick_title(row, file_name)
+            .0
+            .unwrap_or_else(|| file_name.to_owned())
     }
 
     /// Only tracks with an embedded picture can have a cached cover, so others skip the stat.

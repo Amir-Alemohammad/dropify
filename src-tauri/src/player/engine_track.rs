@@ -16,15 +16,23 @@ pub(super) struct EngineTrack {
 }
 
 impl EngineTrack {
-    /// Opens `path` at `start_ms`. Returns the track and the decoder to hand to the output.
-    pub(super) fn open(path: PathBuf, start_ms: u64) -> Result<(Self, TrackDecoder), AppError> {
+    /// Opens `path` at its start. Returns the track and the decoder to hand to the output.
+    pub(super) fn open(path: PathBuf) -> Result<(Self, TrackDecoder), AppError> {
+        let decoder = TrackDecoder::open(&path)?;
+        Ok((Self::describe(path, &decoder, 0), decoder))
+    }
+
+    /// Opens `path` at `start_ms`. `Ok(None)` when there is no audio there: it is past the
+    /// end the file really has, so the track is over rather than failed.
+    pub(super) fn open_at(
+        path: PathBuf,
+        start_ms: u64,
+    ) -> Result<Option<(Self, TrackDecoder)>, AppError> {
         let mut decoder = TrackDecoder::open(&path)?;
-        let origin_ms = if start_ms == 0 {
-            0
-        } else {
-            decoder.seek(start_ms)?
+        let Some(origin_ms) = Self::seek_from_start(&mut decoder, start_ms)? else {
+            return Ok(None);
         };
-        Ok((Self::describe(path, &decoder, origin_ms), decoder))
+        Ok(Some((Self::describe(path, &decoder, origin_ms), decoder)))
     }
 
     /// A fresh decoder for this track at `position_ms`, used to seek and to resume on a new
@@ -36,13 +44,8 @@ impl EngineTrack {
     /// cannot be read there is an error.
     pub(super) fn reopen_at(&mut self, position_ms: u64) -> Result<Option<TrackDecoder>, AppError> {
         let mut decoder = TrackDecoder::reopen(&self.path, self.length)?;
-        let origin_ms = if position_ms == 0 {
-            0
-        } else {
-            match decoder.seek_or_end(position_ms)? {
-                Some(landed_ms) => landed_ms,
-                None => return Ok(None),
-            }
+        let Some(origin_ms) = Self::seek_from_start(&mut decoder, position_ms)? else {
+            return Ok(None);
         };
         *self = Self::describe(self.path.clone(), &decoder, origin_ms);
         Ok(Some(decoder))
@@ -75,6 +78,17 @@ impl EngineTrack {
     /// The error that ended the decoder early, if any.
     pub(super) fn take_failure(&self) -> Option<AppError> {
         self.failure.take()
+    }
+
+    /// Moves a freshly opened decoder to `position_ms`; `Ok(None)` when no audio is there.
+    fn seek_from_start(
+        decoder: &mut TrackDecoder,
+        position_ms: u64,
+    ) -> Result<Option<u64>, AppError> {
+        if position_ms == 0 {
+            return Ok(Some(0));
+        }
+        decoder.seek_or_end(position_ms)
     }
 
     fn describe(path: PathBuf, decoder: &TrackDecoder, origin_ms: u64) -> Self {
