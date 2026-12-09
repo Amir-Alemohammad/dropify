@@ -25,3 +25,5 @@ pub const SCAN_PROGRESS_MAX_PER_SEC: u32 = 10;
 pub const EARLY_END_TOLERANCE_MS: u64 = 1_000;
 /// Packets kept before a seek target so the decoder can rebuild its bit reservoir.
 pub const SEEK_REFERENCE_PACKETS: usize = 4;
+/// Tracks of the rest of the context that a queue snapshot lists by default.
+pub const QUEUE_SNAPSHOT_THEN_LIMIT: usize = 200;
