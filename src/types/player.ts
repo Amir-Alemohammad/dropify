@@ -2,6 +2,9 @@ import type { PlayContext } from "./generated/PlayContext";
 import type { PlayerState } from "./generated/PlayerState";
 import type { QueueSnapshot } from "./generated/QueueSnapshot";
 
+/** The core events whose order command answers must respect. */
+export type PlayerEventKind = "state" | "queue";
+
 export interface PlayerData {
   player: PlayerState;
   /** Null until the first queue snapshot arrives. */

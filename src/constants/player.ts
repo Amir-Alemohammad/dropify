@@ -32,6 +32,13 @@ export const SEEK_KEY_DIRECTION = { ArrowRight: 1, ArrowLeft: -1 } as const;
 /** Volume moves by this much per wheel notch or Ctrl+Up/Down (FR-008-4). */
 export const VOLUME_STEP = 5;
 
+/** Wheel travel in px that makes one volume step; a mouse notch (50 to 100 px) is one step, a touchpad swipe adds up. */
+export const WHEEL_NOTCH_PX = 50;
+
+/** Wheel events measured in lines or pages are converted to px with these. */
+export const WHEEL_LINE_PX = 40;
+export const WHEEL_PAGE_PX = 800;
+
 export const VOLUME_MIN = 0;
 export const VOLUME_MAX = 100;
 

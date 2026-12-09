@@ -5,7 +5,7 @@ vi.mock("../../services/PlayerService", () => ({
   PlayerService: { setVolume: vi.fn(), toggleMute: vi.fn() },
 }));
 
-import { IDLE_PLAYER_STATE } from "../../constants/player";
+import { IDLE_PLAYER_STATE, WHEEL_NOTCH_PX } from "../../constants/player";
 import { PlayerService } from "../../services/PlayerService";
 import { usePlayerStore } from "../../state/usePlayerStore";
 import { VolumeSlider } from "../VolumeSlider";
@@ -27,7 +27,7 @@ describe("VolumeSlider", () => {
     expect((screen.getByRole("slider", { name: "Volume" }) as HTMLInputElement).value).toBe("50");
   });
 
-  it("changes the volume by 5 per wheel notch and stops the page scrolling", () => {
+  it("changes the volume by 5 per wheel notch and stops the page scrolling", async () => {
     render(<VolumeSlider />);
     const slider = screen.getByRole("slider", { name: "Volume" });
     const up = new WheelEvent("wheel", { deltaY: -100, cancelable: true, bubbles: true });
@@ -35,7 +35,7 @@ describe("VolumeSlider", () => {
     expect(service.setVolume).toHaveBeenLastCalledWith(55);
     expect(up.defaultPrevented).toBe(true);
     slider.dispatchEvent(new WheelEvent("wheel", { deltaY: 100, cancelable: true, bubbles: true }));
-    expect(service.setVolume).toHaveBeenLastCalledWith(50);
+    await vi.waitFor(() => expect(service.setVolume).toHaveBeenLastCalledWith(50));
   });
 
   it("ignores a wheel event with no vertical movement", () => {
@@ -46,14 +46,34 @@ describe("VolumeSlider", () => {
     expect(service.setVolume).not.toHaveBeenCalled();
   });
 
-  it("adds up three quick notches before the core answers", () => {
-    service.setVolume.mockReturnValue(new Promise(() => {}));
+  it("sends one command at a time when notches come quicker than the core answers", async () => {
+    const answers: Array<(state: typeof IDLE_PLAYER_STATE) => void> = [];
+    service.setVolume.mockImplementation(() => new Promise((resolve) => answers.push(resolve)));
     render(<VolumeSlider />);
     const slider = screen.getByRole("slider", { name: "Volume" });
     for (let notch = 0; notch < 3; notch += 1) {
       slider.dispatchEvent(new WheelEvent("wheel", { deltaY: -100, cancelable: true }));
     }
-    expect(service.setVolume.mock.calls.map(([volume]) => volume)).toEqual([55, 60, 65]);
+    expect(service.setVolume.mock.calls).toEqual([[55]]);
+
+    answers[0]({ ...IDLE_PLAYER_STATE, volume: 55 });
+    await vi.waitFor(() => expect(service.setVolume).toHaveBeenCalledTimes(2));
+    expect(service.setVolume).toHaveBeenLastCalledWith(65);
+    answers[1]({ ...IDLE_PLAYER_STATE, volume: 65 });
+  });
+
+  it("adds up small touchpad deltas and steps once per notch of travel", () => {
+    render(<VolumeSlider />);
+    const slider = screen.getByRole("slider", { name: "Volume" });
+    const swipe = (deltaY: number) =>
+      slider.dispatchEvent(new WheelEvent("wheel", { deltaY, cancelable: true }));
+    for (let event = 0; event < 4; event += 1) {
+      swipe(-WHEEL_NOTCH_PX / 5);
+    }
+    expect(service.setVolume).not.toHaveBeenCalled();
+    swipe(-WHEEL_NOTCH_PX / 5);
+    expect(service.setVolume).toHaveBeenCalledTimes(1);
+    expect(service.setVolume).toHaveBeenLastCalledWith(55);
   });
 
   it("clamps the wheel at 0 and 100", () => {

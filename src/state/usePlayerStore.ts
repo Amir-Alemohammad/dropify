@@ -1,6 +1,8 @@
 import { create } from "zustand";
 
 import { IDLE_PLAYER_STATE } from "../constants/player";
+import { EventSequence } from "../services/EventSequence";
+import { LatestValueSender } from "../services/LatestValueSender";
 import { PlayerService } from "../services/PlayerService";
 import type { PlayerState } from "../types/generated/PlayerState";
 import type { QueueSnapshot } from "../types/generated/QueueSnapshot";
@@ -12,10 +14,17 @@ import { useUiStore } from "./useUiStore";
 let started: Promise<() => void> | null = null;
 
 export const usePlayerStore = create<PlayerStoreState>((set, get) => {
-  /** Applies a command's answer; a failed command shows its message as a toast. */
+    const events = new EventSequence();
+  const volumeSender = new LatestValueSender<number>(sendVolume);
+
+  /** Applies a command's answer unless a newer event overtook it; a failed command shows its message as a toast. */
   async function run(command: () => Promise<PlayerState>): Promise<void> {
+    const mark = events.mark("state");
     try {
-      confirm(await command());
+      const player = await command();
+      if (events.isCurrent("state", mark)) {
+        confirm(player);
+      }
     } catch (failure) {
       useUiStore.getState().showToast(errorMessage(failure));
     }
@@ -23,11 +32,21 @@ export const usePlayerStore = create<PlayerStoreState>((set, get) => {
 
   /** Applies a queue command's answer the same way. */
   async function runQueue(command: () => Promise<QueueSnapshot>): Promise<void> {
+    const mark = events.mark("queue");
     try {
-      set({ queue: await command() });
+      const queue = await command();
+      if (events.isCurrent("queue", mark)) {
+        set({ queue });
+      }
     } catch (failure) {
       useUiStore.getState().showToast(errorMessage(failure));
     }
+  }
+
+  async function sendVolume(volume: number): Promise<void> {
+    await run(() => PlayerService.setVolume(volume));
+    // A failed command leaves nothing to wait for.
+    set((state) => (state.pendingVolume === volume ? { pendingVolume: null } : state));
   }
 
   /** Takes the core's state; a pending volume it has caught up with is done. */
@@ -45,11 +64,17 @@ export const usePlayerStore = create<PlayerStoreState>((set, get) => {
     const apply = (change: () => void) => (loading ? held.push(change) : change());
 
     const unsubscribers = await Promise.all([
-      PlayerService.onState((player) => apply(() => confirm(player))),
+      PlayerService.onState((player) => {
+        events.arrived("state");
+        apply(() => confirm(player));
+      }),
       PlayerService.onPosition(({ position_ms }) =>
         apply(() => set((state) => ({ player: { ...state.player, position_ms } }))),
       ),
-      PlayerService.onQueue((queue) => apply(() => set({ queue }))),
+      PlayerService.onQueue((queue) => {
+        events.arrived("queue");
+        apply(() => set({ queue }));
+      }),
       PlayerService.onError(({ message }) => useUiStore.getState().showToast(message)),
     ]);
     const unsubscribeAll = () => unsubscribers.forEach((unsubscribe) => unsubscribe());
@@ -94,9 +119,7 @@ export const usePlayerStore = create<PlayerStoreState>((set, get) => {
     requestedVolume: () => get().pendingVolume ?? get().player.volume,
     setVolume: async (volume) => {
       set({ pendingVolume: volume });
-      await run(() => PlayerService.setVolume(volume));
-      // A failed command leaves nothing to wait for.
-      set((state) => (state.pendingVolume === volume ? { pendingVolume: null } : state));
+      await volumeSender.submit(volume);
     },
     toggleMute: () => run(() => PlayerService.toggleMute()),
     removeUpNext: (index) => runQueue(() => PlayerService.removeUpNext(index)),

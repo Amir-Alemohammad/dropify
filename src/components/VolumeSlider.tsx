@@ -2,11 +2,12 @@ import { useEffect, useRef } from "react";
 
 import { PLAYER_LABELS } from "../constants/labels";
 import { VOLUME_MAX, VOLUME_MIN, VOLUME_STEP } from "../constants/player";
+import { WheelStepper } from "../services/WheelStepper";
 import { usePlayerStore } from "../state/usePlayerStore";
 import { clampVolume } from "../utils/clampVolume";
 import { Icon } from "./Icon";
 
-/** Mute toggle plus a 0-100 slider; the mouse wheel over the slider moves it by 5 (FR-008-4). */
+/** Mute toggle plus a 0-100 slider; the mouse wheel over the slider moves it by 5 per notch of travel (FR-008-4). */
 export function VolumeSlider() {
   const volume = usePlayerStore((state) => state.player.volume);
   const pendingVolume = usePlayerStore((state) => state.pendingVolume);
@@ -18,12 +19,13 @@ export function VolumeSlider() {
   // A native listener: React's wheel handler is passive, so it could not stop the page from scrolling.
   useEffect(() => {
     const element = slider.current;
+    const stepper = new WheelStepper();
     const onWheel = (event: WheelEvent) => {
       event.preventDefault();
-      if (event.deltaY === 0) {
+      const direction = stepper.feed(event.deltaY, event.deltaMode);
+      if (direction === 0) {
         return;
       }
-      const direction = event.deltaY < 0 ? 1 : -1;
       const requested = usePlayerStore.getState().requestedVolume();
       void setVolume(clampVolume(requested + direction * VOLUME_STEP));
     };

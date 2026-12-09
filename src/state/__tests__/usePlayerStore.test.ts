@@ -3,6 +3,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../../services/PlayerService", () => ({
   PlayerService: {
     setVolume: vi.fn(),
+    next: vi.fn(),
+    jumpTo: vi.fn(),
+    removeUpNext: vi.fn(),
     getPlayerState: vi.fn(),
     getQueue: vi.fn(),
     onState: vi.fn(),
@@ -115,29 +118,108 @@ describe("usePlayerStore", () => {
     expect(state.queue?.current).toBe(9);
   });
 
+  describe("command answers versus events", () => {
+    async function startedStore() {
+      const { handlers } = captureSubscriptions();
+      service.getPlayerState.mockResolvedValue(IDLE_PLAYER_STATE);
+      service.getQueue.mockResolvedValue(queue);
+      const stop = await usePlayerStore.getState().start();
+      return { handlers, stop };
+    }
+
+    it("ignores a state answer that an event overtook", async () => {
+      const { handlers, stop } = await startedStore();
+      let answer: (state: PlayerState) => void = () => {};
+      service.next.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+
+      const sent = usePlayerStore.getState().next();
+      handlers.state({ ...playing, current: 3 } as never);
+      answer({ ...playing, current: 2 });
+      await sent;
+
+      expect(usePlayerStore.getState().player.current).toBe(3);
+      stop();
+    });
+
+    it("applies a state answer when no newer event arrived", async () => {
+      const { handlers, stop } = await startedStore();
+      handlers.state({ ...playing, current: 3 } as never);
+      service.next.mockResolvedValue({ ...playing, current: 4 });
+
+      await usePlayerStore.getState().next();
+
+      expect(usePlayerStore.getState().player.current).toBe(4);
+      stop();
+    });
+
+    it("ignores a queue answer that a queue event overtook, but not one that only a state event preceded", async () => {
+      const { handlers, stop } = await startedStore();
+      let answer: (snapshot: QueueSnapshot) => void = () => {};
+      service.jumpTo.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+
+      const sent = usePlayerStore.getState().jumpTo(0);
+      handlers.state({ ...playing } as never);
+      handlers.queue({ ...queue, current: 5 } as never);
+      answer({ ...queue, current: 6 });
+      await sent;
+      expect(usePlayerStore.getState().queue?.current).toBe(5);
+
+      service.removeUpNext.mockResolvedValue({ ...queue, up_next: [] });
+      await usePlayerStore.getState().removeUpNext(0);
+      expect(usePlayerStore.getState().queue?.up_next).toEqual([]);
+      stop();
+    });
+  });
+
   describe("requested volume", () => {
-    it("steps start from the pending volume until the core confirms it", async () => {
-      service.setVolume.mockReturnValue(new Promise(() => {}));
+    it("keeps one set_volume in flight and ends on the last requested value", async () => {
+      const answers: Array<(state: PlayerState) => void> = [];
+      service.setVolume.mockImplementation(
+        () => new Promise((resolve) => answers.push(resolve)),
+      );
       const store = usePlayerStore.getState();
-      void store.setVolume(55);
+
+      const done = Promise.all([store.setVolume(55), store.setVolume(60), store.setVolume(65)]);
+      expect(service.setVolume.mock.calls).toEqual([[55]]);
+
+      answers[0]({ ...IDLE_PLAYER_STATE, volume: 55 });
+      await vi.waitFor(() => expect(service.setVolume).toHaveBeenCalledTimes(2));
+      expect(service.setVolume).toHaveBeenLastCalledWith(65);
+      answers[1]({ ...IDLE_PLAYER_STATE, volume: 65 });
+      await done;
+
+      expect(usePlayerStore.getState().player.volume).toBe(65);
+      expect(usePlayerStore.getState().pendingVolume).toBeNull();
+    });
+
+    it("steps start from the pending volume until the core confirms it", async () => {
+      let answer: (state: PlayerState) => void = () => {};
+      service.setVolume.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+      const sent = usePlayerStore.getState().setVolume(55);
       expect(usePlayerStore.getState().requestedVolume()).toBe(55);
       expect(usePlayerStore.getState().pendingVolume).toBe(55);
+      answer({ ...IDLE_PLAYER_STATE, volume: 55 });
+      await sent;
     });
 
     it("is cleared when player:state reports that volume", async () => {
       const { handlers } = captureSubscriptions();
       service.getPlayerState.mockResolvedValue(IDLE_PLAYER_STATE);
       service.getQueue.mockResolvedValue(queue);
-      await usePlayerStore.getState().start();
-      service.setVolume.mockReturnValue(new Promise(() => {}));
+      const stop = await usePlayerStore.getState().start();
+      let answer: (state: PlayerState) => void = () => {};
+      service.setVolume.mockReturnValue(new Promise((resolve) => (answer = resolve)));
 
-      void usePlayerStore.getState().setVolume(55);
+      const sent = usePlayerStore.getState().setVolume(55);
       void usePlayerStore.getState().setVolume(60);
       handlers.state({ ...IDLE_PLAYER_STATE, volume: 55 } as never);
       expect(usePlayerStore.getState().pendingVolume).toBe(60);
       handlers.state({ ...IDLE_PLAYER_STATE, volume: 60 } as never);
       expect(usePlayerStore.getState().pendingVolume).toBeNull();
       expect(usePlayerStore.getState().requestedVolume()).toBe(60);
+      answer(IDLE_PLAYER_STATE);
+      await sent;
+      stop();
     });
 
     it("is dropped when the command fails", async () => {
