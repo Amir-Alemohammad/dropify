@@ -73,15 +73,14 @@ impl PlaylistRepository {
     pub fn items(&self, playlist_id: i64) -> Result<Vec<PlaylistEntry>, AppError> {
         self.db.with_conn(|conn| {
             let mut stmt = conn.prepare(
-                "SELECT i.position, i.track_id, t.missing_since IS NULL FROM playlist_items i \
+                "SELECT i.track_id, t.missing_since IS NULL FROM playlist_items i \
                  JOIN tracks t ON t.id = i.track_id WHERE i.playlist_id = ?1 \
                  ORDER BY i.position",
             )?;
             let rows = stmt.query_map(params![playlist_id], |row| {
                 Ok(PlaylistEntry {
-                    position: row.get(0)?,
-                    track_id: TrackId(row.get(1)?),
-                    present: row.get(2)?,
+                    track_id: TrackId(row.get(0)?),
+                    present: row.get(1)?,
                 })
             })?;
             Ok(rows.collect::<Result<Vec<_>, _>>()?)
@@ -89,7 +88,8 @@ impl PlaylistRepository {
     }
 
     /// Appends `ids` in order. Without `allow_duplicates`, a track the playlist already has
-    /// (or that appears twice in `ids`) is skipped and counted.
+    /// (or that appears twice in `ids`) is skipped and counted. The playlist and every
+    /// track must exist, and tracks must be present.
     pub fn append(
         &self,
         playlist_id: i64,
@@ -97,10 +97,12 @@ impl PlaylistRepository {
         allow_duplicates: bool,
     ) -> Result<AddResult, AppError> {
         self.db.with_tx(|tx| {
-            let mut next = Self::item_count(tx, playlist_id)?;
+            Self::require_playlist(tx, playlist_id)?;
+            let mut next = Self::next_position(tx, playlist_id)?;
             let mut seen = Self::track_ids_of(tx, playlist_id)?;
             let mut result = AddResult::default();
             for id in ids {
+                Self::require_present_track(tx, *id)?;
                 if !seen.insert(*id) && !allow_duplicates {
                     result.skipped_duplicates += 1;
                     continue;
@@ -117,12 +119,13 @@ impl PlaylistRepository {
         })
     }
 
-    /// Removes the item at `position`; later items move up one.
-    pub fn remove_at(&self, playlist_id: i64, position: u32) -> Result<(), AppError> {
+    /// Removes the `index`-th present item (missing tracks' rows are not counted); later
+    /// items move up one.
+    pub fn remove_present_at(&self, playlist_id: i64, index: u32) -> Result<(), AppError> {
         self.db.with_tx(|tx| {
-            let mut rows = Self::item_rowids(tx, playlist_id)?;
-            Self::require_position(&rows, position)?;
-            let removed = rows.remove(position as usize);
+            let mut rows = Self::item_rows(tx, playlist_id)?;
+            let at = Self::nth_present(&rows, index)?;
+            let (removed, _) = rows.remove(at);
             tx.execute(
                 "DELETE FROM playlist_items WHERE rowid = ?1",
                 params![removed],
@@ -131,14 +134,15 @@ impl PlaylistRepository {
         })
     }
 
-    /// Moves the item at `from` so it ends up at `to`; the items between shift by one.
-    pub fn move_item(&self, playlist_id: i64, from: u32, to: u32) -> Result<(), AppError> {
+    /// Moves the `from`-th present item so it ends up as the `to`-th; the items between
+    /// shift by one and hidden rows keep their order among the others.
+    pub fn move_present(&self, playlist_id: i64, from: u32, to: u32) -> Result<(), AppError> {
         self.db.with_tx(|tx| {
-            let mut rows = Self::item_rowids(tx, playlist_id)?;
-            Self::require_position(&rows, from)?;
-            Self::require_position(&rows, to)?;
-            let moved = rows.remove(from as usize);
-            rows.insert(to as usize, moved);
+            let mut rows = Self::item_rows(tx, playlist_id)?;
+            let from = Self::nth_present(&rows, from)?;
+            let to = Self::nth_present(&rows, to)?;
+            let moved = rows.remove(from);
+            rows.insert(to, moved);
             Self::number_items(tx, playlist_id, &rows)
         })
     }
@@ -155,15 +159,19 @@ impl PlaylistRepository {
         })
     }
 
-    /// Rewrites the positions of the playlist's rows to 0.. in the order of `rowids`: first
+    /// Rewrites the positions of the playlist's rows to 0.. in the order of `rows`: first
     /// every row goes to a negative position, so no write meets another row's position.
-    fn number_items(tx: &Connection, playlist_id: i64, rowids: &[i64]) -> Result<(), AppError> {
+    fn number_items(
+        tx: &Connection,
+        playlist_id: i64,
+        rows: &[(i64, bool)],
+    ) -> Result<(), AppError> {
         tx.execute(
             "UPDATE playlist_items SET position = -position - 1 WHERE playlist_id = ?1",
             params![playlist_id],
         )?;
         let mut stmt = tx.prepare("UPDATE playlist_items SET position = ?1 WHERE rowid = ?2")?;
-        for (position, rowid) in rowids.iter().enumerate() {
+        for (position, (rowid, _)) in rows.iter().enumerate() {
             stmt.execute(params![position as i64, rowid])?;
         }
         Ok(())
@@ -177,11 +185,25 @@ impl PlaylistRepository {
         Ok(())
     }
 
-    fn item_rowids(tx: &Connection, playlist_id: i64) -> Result<Vec<i64>, AppError> {
-        let mut stmt = tx
-            .prepare("SELECT rowid FROM playlist_items WHERE playlist_id = ?1 ORDER BY position")?;
-        let rows = stmt.query_map(params![playlist_id], |row| row.get(0))?;
+    /// `(rowid, present)` of every item in order.
+    fn item_rows(tx: &Connection, playlist_id: i64) -> Result<Vec<(i64, bool)>, AppError> {
+        let mut stmt = tx.prepare(
+            "SELECT i.rowid, t.missing_since IS NULL FROM playlist_items i \
+             JOIN tracks t ON t.id = i.track_id WHERE i.playlist_id = ?1 \
+             ORDER BY i.position",
+        )?;
+        let rows = stmt.query_map(params![playlist_id], |row| Ok((row.get(0)?, row.get(1)?)))?;
         Ok(rows.collect::<Result<Vec<_>, _>>()?)
+    }
+
+    /// Where in `rows` the `index`-th present item sits.
+    fn nth_present(rows: &[(i64, bool)], index: u32) -> Result<usize, AppError> {
+        rows.iter()
+            .enumerate()
+            .filter(|(_, (_, present))| *present)
+            .nth(index as usize)
+            .map(|(at, _)| at)
+            .ok_or_else(|| AppError::InvalidInput(format!("index {index} is outside the list")))
     }
 
     fn playlist_ids(tx: &Connection) -> Result<Vec<i64>, AppError> {
@@ -196,12 +218,36 @@ impl PlaylistRepository {
         Ok(rows.collect::<Result<HashSet<_>, _>>()?)
     }
 
-    fn item_count(tx: &Connection, playlist_id: i64) -> Result<i64, AppError> {
+    fn next_position(tx: &Connection, playlist_id: i64) -> Result<i64, AppError> {
         Ok(tx.query_row(
-            "SELECT COUNT(*) FROM playlist_items WHERE playlist_id = ?1",
+            "SELECT COALESCE(MAX(position) + 1, 0) FROM playlist_items WHERE playlist_id = ?1",
             params![playlist_id],
             |row| row.get(0),
         )?)
+    }
+
+    fn require_playlist(tx: &Connection, id: i64) -> Result<(), AppError> {
+        let found: bool = tx.query_row(
+            "SELECT EXISTS (SELECT 1 FROM playlists WHERE id = ?1)",
+            params![id],
+            |row| row.get(0),
+        )?;
+        if found {
+            return Ok(());
+        }
+        Err(AppError::NotFound(format!("playlist {id}")))
+    }
+
+    fn require_present_track(tx: &Connection, id: TrackId) -> Result<(), AppError> {
+        let present: bool = tx.query_row(
+            "SELECT EXISTS (SELECT 1 FROM tracks WHERE id = ?1 AND missing_since IS NULL)",
+            params![id.0],
+            |row| row.get(0),
+        )?;
+        if present {
+            return Ok(());
+        }
+        Err(AppError::NotFound(format!("track {}", id.0)))
     }
 
     fn require_position<T>(items: &[T], position: u32) -> Result<(), AppError> {

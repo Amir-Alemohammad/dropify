@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use rusqlite::{params, Connection};
+use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::db::Database;
 use crate::errors::AppError;
@@ -41,6 +41,19 @@ impl LikeRepository {
                 params![id.0],
                 |row| row.get(0),
             )?)
+        })
+    }
+
+    /// When the track was liked (unix seconds), or `None` if it is not liked.
+    pub fn liked_at(&self, id: TrackId) -> Result<Option<i64>, AppError> {
+        self.db.with_conn(|conn| {
+            Ok(conn
+                .query_row(
+                    "SELECT liked_at FROM likes WHERE track_id = ?1",
+                    params![id.0],
+                    |row| row.get(0),
+                )
+                .optional()?)
         })
     }
 

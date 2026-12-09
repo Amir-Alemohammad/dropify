@@ -385,3 +385,109 @@ fn liking_a_missing_track_is_not_found() {
     f.tracks.mark_missing(&[id], NOW).unwrap();
     assert_eq!(f.service.toggle_like(id).unwrap_err().code(), "not_found");
 }
+
+fn purge(f: &Fixture, id: TrackId) {
+    f.tracks.mark_missing(&[id], NOW).unwrap();
+    assert_eq!(f.tracks.purge_missing_older_than(NOW + 1).unwrap(), 1);
+}
+
+#[test]
+fn purging_a_middle_track_keeps_positions_dense_and_add_works() {
+    let f = setup();
+    let (playlist, ids) = with_tracks(&f, 3);
+
+    purge(&f, ids[1]);
+
+    assert_eq!(stored_positions(&f.db, playlist.id), vec![0, 1]);
+    let extra = insert(&f.tracks, "extra.mp3");
+    f.service.add(playlist.id, &[extra], true).unwrap();
+    assert_eq!(order(&f, playlist.id), vec![ids[0], ids[2], extra]);
+    assert_eq!(stored_positions(&f.db, playlist.id), vec![0, 1, 2]);
+}
+
+#[test]
+fn purging_the_last_track_lets_add_work() {
+    let f = setup();
+    let (playlist, ids) = with_tracks(&f, 3);
+
+    purge(&f, ids[2]);
+
+    let extra = insert(&f.tracks, "extra.mp3");
+    f.service.add(playlist.id, &[extra], true).unwrap();
+    assert_eq!(order(&f, playlist.id), vec![ids[0], ids[1], extra]);
+    assert_eq!(stored_positions(&f.db, playlist.id), vec![0, 1, 2]);
+}
+
+#[test]
+fn purging_a_track_in_two_playlists_closes_both_gaps() {
+    let f = setup();
+    let (first, ids) = with_tracks(&f, 3);
+    let second = f.service.create("Other").unwrap();
+    f.service
+        .add(second.id, &[ids[2], ids[0], ids[1]], true)
+        .unwrap();
+
+    purge(&f, ids[0]);
+
+    assert_eq!(stored_positions(&f.db, first.id), vec![0, 1]);
+    assert_eq!(stored_positions(&f.db, second.id), vec![0, 1]);
+    assert_eq!(order(&f, second.id), vec![ids[2], ids[1]]);
+}
+
+#[test]
+fn hidden_row_between_the_targets() {
+    let f = setup();
+    let (playlist, ids) = with_tracks(&f, 4);
+    f.tracks.mark_missing(&[ids[1]], NOW).unwrap();
+
+    f.service.move_item(playlist.id, 0, 2).unwrap();
+    assert_eq!(order(&f, playlist.id), vec![ids[2], ids[3], ids[0]]);
+    f.service.move_item(playlist.id, 2, 0).unwrap();
+    assert_eq!(order(&f, playlist.id), vec![ids[0], ids[2], ids[3]]);
+    assert_eq!(stored_positions(&f.db, playlist.id), vec![0, 1, 2, 3]);
+}
+
+#[test]
+fn hidden_row_after_the_targets_and_move_to_the_very_end() {
+    let f = setup();
+    let (playlist, ids) = with_tracks(&f, 4);
+    f.tracks.mark_missing(&[ids[3]], NOW).unwrap();
+
+    f.service.move_item(playlist.id, 0, 2).unwrap();
+
+    assert_eq!(order(&f, playlist.id), vec![ids[1], ids[2], ids[0]]);
+    assert_eq!(stored_positions(&f.db, playlist.id), vec![0, 1, 2, 3]);
+}
+
+#[test]
+fn remove_past_a_hidden_row_removes_the_right_track() {
+    let f = setup();
+    let (playlist, ids) = with_tracks(&f, 4);
+    f.tracks.mark_missing(&[ids[1]], NOW).unwrap();
+
+    f.service.remove(playlist.id, 1).unwrap();
+
+    assert_eq!(order(&f, playlist.id), vec![ids[0], ids[3]]);
+    assert_eq!(stored_positions(&f.db, playlist.id), vec![0, 1, 2]);
+}
+
+#[test]
+fn add_rejects_unknown_playlist_and_missing_track() {
+    let f = setup();
+    let id = insert(&f.tracks, "a.mp3");
+    assert_eq!(
+        f.service.add(99, &[], true).unwrap_err().code(),
+        "not_found"
+    );
+    assert_eq!(
+        f.service.add(99, &[id], true).unwrap_err().code(),
+        "not_found"
+    );
+    let playlist = f.service.create("Mix").unwrap();
+    f.tracks.mark_missing(&[id], NOW).unwrap();
+    assert_eq!(
+        f.service.add(playlist.id, &[id], true).unwrap_err().code(),
+        "not_found"
+    );
+    assert!(order(&f, playlist.id).is_empty());
+}
