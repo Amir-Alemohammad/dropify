@@ -49,6 +49,10 @@ impl PlayQueue {
         self.up_next.len()
     }
 
+    pub fn up_next(&self) -> &[TrackId] {
+        self.up_next.as_slice()
+    }
+
     pub fn shuffle(&self) -> bool {
         self.shuffle
     }
@@ -63,6 +67,22 @@ impl PlayQueue {
         self.order = self.build_order(Some(start_id));
         self.current = Some(start_id);
         self.on_context_track = self.order.anchor() == Some(start_id);
+    }
+
+    /// Sets the queue back to a saved session: `current` in `context`, then `up_next`.
+    pub fn restore(
+        &mut self,
+        context: PlayContext,
+        current: TrackId,
+        up_next: &[TrackId],
+        shuffle: bool,
+        repeat: RepeatMode,
+    ) {
+        self.shuffle = shuffle;
+        self.repeat = repeat;
+        self.start(context, current);
+        self.up_next.clear();
+        self.up_next.push_back(up_next);
     }
 
     /// The next track, or `None` when playback should stop. `auto` is true when the previous

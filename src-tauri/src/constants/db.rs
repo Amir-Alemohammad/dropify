@@ -6,4 +6,5 @@ pub const DB_FILE_NAME: &str = "library.db";
 pub const MIGRATIONS: &[(u32, &str)] = &[
     (1, include_str!("../db/migrations/0001_init.sql")),
     (2, include_str!("../db/migrations/0002_plays.sql")),
+    (3, include_str!("../db/migrations/0003_player_state.sql")),
 ];

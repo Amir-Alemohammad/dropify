@@ -37,6 +37,10 @@ impl VolumeSetting {
         Ok(())
     }
 
+    pub(super) fn set_muted(&mut self, muted: bool) {
+        self.muted = muted;
+    }
+
     pub(super) fn toggle_mute(&mut self) {
         self.muted = !self.muted;
     }

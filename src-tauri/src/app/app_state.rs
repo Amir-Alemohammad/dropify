@@ -45,6 +45,7 @@ impl AppState {
                     library.catalog(),
                     Box::new(RodioOutput::new()),
                 ));
+                player.restore();
                 (ServiceHandle::ready(library), ServiceHandle::ready(player))
             }
             Err(error) => {

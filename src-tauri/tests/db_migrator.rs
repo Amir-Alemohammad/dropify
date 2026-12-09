@@ -6,7 +6,14 @@ use dropify_lib::db::{Database, Migrator};
 use dropify_lib::errors::AppError;
 use rusqlite::Connection;
 
-const TABLES: [&str; 5] = ["tracks", "overrides", "scans", "schema_migrations", "plays"];
+const TABLES: [&str; 6] = [
+    "tracks",
+    "overrides",
+    "scans",
+    "schema_migrations",
+    "plays",
+    "player_state",
+];
 
 fn latest() -> u32 {
     MIGRATIONS.last().expect("migrations").0

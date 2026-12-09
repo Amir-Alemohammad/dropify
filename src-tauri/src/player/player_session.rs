@@ -7,7 +7,9 @@ use super::volume_setting::VolumeSetting;
 use super::PlayQueue;
 use crate::constants::limits::QUEUE_SNAPSHOT_THEN_LIMIT;
 use crate::errors::AppError;
-use crate::types::{EngineCommand, LocatedTrack, PlayerState, QueueSnapshot, TrackId};
+use crate::types::{
+    EngineCommand, LocatedTrack, PlayerState, QueueSnapshot, SavedSession, TrackId,
+};
 
 /// The playback state the player owns (FR-005-1): the queue, the track held, playing or not,
 /// position, volume, and what the engine has been told. Every change records what it asks of
@@ -55,6 +57,22 @@ impl PlayerSession {
 
     pub(super) fn queue_snapshot(&self) -> QueueSnapshot {
         self.queue.snapshot(QUEUE_SNAPSHOT_THEN_LIMIT)
+    }
+
+    /// What to keep for the next start: the library track held, its position and the queue.
+    /// Nothing while no library track is held, so an earlier save is not overwritten.
+    pub(super) fn saved_session(&self) -> Option<SavedSession> {
+        let id = self.current_track()?.id?;
+        Some(SavedSession {
+            current_track_id: Some(id),
+            position_ms: self.position_ms,
+            context: self.queue.context().clone(),
+            up_next: self.queue.up_next().to_vec(),
+            shuffle: self.queue.shuffle(),
+            repeat: self.queue.repeat(),
+            volume: self.volume.level(),
+            muted: self.volume.is_muted(),
+        })
     }
 
     /// Takes the state and queue snapshots the change in `effects` calls for.
@@ -144,6 +162,16 @@ impl PlayerSession {
         Ok(())
     }
 
+    /// Holds `track` paused at `start_ms` without opening it: the next play loads it there.
+    pub(super) fn hold_restored(
+        &mut self,
+        track: LocatedTrack,
+        start_ms: u64,
+        effects: &mut PlayerEffects,
+    ) {
+        self.hold(track, start_ms, effects);
+    }
+
     /// Plays from the held position: the engine holds the track, or it is loaded again there.
     pub(super) fn resume(&mut self, effects: &mut PlayerEffects) -> Result<(), AppError> {
         let Some(track) = self.current_track().cloned() else {
@@ -200,6 +228,19 @@ impl PlayerSession {
         effects: &mut PlayerEffects,
     ) -> Result<(), AppError> {
         self.volume.set_level(level)?;
+        self.send_volume(effects);
+        Ok(())
+    }
+
+    /// Sets the volume and mute of a saved session.
+    pub(super) fn restore_volume(
+        &mut self,
+        level: u8,
+        muted: bool,
+        effects: &mut PlayerEffects,
+    ) -> Result<(), AppError> {
+        self.volume.set_level(level)?;
+        self.volume.set_muted(muted);
         self.send_volume(effects);
         Ok(())
     }

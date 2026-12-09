@@ -21,3 +21,5 @@ pub const OUTPUT_IDLE_RELEASE_TICKS: u32 =
 /// A step between two position reports longer than this is a jump (a seek, or a track change
 /// the player had not seen yet), not time heard.
 pub const LISTEN_STEP_MAX: std::time::Duration = std::time::Duration::from_secs(1);
+/// How often a playing session is saved, so a crash loses little (FR-005-16).
+pub const SESSION_AUTOSAVE_INTERVAL: std::time::Duration = std::time::Duration::from_secs(15);

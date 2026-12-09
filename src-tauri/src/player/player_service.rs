@@ -11,9 +11,12 @@ use super::player_controls::PlayerControls;
 use super::player_effects::PlayerEffects;
 use super::player_session::PlayerSession;
 use super::player_shared::PlayerShared;
+use super::session_autosave::SessionAutosave;
+use super::session_keeper::SessionKeeper;
 use super::track_locator::TrackLocator;
 use super::track_navigator::TrackNavigator;
-use super::{AudioEngine, PlayQueue, PlayerDeps};
+use super::{AudioEngine, PlayQueue, PlayerDeps, PlayerStateStore};
+use crate::constants::timing::SESSION_AUTOSAVE_INTERVAL;
 use crate::errors::AppError;
 use crate::library::TrackRepository;
 use crate::types::{EngineCommand, PlayContext, PlayerState, QueueSnapshot, TrackId};
@@ -25,6 +28,9 @@ use crate::types::{EngineCommand, PlayContext, PlayerState, QueueSnapshot, Track
 pub struct PlayerService {
     shared: Arc<PlayerShared>,
     engine: Sender<EngineCommand>,
+    keeper: Arc<SessionKeeper>,
+    /// Dropping it ends the autosave thread.
+    _autosave: Sender<()>,
 }
 
 impl PlayerService {
@@ -32,6 +38,7 @@ impl PlayerService {
     pub fn start(deps: PlayerDeps) -> Self {
         let (engine, events) = AudioEngine::spawn(deps.output);
         let locator = TrackLocator::new(TrackRepository::new(deps.db.clone()), deps.settings);
+        let store = PlayerStateStore::new(deps.db.clone());
         let session = PlayerSession::new(PlayQueue::new(deps.rng), TrackNavigator::new(locator));
         let runner = EffectRunner::new(
             engine.clone(),
@@ -45,7 +52,30 @@ impl PlayerService {
         );
         let shared = Arc::new(PlayerShared::new(session, runner));
         EngineListener::spawn(shared.clone(), events);
-        Self { shared, engine }
+        let keeper = Arc::new(SessionKeeper::new(shared.clone(), store));
+        let autosave = SessionAutosave::spawn(keeper.clone(), SESSION_AUTOSAVE_INTERVAL);
+        Self {
+            shared,
+            engine,
+            keeper,
+            _autosave: autosave,
+        }
+    }
+
+    /// Brings back the session saved on quit: the track held paused at its position, with its
+    /// queue, shuffle, repeat and volume. Nothing plays (FR-005-16).
+    pub fn restore(&self) {
+        self.keeper.restore();
+    }
+
+    /// Saves the session for the next start; called on quit.
+    pub fn save(&self) {
+        self.keeper.save();
+    }
+
+    /// Saves the session only while playing; what the autosave thread does every 15 s.
+    pub fn save_if_playing(&self) {
+        self.keeper.save_if_playing();
     }
 
     pub fn play_context(
