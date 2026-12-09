@@ -95,6 +95,18 @@ describe("UiPrefsService", () => {
     expect(state.scrolls).toEqual({ all: 7 });
   });
 
+  it("ignores a stored sort for the playlist view, which keeps its own order", async () => {
+    const { service } = setup({
+      last_view: "all",
+      sort_by_view: { playlist: "title", liked: "artist" },
+      scroll_by_view: {},
+    });
+
+    await service.start();
+
+    expect(useUiStore.getState().sorts).toEqual({ liked: "artist" });
+  });
+
   it("raises prefsLoaded after restoring, and also when loading fails", async () => {
     await setup().service.start();
     expect(useUiStore.getState().prefsLoaded).toBe(true);

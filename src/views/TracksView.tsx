@@ -48,6 +48,10 @@ export function TracksView({ view }: TracksViewProps) {
     }
   }, [view, playlist]);
 
+  // Row index equals playlist index only while every entry has its track in the library.
+  const reorderablePlaylistId =
+    playlist && tracks.length === playlist.track_ids.length ? playlist.id : undefined;
+
   const totalMs = tracks.reduce((sum, track) => sum + track.duration_ms, 0);
   const subtitle = `${VIEW_HEADER_LABELS.trackCount(tracks.length)} · ${formatTotalTime(totalMs)}`;
 
@@ -71,7 +75,7 @@ export function TracksView({ view }: TracksViewProps) {
       ) : (
         <TrackList
           tracks={tracks}
-          playlistId={playlist?.id}
+          playlistId={reorderablePlaylistId}
           onPlay={playTrack}
           onOpenArtist={openArtist}
         />

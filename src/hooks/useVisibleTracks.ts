@@ -16,7 +16,8 @@ export function useVisibleTracks(view: TrackViewId): Track[] {
   const artist = useUiStore((state) => state.artist);
   const query = useUiStore((state) => state.query);
   const playlistTrackIds = useOpenPlaylist()?.track_ids;
-  const sort = useUiStore((state) => state.sorts[view] ?? SortPolicy.defaultFor(view));
+  const storedSort = useUiStore((state) => state.sorts[view]);
+  const sort = SortPolicy.effectiveFor(view, storedSort);
   return useMemo(
     () => visibleTracks.compute(library, view, { artist, playlistTrackIds }, sort, query),
     [library, view, artist, playlistTrackIds, sort, query],

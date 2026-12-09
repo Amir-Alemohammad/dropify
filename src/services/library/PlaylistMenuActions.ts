@@ -2,6 +2,7 @@ import { PLAYLIST_LABELS } from "../../constants/labels";
 import { useUiStore } from "../../state/useUiStore";
 import type { Playlist } from "../../types/generated/Playlist";
 import type { TrackId } from "../../types/generated/TrackId";
+import { errorMessage } from "../../utils/errorMessage";
 import { PlaylistService } from "../PlaylistService";
 import { MenuActionRunner } from "./MenuActionRunner";
 
@@ -29,9 +30,23 @@ export class PlaylistMenuActions {
   /** Highest index first, so removing one track does not move the index of the next. */
   static remove(playlistId: number, indexes: readonly number[]): Promise<boolean> {
     const descending = [...indexes].sort((a, b) => b - a);
+    let done = 0;
     return MenuActionRunner.run(async () => {
-      for (const index of descending) {
-        await PlaylistService.removeAt(playlistId, index);
+      try {
+        for (const index of descending) {
+          await PlaylistService.removeAt(playlistId, index);
+          done += 1;
+        }
+      } catch (failure) {
+        if (done > 0) {
+          throw new Error(
+            `${PLAYLIST_LABELS.removedSome(done, descending.length)}: ${errorMessage(failure)}`,
+          );
+        }
+        throw failure;
+      }
+      if (descending.length > 1) {
+        useUiStore.getState().showToast(PLAYLIST_LABELS.removed(done));
       }
     });
   }

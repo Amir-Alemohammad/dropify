@@ -203,6 +203,9 @@ export const PLAYLIST_LABELS = {
   rename: "Rename",
   delete: "Delete",
   save: "Save",
+  removed: (count: number) => `Removed ${count} ${count === 1 ? "entry" : "entries"}`,
+  removedSome: (done: number, total: number) =>
+    `Removed ${done} of ${total} entries; the rest stay in the playlist`,
   confirmDelete: (name: string) => `Delete ${name}? Tracks stay in your library.`,
   trackMoved: (from: number, to: number, count: number) =>
     `Track moved from position ${from + 1} to ${to + 1} of ${count}`,

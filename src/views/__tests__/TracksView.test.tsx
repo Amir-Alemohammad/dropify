@@ -321,6 +321,36 @@ describe("TracksView", () => {
       expect(PlaylistService.removeAt).toHaveBeenCalledTimes(1);
     });
 
+    it("keeps playlist order when an old stored sort names the playlist view", () => {
+      showPlaylist([3, 1, 2]);
+      useUiStore.setState({ sorts: { playlist: "title" } });
+      const { container } = render(<TracksView view="playlist" />);
+
+      expect(rows(container).map((row) => row.getAttribute("data-track-id"))).toEqual([
+        "3",
+        "1",
+        "2",
+      ]);
+      fireEvent.keyDown(rows(container)[2], { key: "ArrowUp", altKey: true });
+      expect(PlaylistService.moveItem).toHaveBeenCalledWith(4, 2, 1);
+    });
+
+    it("says how many entries a multi-removal took out", async () => {
+      showPlaylist([1, 2, 3]);
+      const { container } = render(<TracksView view="playlist" />);
+      fireEvent.click(rows(container)[0], { ctrlKey: true });
+      fireEvent.click(rows(container)[2], { ctrlKey: true });
+
+      fireEvent.contextMenu(rows(container)[2]);
+      fireEvent.click(
+        screen.getByRole("menuitem", { name: CONTEXT_MENU_LABELS.removeFromPlaylist }),
+      );
+
+      await waitFor(() =>
+        expect(useUiStore.getState().toast?.text).toBe(PLAYLIST_LABELS.removed(2)),
+      );
+    });
+
     it("removes several selected rows from the highest index to the lowest", async () => {
       showPlaylist([1, 2, 3]);
       const { container } = render(<TracksView view="playlist" />);

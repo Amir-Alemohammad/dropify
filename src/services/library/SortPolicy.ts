@@ -13,6 +13,13 @@ export class SortPolicy {
     return !OWN_ORDER_VIEWS.includes(route);
   }
 
+  /** The sort in force: the stored choice, except in a view that keeps its own order. */
+  static effectiveFor(route: ViewRoute, stored: SortKey | undefined): SortKey {
+    return SortPolicy.isSortable(route)
+      ? (stored ?? SortPolicy.defaultFor(route))
+      : SortPolicy.defaultFor(route);
+  }
+
   /** The common sorts, plus the view's own (Liked adds "Recently liked"). */
   static optionsFor(route: ViewRoute): readonly SortKey[] {
     const own = VIEW_SORTS[route];
