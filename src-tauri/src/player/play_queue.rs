@@ -95,6 +95,13 @@ impl PlayQueue {
             .copied()
     }
 
+    /// Makes `id` the current track again, after a search for the next one moved through
+    /// missing tracks and found nothing playable: the queue then names the track still held.
+    pub fn return_to(&mut self, id: TrackId) {
+        self.current = Some(id);
+        self.on_context_track = self.order.anchor() == Some(id);
+    }
+
     /// Restart the current track after more than 3 s of play, otherwise go back (FR-005-7).
     pub fn previous(&mut self, position_ms: u64) -> PreviousAction {
         if Duration::from_millis(position_ms) > PREVIOUS_RESTART_THRESHOLD {

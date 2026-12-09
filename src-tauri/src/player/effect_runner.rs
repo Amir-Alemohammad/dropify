@@ -1,19 +1,19 @@
 use crossbeam_channel::Sender;
 use tracing::warn;
 
+use super::error_mark_writer::ErrorMarkWriter;
 use super::play_history::PlayHistory;
 use super::player_effects::PlayerEffects;
 use crate::constants::events::{PLAYER_ERROR, PLAYER_POSITION, PLAYER_QUEUE, PLAYER_STATE};
 use crate::events::EventEmitter;
-use crate::library::TrackRepository;
 use crate::types::{EngineCommand, PlayerPosition, TrackId};
 
 /// Carries out a batch of effects: commands to the engine, plays and errors to the database,
-/// events to the UI. Never runs with the player's state lock held.
+/// events to the UI (a stored error also announces its track). Never runs with the player's state lock held.
 pub(super) struct EffectRunner {
     engine: Sender<EngineCommand>,
     history: PlayHistory,
-    tracks: TrackRepository,
+    error_marks: ErrorMarkWriter,
     events: EventEmitter,
 }
 
@@ -21,13 +21,13 @@ impl EffectRunner {
     pub(super) fn new(
         engine: Sender<EngineCommand>,
         history: PlayHistory,
-        tracks: TrackRepository,
+        error_marks: ErrorMarkWriter,
         events: EventEmitter,
     ) -> Self {
         Self {
             engine,
             history,
-            tracks,
+            error_marks,
             events,
         }
     }
@@ -35,7 +35,7 @@ impl EffectRunner {
     pub(super) fn apply(&self, effects: PlayerEffects) {
         self.command_engine(effects.engine);
         self.write_plays(&effects.plays);
-        self.write_error_marks(&effects.error_marks);
+        self.error_marks.write(&effects.error_marks);
         if let Some(error) = &effects.error {
             self.events.emit(PLAYER_ERROR, error);
         }
@@ -64,14 +64,6 @@ impl EffectRunner {
         for (id, completed) in plays {
             if let Err(error) = self.history.record(*id, *completed) {
                 warn!(%error, track = id.0, "cannot record a play");
-            }
-        }
-    }
-
-    fn write_error_marks(&self, marks: &[(TrackId, Option<String>)]) {
-        for (id, reason) in marks {
-            if let Err(error) = self.tracks.set_last_error(*id, reason.as_deref()) {
-                warn!(%error, track = id.0, "cannot store the track's play error");
             }
         }
     }

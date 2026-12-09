@@ -171,7 +171,7 @@ All commands use `#[tauri::command(rename_all = "snake_case")]`. UI services pas
 
 | Event | Payload | When |
 |---|---|---|
-| `library:changed` | `LibraryChanged { changed, removed }`: `Vec<Track>` changed or added, `Vec<TrackId>` removed | after scan (only when something changed), watcher, tag edit (with any track whose guess the edit changed), like |
+| `library:changed` | `LibraryChanged { changed, removed }`: `Vec<Track>` changed or added, `Vec<TrackId>` removed | after scan (only when something changed), watcher, tag edit (with any track whose guess the edit changed), like, and whenever the player sets or clears a track's `last_error` (`changed: [that Track]`, mapped by the library's `TrackCatalog`, R65) |
 | `library:scan-progress` | `ScanProgress { seen, read }` | during scan, at most 10 per second |
 | `library:scan-finished` | `ScanReport` | scan done |
 | `library:new-tracks` | `Vec<TrackId>` (grouped over 10 s) | watcher found settled new files |
@@ -179,14 +179,14 @@ All commands use `#[tauri::command(rename_all = "snake_case")]`. UI services pas
 | `player:state` | `PlayerState` | any change except position |
 | `player:position` | `PlayerPosition { position_ms }` | 4 per second while playing |
 | `player:queue` | `QueueSnapshot` | queue changes |
-| `player:error` | `PlayerError { track_id, message }`: `track_id` is `None` for a file outside the library; `message` is "Couldn't play <title>: <reason>" | a track failed to play |
+| `player:error` | `PlayerError { track_id, message }`: `track_id` is `None` for a file outside the library; `message` is "Couldn't play <title>: <reason>" | a track failed to play; the track's `last_error` is stored at the same time and announced with `library:changed` (R65), so the UI marks the track from that event, not from this one |
 | `playlists:changed` | `Vec<Playlist>` | any playlist change |
 | `settings:changed` | `Settings` | settings changed |
 
 ## Database
 
 `$XDG_DATA_HOME/dropify/library.db`, WAL mode, foreign keys on. Caches (spec 003): covers in `$XDG_CACHE_HOME/dropify/covers/<fingerprint>.jpg`; tag-write backups in `$XDG_CACHE_HOME/dropify/tag-backup/<file name>.<timestamp>.<n>` with `<copy>.path` naming the original (both deleted after a good write; a leftover is logged at startup and kept). Tables as in spec 002. Migrations:
-`0001_init.sql` (tracks, overrides, scans, schema_migrations) in spec 002; `0002_plays.sql` (`plays(track_id, played_at, completed)`, plus `tracks.last_error`) and `0003_player_state.sql` in spec 005; `0004_playlists_likes.sql` in spec 007 (R53: numbers follow build order, because the migrator applies only versions above the highest applied). `Track.play_count` counts completed plays; `Track.last_error` is the short reason of the last failed play, cleared when the track plays to its end. Only `Database` opens the file.
+`0001_init.sql` (tracks, overrides, scans, schema_migrations) in spec 002; `0002_plays.sql` (`plays(track_id, played_at, completed)`, plus `tracks.last_error`) and `0003_player_state.sql` in spec 005; `0004_playlists_likes.sql` in spec 007 (R53: numbers follow build order, because the migrator applies only versions above the highest applied). `Track.play_count` counts completed plays; `Track.last_error` is the short reason of the last failed play. It is cleared when the track reaches its end, whether it was heard all the way or reached by a seek (or by a restored start past the end). A failed track is never recorded as a play, however much of it was heard before it failed. After three failures in a row stop playback, Play loads the last failed track again. Only `Database` opens the file.
 
 ## Tests and fixtures (P10)
 

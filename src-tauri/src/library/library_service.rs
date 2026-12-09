@@ -92,6 +92,11 @@ impl LibraryService {
             .ok()
     }
 
+    /// The library's view of tracks, for services that announce track changes.
+    pub fn catalog(&self) -> Arc<TrackCatalog> {
+        self.catalog.clone()
+    }
+
     pub fn list_tracks(&self) -> Result<Vec<Track>, AppError> {
         self.catalog.all()
     }

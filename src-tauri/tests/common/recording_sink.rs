@@ -7,11 +7,15 @@ use serde_json::Value;
 /// Safety net only: every wait is for an event the test has already caused.
 const WAIT: Duration = Duration::from_secs(10);
 
-/// An event sink that keeps every event and lets a test wait for the ones it caused.
+/// An event sink that keeps every event and lets a test wait for the ones it caused. It can
+/// also hold back the sender of one event name, to keep the emitting thread busy.
 #[derive(Default)]
 pub struct RecordingSink {
     sent: Mutex<Vec<(String, Value)>>,
     arrived: Condvar,
+    /// While set, a thread sending this event waits until [`Self::release`].
+    held: Mutex<Option<String>>,
+    released: Condvar,
 }
 
 impl RecordingSink {
@@ -46,6 +50,26 @@ impl RecordingSink {
         }
     }
 
+    /// From now on, the thread sending an event named `name` waits until released.
+    pub fn hold(&self, name: &str) {
+        *Self::locked(&self.held) = Some(name.to_owned());
+    }
+
+    pub fn release(&self) {
+        *Self::locked(&self.held) = None;
+        self.released.notify_all();
+    }
+
+    fn wait_while_held(&self, name: &str) {
+        let mut held = Self::locked(&self.held);
+        while held.as_deref() == Some(name) {
+            held = self
+                .released
+                .wait(held)
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+        }
+    }
+
     fn named(sent: &[(String, Value)], name: &str) -> Vec<Value> {
         sent.iter()
             .filter(|(sent_name, _)| sent_name == name)
@@ -54,7 +78,11 @@ impl RecordingSink {
     }
 
     fn lock(&self) -> MutexGuard<'_, Vec<(String, Value)>> {
-        self.sent
+        Self::locked(&self.sent)
+    }
+
+    fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+        mutex
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
@@ -62,6 +90,7 @@ impl RecordingSink {
 
 impl EventSink for RecordingSink {
     fn send(&self, name: &str, payload: Value) -> Result<(), String> {
+        self.wait_while_held(name);
         self.lock().push((name.to_owned(), payload));
         self.arrived.notify_all();
         Ok(())

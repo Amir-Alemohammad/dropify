@@ -1,25 +1,31 @@
 mod common;
 
+use std::cell::Cell;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::thread;
+use std::time::{Duration, Instant};
 
 use common::fixture;
 use common::null_audio_output::NullAudioOutput;
 use common::null_device::NullDevice;
 use common::recording_sink::RecordingSink;
 use dropify_lib::app::AppState;
-use dropify_lib::constants::events::{PLAYER_ERROR, PLAYER_POSITION, PLAYER_STATE};
+use dropify_lib::constants::events::{
+    LIBRARY_CHANGED, PLAYER_ERROR, PLAYER_POSITION, PLAYER_QUEUE, PLAYER_STATE,
+};
 use dropify_lib::constants::timing::POSITION_EVENT_INTERVAL;
 use dropify_lib::db::Database;
 use dropify_lib::errors::AppError;
 use dropify_lib::events::EventEmitter;
-use dropify_lib::library::TrackRepository;
+use dropify_lib::library::{TrackCatalog, TrackRepository};
+use dropify_lib::metadata::CoverCache;
 use dropify_lib::paths::AppPaths;
 use dropify_lib::player::{PlayerDeps, PlayerService, TrackDecoder, VolumeCurve};
 use dropify_lib::settings::SettingsStore;
 use dropify_lib::types::{
-    AudioFormat, ContextKind, FileEntry, PlayContext, PlayerError, PlayerPosition, PlayerState,
-    Settings, TrackId, TrackMetadata,
+    AudioFormat, ContextKind, FileEntry, LibraryChanged, PlayContext, PlayerError, PlayerPosition,
+    PlayerState, Settings, TrackId, TrackMetadata,
 };
 use serde_json::Value;
 use tempfile::TempDir;
@@ -28,6 +34,8 @@ use tempfile::TempDir;
 const MAX_TICKS: usize = 200;
 const INTERVAL_MS: u64 = POSITION_EVENT_INTERVAL.as_millis() as u64;
 const NOW: i64 = 1_700_000_000;
+/// Safety net only, for waits on the player's own state.
+const WAIT: Duration = Duration::from_secs(10);
 
 /// A player on a temp database whose tracks are fixture copies in a temp music folder, playing
 /// into a silent output driven by a fake clock.
@@ -57,10 +65,12 @@ impl Harness {
         let db = Arc::new(Database::open_in_memory().unwrap());
         let sink = Arc::new(RecordingSink::default());
         let (output, device) = NullAudioOutput::new();
+        let covers = Arc::new(CoverCache::new(&paths.cache_dir().join("covers")));
         let player = PlayerService::start(PlayerDeps::new(
             db.clone(),
             settings,
             EventEmitter::new(sink.clone()),
+            Arc::new(TrackCatalog::new(db.clone(), covers)),
             Box::new(output),
         ));
         Self {
@@ -160,16 +170,49 @@ impl Harness {
 
     /// Ticks the fake clock until a `player:state` event matches `done`.
     fn tick_until_state(&self, done: impl Fn(&PlayerState) -> bool) -> PlayerState {
+        self.tick_until(|| self.states().iter().any(&done));
+        self.states().into_iter().rfind(done).unwrap()
+    }
+
+    /// Ticks the fake clock until `done` holds.
+    fn tick_until(&self, done: impl Fn() -> bool) {
         for _ in 0..MAX_TICKS {
-            if let Some(state) = self.states().into_iter().rfind(&done) {
-                return state;
+            if done() {
+                return;
             }
             self.device.tick();
         }
-        panic!(
-            "no matching state after {MAX_TICKS} ticks: {:?}",
-            self.states()
-        );
+        panic!("not done after {MAX_TICKS} ticks: {:?}", self.states());
+    }
+
+    /// Ticks until the output has moved from the current track to the queued one, then once
+    /// more, so the engine has also reported the hand-over.
+    fn tick_until_handed_over(&self) {
+        let queued = Cell::new(false);
+        self.tick_until(|| {
+            queued.set(queued.get() || self.device.queued() == 2);
+            queued.get() && self.device.queued() == 1
+        });
+        self.device.tick();
+    }
+
+    /// Waits until the player's state (read directly, not from events) matches `done`.
+    fn wait_until_player(&self, done: impl Fn(&PlayerState) -> bool) {
+        let deadline = Instant::now() + WAIT;
+        while !done(&self.player.get_player_state().unwrap()) {
+            assert!(Instant::now() < deadline, "the player never got there");
+            thread::yield_now();
+        }
+    }
+
+    /// `last_error` of `id` in every `library:changed` that carried it, oldest first.
+    fn announced_errors(&self, id: TrackId) -> Vec<Option<String>> {
+        Self::parse::<LibraryChanged>(self.sink.payloads(LIBRARY_CHANGED))
+            .into_iter()
+            .flat_map(|changed| changed.changed)
+            .filter(|track| track.id == id)
+            .map(|track| track.last_error)
+            .collect()
     }
 
     /// `(track_id, completed)` of every recorded play, oldest first.
@@ -321,6 +364,7 @@ fn a_truncated_track_in_the_middle_of_a_context_reports_an_error_and_moves_on() 
     );
     assert!(h.last_error(broken).is_some());
     assert_eq!(h.last_error(first), None);
+    assert_eq!(h.announced_errors(broken), vec![h.last_error(broken)]);
 }
 
 #[test]
@@ -368,6 +412,7 @@ fn a_track_that_ends_clears_its_last_error() {
     h.tick_until_state(is_stopped);
 
     assert_eq!(h.last_error(a), None);
+    assert_eq!(h.announced_errors(a), vec![None]);
 }
 
 #[test]
@@ -505,4 +550,164 @@ fn a_state_without_a_database_gives_the_stored_error_from_player_commands() {
 
     let error = state.player.service().err().unwrap();
     assert!(matches!(&error, AppError::Database(m) if m == "disk is read-only"));
+}
+
+#[test]
+fn a_next_pressed_while_a_hand_over_is_unseen_plays_the_chosen_track() {
+    let h = Harness::new();
+    let a = h.add("tone.wav", "A");
+    let b = h.add("tone.flac", "B");
+    let c = h.add("tone.ogg", "C");
+    h.play(&[a, b, c], a);
+    // The listener stalls sending its first position, so the engine's later events, the
+    // hand-over to B among them, wait unseen while Next is pressed.
+    h.sink.hold(PLAYER_POSITION);
+    h.tick_until_handed_over();
+
+    let chosen = thread::scope(|scope| {
+        let next = scope.spawn(|| h.player.next().unwrap());
+        h.wait_until_player(|state| state.current == Some(b));
+        h.sink.release();
+        next.join().unwrap()
+    });
+    h.device.tick();
+    h.device.tick();
+    h.wait_positions(2);
+
+    assert_eq!(chosen.current, Some(b));
+    assert!(is_playing(b)(&h.player.get_player_state().unwrap()));
+    assert!(h.states().iter().all(|state| state.current != Some(c)));
+    assert_eq!(h.plays(), vec![(a, false)]);
+}
+
+#[test]
+fn a_failure_announces_the_error_and_a_later_full_play_clears_it() {
+    let h = Harness::new();
+    let track = h.add("truncated.mp3", "Fixed Later");
+    h.play(&[track], track);
+    h.tick_until_state(is_stopped);
+    assert!(h.announced_errors(track)[0].is_some());
+
+    std::fs::copy(
+        fixture("tone-cbr.mp3"),
+        h.path_of("truncated.mp3", "Fixed Later"),
+    )
+    .unwrap();
+    h.play(&[track], track);
+    h.tick_until(|| h.announced_errors(track).len() == 2);
+
+    assert_eq!(h.announced_errors(track)[1], None);
+    assert_eq!(h.last_error(track), None);
+}
+
+#[test]
+fn failures_that_are_not_in_a_row_do_not_stop_playback() {
+    let h = Harness::new();
+    let first = h.add("truncated.mp3", "Broken 1");
+    let good = h.add("tone.wav", "Good");
+    let second = h.add("truncated.mp3", "Broken 2");
+    let third = h.add("truncated.mp3", "Broken 3");
+    let last = h.add("tone.flac", "Last");
+    h.play(&[first, good, second, third, last], first);
+
+    h.tick_until_state(is_playing(last));
+
+    assert_eq!(h.errors().len(), 3);
+}
+
+#[test]
+fn the_queue_names_the_held_track_when_only_missing_tracks_follow() {
+    let h = Harness::new();
+    let a = h.add("tone-vbr.mp3", "Long");
+    let gone = h.add("tone.wav", "Gone");
+    h.play(&[a, gone], a);
+    std::fs::remove_file(h.path_of("tone.wav", "Gone")).unwrap();
+
+    let state = h.player.next().unwrap();
+
+    assert_eq!(state.current, Some(a));
+    assert!(!state.playing);
+    assert_eq!(h.player.get_queue().unwrap().current, Some(a));
+}
+
+#[test]
+fn dropping_missing_tracks_for_the_preload_emits_the_queue() {
+    let h = Harness::new();
+    let a = h.add("tone-vbr.mp3", "Long");
+    let gone = h.add("tone.wav", "Gone");
+    h.play(&[a, gone], a);
+    std::fs::remove_file(h.path_of("tone.wav", "Gone")).unwrap();
+    let before = h.sink.count(PLAYER_QUEUE);
+
+    h.player.cycle_repeat().unwrap();
+
+    let queues = h.sink.payloads(PLAYER_QUEUE);
+    assert_eq!(queues.len(), before + 1);
+    assert_eq!(queues.last().unwrap()["then"], serde_json::json!([]));
+}
+
+#[test]
+fn previous_restarts_after_three_seconds_and_goes_back_before() {
+    let h = Harness::new();
+    let a = h.add("tone.wav", "A");
+    let b = h.add("tone-vbr.mp3", "Long");
+    h.play(&[a, b], a);
+    h.player.next().unwrap();
+    for _ in 0..13 {
+        h.device.tick();
+    }
+    h.wait_positions(13);
+
+    let restarted = h.player.previous().unwrap();
+    assert_eq!(restarted.current, Some(b));
+    assert_eq!(restarted.position_ms, 0);
+
+    let back = h.player.previous().unwrap();
+    assert_eq!(back.current, Some(a));
+    assert!(back.playing);
+}
+
+#[test]
+fn pause_and_play_stop_and_start_the_held_track() {
+    let h = Harness::new();
+    let a = h.add("tone.wav", "A");
+    h.play(&[a], a);
+
+    assert!(!h.player.pause().unwrap().playing);
+    h.device.tick();
+    let resumed = h.player.play().unwrap();
+    assert!(resumed.playing);
+    h.device.tick();
+
+    assert_eq!(h.wait_positions(1), vec![INTERVAL_MS]);
+}
+
+#[test]
+fn jump_to_past_up_next_plays_from_the_rest_of_the_context() {
+    let h = Harness::new();
+    let a = h.add("tone.wav", "A");
+    let b = h.add("tone.flac", "B");
+    let c = h.add("tone.ogg", "C");
+    h.play(&[a, b, c], a);
+    h.player.enqueue(vec![a]).unwrap();
+
+    let queue = h.player.jump_to(2).unwrap();
+
+    assert_eq!(queue.current, Some(c));
+    assert_eq!(h.player.get_player_state().unwrap().current, Some(c));
+}
+
+#[test]
+fn a_lost_device_pauses_playback() {
+    let h = Harness::new();
+    let a = h.add("tone.wav", "A");
+    h.play(&[a], a);
+    h.device.tick();
+    h.wait_positions(1);
+
+    h.device.fail();
+    h.device.tick();
+
+    let paused = h.wait_state(is_stopped);
+    assert_eq!(paused.current, Some(a));
 }

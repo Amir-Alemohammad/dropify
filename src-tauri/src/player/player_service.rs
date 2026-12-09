@@ -5,6 +5,7 @@ use crossbeam_channel::Sender;
 
 use super::effect_runner::EffectRunner;
 use super::engine_listener::EngineListener;
+use super::error_mark_writer::ErrorMarkWriter;
 use super::play_history::PlayHistory;
 use super::player_controls::PlayerControls;
 use super::player_effects::PlayerEffects;
@@ -35,7 +36,11 @@ impl PlayerService {
         let runner = EffectRunner::new(
             engine.clone(),
             PlayHistory::new(deps.db.clone(), deps.clock),
-            TrackRepository::new(deps.db),
+            ErrorMarkWriter::new(
+                TrackRepository::new(deps.db),
+                deps.catalog,
+                deps.events.clone(),
+            ),
             deps.events,
         );
         let shared = Arc::new(PlayerShared::new(session, runner));

@@ -32,20 +32,20 @@ impl AppState {
         let (library, player) = match database {
             Ok(database) => {
                 let database = Arc::new(database);
-                (
-                    ServiceHandle::ready(LibraryService::new(LibraryDeps::production(
-                        database.clone(),
-                        settings.clone(),
-                        events.clone(),
-                        &paths,
-                    ))),
-                    ServiceHandle::ready(PlayerService::start(PlayerDeps::new(
-                        database,
-                        settings.clone(),
-                        events.clone(),
-                        Box::new(RodioOutput::new()),
-                    ))),
-                )
+                let library = LibraryService::new(LibraryDeps::production(
+                    database.clone(),
+                    settings.clone(),
+                    events.clone(),
+                    &paths,
+                ));
+                let player = PlayerService::start(PlayerDeps::new(
+                    database,
+                    settings.clone(),
+                    events.clone(),
+                    library.catalog(),
+                    Box::new(RodioOutput::new()),
+                ));
+                (ServiceHandle::ready(library), ServiceHandle::ready(player))
             }
             Err(error) => {
                 let message = Self::database_message(error);

@@ -85,7 +85,8 @@ impl PlayerSession {
 
     /// The next playable track; `auto` when the current one ended by itself.
     pub(super) fn next_playable(&mut self, auto: bool) -> Result<Option<LocatedTrack>, AppError> {
-        self.navigator.next(&mut self.queue, auto)
+        let found = self.navigator.next(&mut self.queue, auto)?;
+        Ok(self.unless_none_found(found))
     }
 
     /// `candidate`, just chosen in the queue, or the first playable track after it.
@@ -93,7 +94,8 @@ impl PlayerSession {
         &mut self,
         candidate: Option<TrackId>,
     ) -> Result<Option<LocatedTrack>, AppError> {
-        self.navigator.settle(&mut self.queue, candidate)
+        let found = self.navigator.settle(&mut self.queue, candidate)?;
+        Ok(self.unless_none_found(found))
     }
 
     /// Hands `track` to the engine at `start_ms`, playing if the player plays. The track held
@@ -136,7 +138,7 @@ impl PlayerSession {
         let next = if self.is_external() {
             None
         } else {
-            self.navigator.peek(&mut self.queue)?
+            self.peek_dropping_missing(effects)?
         };
         effects.command(EngineCommand::Preload(next.map(|track| track.path)));
         Ok(())
@@ -273,6 +275,35 @@ impl PlayerSession {
     /// The engine finished, failed or was stopped and holds nothing.
     pub(super) fn engine_stopped(&mut self) {
         self.engine.unload();
+    }
+
+    /// The track to queue next; when missing tracks were dropped on the way, the queue the UI
+    /// shows changed too.
+    fn peek_dropping_missing(
+        &mut self,
+        effects: &mut PlayerEffects,
+    ) -> Result<Option<LocatedTrack>, AppError> {
+        let queued_before = self.queued_count();
+        let next = self.navigator.peek(&mut self.queue)?;
+        if self.queued_count() != queued_before {
+            effects.queue_changed();
+        }
+        Ok(next)
+    }
+
+    fn queued_count(&self) -> usize {
+        self.queue.context().track_ids.len() + self.queue.up_next_len()
+    }
+
+    /// Passes `found` through; when nothing playable was found, the queue's current track goes
+    /// back to the library track still held, which a search through missing tracks moved off.
+    fn unless_none_found(&mut self, found: Option<LocatedTrack>) -> Option<LocatedTrack> {
+        if found.is_none() {
+            if let Some(id) = self.current_track().and_then(|track| track.id) {
+                self.queue.return_to(id);
+            }
+        }
+        found
     }
 
     fn hold(&mut self, track: LocatedTrack, start_ms: u64, effects: &mut PlayerEffects) {
