@@ -146,3 +146,17 @@
     width: 64px;
   }
 }
+
+/* Muted: a diagonal strike across the speaker. */
+.vol-btn {
+  position: relative;
+}
+
+.vol-btn.is-muted::after {
+  content: "";
+  position: absolute;
+  width: 20px;
+  height: 2px;
+  background: currentColor;
+  transform: rotate(-45deg);
+}

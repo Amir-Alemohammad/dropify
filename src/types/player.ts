@@ -18,6 +18,8 @@ export interface PlayerActions {
   previous: () => Promise<void>;
   setShuffle: (shuffle: boolean) => Promise<void>;
   cycleRepeat: () => Promise<void>;
+  setVolume: (volume: number) => Promise<void>;
+  toggleMute: () => Promise<void>;
 }
 
 export type PlayerStoreState = PlayerData & PlayerActions;

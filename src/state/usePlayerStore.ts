@@ -72,5 +72,7 @@ export const usePlayerStore = create<PlayerStoreState>((set) => {
     previous: () => run(() => PlayerService.previous()),
     setShuffle: (shuffle) => run(() => PlayerService.setShuffle(shuffle)),
     cycleRepeat: () => run(() => PlayerService.cycleRepeat()),
+    setVolume: (volume) => run(() => PlayerService.setVolume(volume)),
+    toggleMute: () => run(() => PlayerService.toggleMute()),
   };
 });

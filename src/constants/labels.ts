@@ -34,4 +34,7 @@ export const PLAYER_LABELS = {
   repeatOneMark: "1",
   seek: "Seek",
   seekOf: "of",
+  volume: "Volume",
+  mute: "Mute",
+  unmute: "Unmute",
 } as const;

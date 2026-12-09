@@ -1,6 +1,6 @@
-import { Icon } from "../components/Icon";
 import { IconButton } from "../components/IconButton";
 import { SeekBar } from "../components/SeekBar";
+import { VolumeSlider } from "../components/VolumeSlider";
 import { QUEUE_DRAWER_ID } from "../constants/layout";
 import { useUiStore } from "../state/useUiStore";
 import { NowPlaying } from "./NowPlaying";
@@ -25,16 +25,7 @@ export function PlayerBar() {
           aria-controls={QUEUE_DRAWER_ID}
           onClick={toggleQueue}
         />
-        <Icon name="volume" />
-        {/* Spec-001 stub; Task 3 replaces it with the VolumeSlider. */}
-        <input
-          type="range"
-          className="vol"
-          min={0}
-          max={100}
-          defaultValue={70}
-          aria-label="Volume"
-        />
+        <VolumeSlider />
       </div>
     </footer>
   );

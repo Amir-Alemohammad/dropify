@@ -1,3 +1,4 @@
+import { useShortcuts } from "../hooks/useShortcuts";
 import { useLibraryStore } from "../state/useLibraryStore";
 import { ChooseFolderView } from "../views/ChooseFolderView";
 import { LoadErrorView } from "../views/LoadErrorView";
@@ -8,6 +9,7 @@ import { Toast } from "./Toast";
 import { ViewHeader } from "./ViewHeader";
 
 export function AppShell() {
+  useShortcuts();
   const folderMissing = useLibraryStore((state) => state.folder?.exists === false);
   const loadError = useLibraryStore((state) => state.loadError);
 

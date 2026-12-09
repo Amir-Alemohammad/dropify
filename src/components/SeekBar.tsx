@@ -37,6 +37,9 @@ export function SeekBar() {
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.ctrlKey) {
+      return; // Ctrl+Left/Right are the window's previous/next shortcuts.
+    }
     const direction = SEEK_KEY_DIRECTION[event.key as keyof typeof SEEK_KEY_DIRECTION];
     if (direction !== undefined) {
       event.preventDefault();
