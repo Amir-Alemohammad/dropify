@@ -47,7 +47,7 @@ describe("ViewPlayback.playFromFirst (FR-006-2: plays the view in order)", () =>
     await ViewPlayback.playFromFirst(context);
 
     expect(PlayerService.setShuffle).toHaveBeenCalledWith(false);
-    expect(PlayerService.setShuffle.mock.invocationCallOrder[0]).toBeLessThan(
+    expect(vi.mocked(PlayerService.setShuffle).mock.invocationCallOrder[0]).toBeLessThan(
       vi.mocked(PlayerService.playContext).mock.invocationCallOrder[0],
     );
     expect(PlayerService.playContext).toHaveBeenCalledWith(context, 10);

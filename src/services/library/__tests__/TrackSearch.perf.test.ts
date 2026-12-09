@@ -84,7 +84,9 @@ describe("per-keystroke performance (AC-006-7)", () => {
 
     const report = (name: string, list: Timing[]) =>
       `${name}: filter=${worstOf(list, "filter").toFixed(2)} search=${worstOf(list, "search").toFixed(2)} sort=${worstOf(list, "sort").toFixed(2)} total=${worstOf(list, "total").toFixed(2)}ms`;
-    console.log(`perf worst ${report("cold", cold)} | ${report("warm", timings)} (n=${timings.length})`);
+    console.log(
+      `perf worst ${report("cold", cold)} | ${report("warm", timings)} (n=${timings.length})`,
+    );
     for (const step of ["filter", "search", "sort", "total"] as const) {
       expect(worstOf([...cold, ...timings], step)).toBeLessThan(SEARCH_BUDGET_MS);
     }
@@ -97,7 +99,9 @@ describe("per-keystroke performance (AC-006-7)", () => {
 
     for (const query of QUERIES) {
       for (let length = 1; length <= query.length; length++) {
-        const [, ms] = time(() => visible.compute(library, "all", null, "title", query.slice(0, length)));
+        const [, ms] = time(() =>
+          visible.compute(library, "all", null, "title", query.slice(0, length)),
+        );
         timings.push(ms);
       }
     }

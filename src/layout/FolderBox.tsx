@@ -1,4 +1,5 @@
 import { BidiText } from "../components/BidiText";
+import { SCAN_LABELS } from "../constants/labels";
 import { FORMAT_LABELS } from "../constants/library";
 import { useRescan } from "../hooks/useRescan";
 import { useLibraryStore } from "../state/useLibraryStore";
@@ -32,7 +33,7 @@ export function FolderBox() {
         disabled={scanning}
         onClick={() => void rescan()}
       >
-        {scanning ? "Scanning…" : "Rescan"}
+        {scanning ? SCAN_LABELS.scanning : SCAN_LABELS.rescan}
       </button>
     </section>
   );

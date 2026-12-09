@@ -28,6 +28,7 @@ export function ViewHeader({ route, title, subtitle, actions, sortable }: ViewHe
           <Icon name="search" />
           <input
             type="search"
+            dir="auto"
             aria-label={VIEW_HEADER_LABELS.search}
             placeholder={VIEW_HEADER_LABELS.searchPlaceholder}
             value={query}

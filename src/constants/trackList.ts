@@ -43,5 +43,10 @@ export const HEAD_COLUMNS: readonly HeadColumn[] = [
   { sort: "title", label: TRACK_LIST_LABELS.title, ariaSort: "ascending" },
   { sort: "artist", label: TRACK_LIST_LABELS.artist, ariaSort: "ascending" },
   { sort: "added", label: TRACK_LIST_LABELS.added, ariaSort: "descending", className: "t-date" },
-  { sort: "duration", label: TRACK_LIST_LABELS.duration, ariaSort: "descending", className: "t-dur" },
+  {
+    sort: "duration",
+    label: TRACK_LIST_LABELS.duration,
+    ariaSort: "descending",
+    className: "t-dur",
+  },
 ];

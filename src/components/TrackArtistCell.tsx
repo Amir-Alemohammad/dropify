@@ -1,10 +1,6 @@
 import { TRACK_ROW_LABELS } from "../constants/labels";
+import type { TrackArtistCellProps } from "../types/trackList";
 import { BidiText } from "./BidiText";
-
-interface TrackArtistCellProps {
-  artist: string | null;
-  onOpenArtist: (artist: string) => void;
-}
 
 /** The artist as a link to their view; a track with no artist shows a plain note instead. */
 export function TrackArtistCell({ artist, onOpenArtist }: TrackArtistCellProps) {

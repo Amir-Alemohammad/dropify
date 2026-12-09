@@ -1,10 +1,11 @@
 import type { ReactNode, RefCallback, RefObject } from "react";
 
+import type { PlayContext } from "./generated/PlayContext";
 import type { Track } from "./generated/Track";
 import type { TrackId } from "./generated/TrackId";
 import type { MenuOrigin } from "./menu";
 import type { ClickModifiers } from "./selection";
-import type { SortKey, ViewRoute } from "./view";
+import type { ArtistEntry, SortKey, ViewRoute } from "./view";
 
 export interface TrackActions {
   onPlay: (track: Track) => void;
@@ -92,4 +93,37 @@ export interface SortHeaderProps {
   column: HeadColumn;
   active: boolean;
   onSort: (sort: SortKey) => void;
+}
+
+export interface ArtistGridProps {
+  artists: readonly ArtistEntry[];
+  onOpen: (artist: string) => void;
+}
+
+export interface TrackArtistCellProps {
+  artist: string | null;
+  onOpenArtist: (artist: string) => void;
+}
+
+export interface TrackIndexCellProps {
+  /** Zero-based position. */
+  index: number;
+  current: boolean;
+  playing: boolean;
+}
+
+export interface TrackTitleCellProps {
+  track: Track;
+}
+
+export interface EqualizerBarsProps {
+  playing: boolean;
+}
+
+export interface ViewPlayButtonsProps {
+  context: PlayContext;
+}
+
+export interface SortSelectProps {
+  route: ViewRoute;
 }

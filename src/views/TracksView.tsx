@@ -12,11 +12,11 @@ import { ViewPlayback } from "../services/ViewPlayback";
 import { useSelectionStore } from "../state/useSelectionStore";
 import { useUiStore } from "../state/useUiStore";
 import type { Track } from "../types/generated/Track";
-import type { TrackViewId } from "../types/view";
+import type { TracksViewProps } from "../types/viewComponents";
 import { formatTotalTime } from "../utils/formatTotalTime";
 
 /** A list of tracks: All tracks, Recently added, Liked, Needs tags or one artist. */
-export function TracksView({ view }: { view: TrackViewId }) {
+export function TracksView({ view }: TracksViewProps) {
   const artist = useUiStore((state) => state.artist);
   const query = useUiStore((state) => state.query);
   const openArtist = useUiStore((state) => state.openArtist);

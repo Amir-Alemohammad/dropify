@@ -1,12 +1,6 @@
+import type { TrackIndexCellProps } from "../types/trackList";
 import { EqualizerBars } from "./EqualizerBars";
 import { Icon } from "./Icon";
-
-interface TrackIndexCellProps {
-  /** Zero-based position. */
-  index: number;
-  current: boolean;
-  playing: boolean;
-}
 
 /** The "#" column: the row number, or bars on the current track; a play mark replaces the number on hover. */
 export function TrackIndexCell({ index, current, playing }: TrackIndexCellProps) {

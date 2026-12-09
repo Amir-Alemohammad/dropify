@@ -1,9 +1,9 @@
 import { Icon } from "../components/Icon";
 import { LOAD_ERROR_LABELS as LABELS } from "../constants/labels";
-import type { AppErrorPayload } from "../types/generated/AppErrorPayload";
+import type { LoadErrorViewProps } from "../types/viewComponents";
 
 /** Shown instead of the library when it could not be loaded at start, such as a database that did not open (FR-002-12). */
-export function LoadErrorView({ error }: { error: AppErrorPayload }) {
+export function LoadErrorView({ error }: LoadErrorViewProps) {
   return (
     <section className="choose-folder" role="alert" aria-labelledby="load-error-title">
       <Icon name="folder" size={32} />

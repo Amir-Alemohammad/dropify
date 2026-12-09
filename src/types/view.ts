@@ -1,4 +1,3 @@
-import type { Track } from "./generated/Track";
 import type { TrackId } from "./generated/TrackId";
 
 export type ViewId = "all" | "recent" | "liked" | "needsTags" | "artist" | "playlist";

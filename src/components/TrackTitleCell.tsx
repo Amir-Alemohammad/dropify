@@ -1,11 +1,11 @@
 import { TRACK_ROW_LABELS } from "../constants/labels";
-import type { Track } from "../types/generated/Track";
+import type { TrackTitleCellProps } from "../types/trackList";
 import { displayTitle } from "../utils/displayTitle";
 import { BidiText } from "./BidiText";
 import { Badge } from "./Badge";
 
 /** Display title with its badges, and the raw file name in small grey type under it (FR-006-3, FR-006-4). */
-export function TrackTitleCell({ track }: { track: Track }) {
+export function TrackTitleCell({ track }: TrackTitleCellProps) {
   const title = displayTitle(track);
   return (
     <div className="t-main">

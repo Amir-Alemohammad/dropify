@@ -1,10 +1,11 @@
 import { SORT_KEYS } from "../constants/sort";
 import { SORT_LABELS, VIEW_HEADER_LABELS } from "../constants/labels";
 import { useViewSort } from "../hooks/useViewSort";
-import type { SortKey, ViewRoute } from "../types/view";
+import type { SortSelectProps } from "../types/trackList";
+import type { SortKey } from "../types/view";
 
 /** Picks how the open view is ordered; the choice is kept per view. */
-export function SortSelect({ route }: { route: ViewRoute }) {
+export function SortSelect({ route }: SortSelectProps) {
   const { sort, setSort } = useViewSort(route);
 
   return (

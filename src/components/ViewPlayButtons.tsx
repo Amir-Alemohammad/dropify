@@ -1,10 +1,10 @@
 import { VIEW_HEADER_LABELS } from "../constants/labels";
 import { ViewPlayback } from "../services/ViewPlayback";
-import type { PlayContext } from "../types/generated/PlayContext";
+import type { ViewPlayButtonsProps } from "../types/trackList";
 import { Icon } from "./Icon";
 
 /** Play and Shuffle for the view's current list; disabled when the list is empty. */
-export function ViewPlayButtons({ context }: { context: PlayContext }) {
+export function ViewPlayButtons({ context }: ViewPlayButtonsProps) {
   const empty = context.track_ids.length === 0;
   return (
     <>

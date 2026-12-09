@@ -6,6 +6,7 @@ import { CHOOSE_FOLDER_LABELS as LABELS } from "../constants/labels";
 import { TauriFolderPicker } from "../services/TauriFolderPicker";
 import { useLibraryStore } from "../state/useLibraryStore";
 import type { ChooseFolderPhase, FolderPicker } from "../types/library";
+import type { ChooseFolderViewProps } from "../types/viewComponents";
 import { errorMessage } from "../utils/errorMessage";
 import { formatScanProgress } from "../utils/formatScanProgress";
 
@@ -15,7 +16,7 @@ const defaultPicker: FolderPicker = new TauriFolderPicker();
  * Shown when the watched folder is missing: names it and opens the native picker (FR-002-1).
  * The button stays disabled until the picker closes and the chosen folder's first scan ends.
  */
-export function ChooseFolderView({ picker = defaultPicker }: { picker?: FolderPicker }) {
+export function ChooseFolderView({ picker = defaultPicker }: ChooseFolderViewProps) {
   const folder = useLibraryStore((state) => state.folder);
   const progress = useLibraryStore((state) => state.progress);
   const chooseFolder = useLibraryStore((state) => state.chooseFolder);

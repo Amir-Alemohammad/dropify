@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { TRACK_PROPERTIES_LABELS as LABELS } from "../constants/labels";
+import { DIALOG_HEADING_IDS, TRACK_PROPERTIES_LABELS as LABELS } from "../constants/labels";
 import { PropertyRows } from "../services/library/PropertyRows";
 import { TagService } from "../services/TagService";
 import type { PropertyRow, TrackPropertiesDialogProps } from "../types/tags";
@@ -33,8 +33,8 @@ export function TrackPropertiesDialog({ trackId, onClose }: TrackPropertiesDialo
   }, [trackId]);
 
   return (
-    <ModalDialog labelledBy="track-properties-heading" onEscape={onClose} wide>
-      <h2 id="track-properties-heading" className="dialog-heading">
+    <ModalDialog labelledBy={DIALOG_HEADING_IDS.trackProperties} onEscape={onClose} wide>
+      <h2 id={DIALOG_HEADING_IDS.trackProperties} className="dialog-heading">
         {LABELS.heading}
       </h2>
       {rows.length === 0 && !error && (

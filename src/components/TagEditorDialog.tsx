@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { TAG_EDITOR_ARTIST_LIST_ID, TAG_EDITOR_LABELS as LABELS } from "../constants/labels";
+import {
+  DIALOG_HEADING_IDS,
+  TAG_EDITOR_ARTIST_LIST_ID,
+  TAG_EDITOR_LABELS as LABELS,
+} from "../constants/labels";
 import { TagEditBuilder } from "../services/TagEditBuilder";
 import { TagService } from "../services/TagService";
 import { LibrarySelectors } from "../state/librarySelectors";
@@ -81,8 +85,8 @@ export function TagEditorDialog({ trackId, onClose }: TagEditorDialogProps) {
   const track = details?.track;
 
   return (
-    <ModalDialog labelledBy="tag-editor-heading" onEscape={cancel}>
-      <h2 id="tag-editor-heading" className="dialog-heading">
+    <ModalDialog labelledBy={DIALOG_HEADING_IDS.tagEditor} onEscape={cancel}>
+      <h2 id={DIALOG_HEADING_IDS.tagEditor} className="dialog-heading">
         {LABELS.heading}
       </h2>
       <label className="dialog-field">

@@ -35,17 +35,14 @@ describe("TrackKeys", () => {
 describe("sorting and filtering share the cached keys", () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it.each(["added", "duration", "playCount"] as const)(
-    "%s never normalizes any text",
-    (key) => {
-      const spy = vi.spyOn(TextNormalizer, "normalize");
-      const list = [makeTrack(10), makeTrack(11), makeTrack(12)];
+  it.each(["added", "duration", "playCount"] as const)("%s never normalizes any text", (key) => {
+    const spy = vi.spyOn(TextNormalizer, "normalize");
+    const list = [makeTrack(10), makeTrack(11), makeTrack(12)];
 
-      new TrackSorter().sort(list, key);
+    new TrackSorter().sort(list, key);
 
-      expect(spy).not.toHaveBeenCalled();
-    },
-  );
+    expect(spy).not.toHaveBeenCalled();
+  });
 
   it("a second text sort of the same tracks does not normalize again", () => {
     const list = [makeTrack(20), makeTrack(21), makeTrack(22)];

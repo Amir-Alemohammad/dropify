@@ -20,9 +20,21 @@ export const LOAD_ERROR_LABELS = {
   hint: "Your music files are untouched. Restart Dropify to try again; if it keeps happening, the log in ~/.local/state/dropify says more.",
 } as const;
 
+/** The scan button's two states, shared by the sidebar box, the narrow header and the folder chooser. */
+export const SCAN_LABELS = {
+  rescan: "Rescan",
+  scanning: "Scanning…",
+} as const;
+
 export const CHOOSE_FOLDER_LABELS = {
   choose: "Choose folder",
-  scanning: "Scanning…",
+  scanning: SCAN_LABELS.scanning,
+} as const;
+
+/** Ids that link each dialog to its heading. */
+export const DIALOG_HEADING_IDS = {
+  tagEditor: "tag-editor-heading",
+  trackProperties: "track-properties-heading",
 } as const;
 
 export const PLAYER_LABELS = {
@@ -82,7 +94,7 @@ export const VIEW_HEADER_LABELS = {
   sort: "Sort",
   play: "Play",
   shuffle: "Shuffle",
-  rescan: "Rescan",
+  rescan: SCAN_LABELS.rescan,
   trackCount: (count: number) => `${count} ${count === 1 ? "track" : "tracks"}`,
   artistCount: (count: number) => `${count} ${count === 1 ? "artist" : "artists"}`,
   withoutArtist: (count: number) =>
