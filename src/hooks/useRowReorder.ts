@@ -7,6 +7,7 @@ import type {
   RowReorderBinding,
   RowReorderOptions,
 } from "../types/queue";
+import { EdgeScroller } from "../utils/EdgeScroller";
 
 const ROW_SELECTOR = "[data-row-index]";
 
@@ -22,8 +23,15 @@ export function useRowReorder({
   busy = false,
 }: RowReorderOptions): RowReorderBinding {
   const listRef = useRef<HTMLElement | null>(null);
-  const [drag, setDrag] = useState<RowDrag | null>(null);
+  const [drag, setDragState] = useState<RowDrag | null>(null);
+  /** The same drag as `drag`, but current between renders, so a quick move then release commits the right row. */
+  const liveDrag = useRef<RowDrag | null>(null);
   const [announcement, setAnnouncement] = useState("");
+
+  function setDrag(next: RowDrag | null): void {
+    liveDrag.current = next;
+    setDragState(next);
+  }
 
   const dragging = drag !== null;
 
@@ -33,11 +41,13 @@ export function useRowReorder({
     }
     function abortOnEscape(event: KeyboardEvent) {
       if (event.key === "Escape") {
+        // Only the drag ends; whatever else listens for Escape (an overlay) never sees it.
+        event.stopPropagation();
         setDrag(null);
       }
     }
-    document.addEventListener("keydown", abortOnEscape);
-    return () => document.removeEventListener("keydown", abortOnEscape);
+    document.addEventListener("keydown", abortOnEscape, true);
+    return () => document.removeEventListener("keydown", abortOnEscape, true);
   }, [dragging]);
 
   function move(from: number, to: number): void {
@@ -56,8 +66,9 @@ export function useRowReorder({
   }
 
   function finishDrag(): void {
-    if (drag) {
-      move(drag.from, drag.over);
+    const current = liveDrag.current;
+    if (current) {
+      move(current.from, current.over);
     }
     setDrag(null);
   }
@@ -94,8 +105,10 @@ export function useRowReorder({
         setDrag({ from: index, over: index });
       },
       onPointerMove: (event) => {
-        if (drag) {
-          setDrag({ from: drag.from, over: rowAt(event.clientY) });
+        const current = liveDrag.current;
+        if (current) {
+          EdgeScroller.nudge(listRef.current, event.clientY);
+          setDrag({ from: current.from, over: rowAt(event.clientY) });
         }
       },
       onPointerUp: finishDrag,

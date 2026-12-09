@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { RefObject } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -109,6 +109,39 @@ describe("useRowReorder", () => {
       fireEvent.pointerUp(grip(3), { pointerId: 1 });
     }
     expect(onMove).not.toHaveBeenCalled();
+  });
+
+  it("scrolls the surrounding list when the pointer nears its edge", () => {
+    render(
+      <div data-testid="scroller" style={{ overflowY: "auto" }}>
+        <Rows />
+      </div>,
+    );
+    const scroller = screen.getByTestId("scroller");
+    scroller.getBoundingClientRect = () => ({ top: 0, bottom: 160 }) as DOMRect;
+    drag(0, 150);
+    expect(scroller.scrollTop).toBeGreaterThan(0);
+  });
+
+  it("commits the latest hover when the move and the release arrive before a re-render", () => {
+    render(<Rows />);
+    fireEvent.pointerDown(grip(3), { button: 0, pointerId: 1, clientY: 140 });
+    act(() => {
+      fireEvent.pointerMove(grip(3), { pointerId: 1, clientY: 5 });
+      fireEvent.pointerUp(grip(3), { pointerId: 1 });
+    });
+    expect(onMove).toHaveBeenCalledWith(3, 0);
+  });
+
+  it("lets Escape abort a drag without reaching other Escape listeners", () => {
+    const other = vi.fn();
+    document.addEventListener("keydown", other);
+    render(<Rows />);
+    drag(3, 5);
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    document.removeEventListener("keydown", other);
+    expect(other).not.toHaveBeenCalled();
+    expect(row(3).getAttribute("data-dragging")).toBe("false");
   });
 
   it("ignores gestures while busy", () => {

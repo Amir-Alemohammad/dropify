@@ -15,8 +15,8 @@ export function UpNextList({ ids }: { ids: TrackId[] }) {
   const moveUpNext = usePlayerStore((state) => state.moveUpNext);
   const [moving, setMoving] = useState(false);
   const keys = EntryKeys.forIds(ids);
-  /** The entry that had keyboard focus when it was moved; focus follows it to its new place. */
-  const focusedKey = useRef<string | null>(null);
+  /** Where keyboard focus goes once the queue answers a move it started; null when focus is elsewhere. */
+  const focusIndex = useRef<number | null>(null);
 
   const { listRef, rowProps, handleProps, announcement } = useRowReorder({
     count: ids.length,
@@ -27,22 +27,27 @@ export function UpNextList({ ids }: { ids: TrackId[] }) {
 
   async function applyMove(from: number, to: number): Promise<void> {
     const row = listRef.current?.querySelector(`[data-row-index="${from}"]`);
-    focusedKey.current = row?.contains(document.activeElement) ? keys[from] : null;
+    focusIndex.current = row?.contains(document.activeElement) ? to : null;
+    const before = usePlayerStore.getState().queue;
     setMoving(true);
     try {
       await moveUpNext(from, to);
     } finally {
+      // A failed move leaves the snapshot as it was; nothing will arrive to move focus for.
+      if (usePlayerStore.getState().queue === before) {
+        focusIndex.current = null;
+      }
       setMoving(false);
     }
   }
 
   useEffect(() => {
-    if (focusedKey.current === null) {
+    if (focusIndex.current === null) {
       return;
     }
-    const row = listRef.current?.querySelector(`[data-row-key="${focusedKey.current}"]`);
+    const row = listRef.current?.querySelector(`[data-row-index="${focusIndex.current}"]`);
     row?.querySelector<HTMLElement>("button")?.focus();
-    focusedKey.current = null;
+    focusIndex.current = null;
   }, [ids, listRef]);
 
   return (

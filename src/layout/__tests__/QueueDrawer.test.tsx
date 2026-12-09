@@ -204,6 +204,51 @@ describe("QueueDrawer", () => {
     );
   });
 
+  it("with a duplicate track, focus follows the moved row so a second press moves the same entry", async () => {
+    setQueue(snapshot({ up_next: [2, 3, 2], then: [], then_total: 0 }));
+    service.moveUpNext
+      .mockResolvedValueOnce(snapshot({ up_next: [2, 2, 3], then: [], then_total: 0 }))
+      .mockResolvedValueOnce(snapshot({ up_next: [2, 2, 3], then: [], then_total: 0 }));
+    render(<QueueDrawer />);
+    const second = document.querySelector('[data-row-index="2"] .queue-row__main') as HTMLElement;
+    second.focus();
+    await act(async () => {
+      fireEvent.keyDown(second, { key: "ArrowUp", altKey: true });
+    });
+    expect(service.moveUpNext).toHaveBeenLastCalledWith(2, 1);
+    const focused = document.activeElement as HTMLElement;
+    expect(focused.closest("[data-row-index]")?.getAttribute("data-row-index")).toBe("1");
+    await act(async () => {
+      fireEvent.keyDown(focused, { key: "ArrowUp", altKey: true });
+    });
+    expect(service.moveUpNext).toHaveBeenLastCalledWith(1, 0);
+  });
+
+  it("does not steal focus later when a move failed", async () => {
+    service.moveUpNext.mockRejectedValue(new Error("no"));
+    render(<QueueDrawer />);
+    const gamma = screen.getByRole("button", { name: /Gamma/ });
+    gamma.focus();
+    await act(async () => {
+      fireEvent.keyDown(gamma, { key: "ArrowUp", altKey: true });
+    });
+    const close = screen.getByRole("button", { name: QUEUE_LABELS.close });
+    close.focus();
+    act(() => setQueue(snapshot({ up_next: [3, 2] })));
+    expect(document.activeElement).toBe(close);
+  });
+
+  it("keeps the overlay open when Escape aborts a drag", () => {
+    stubOverlay(true);
+    render(<QueueDrawer />);
+    stubRowRects();
+    fireEvent.pointerDown(grip(1), { button: 0, pointerId: 1, clientY: 60 });
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    expect(useUiStore.getState().queueOpen).toBe(true);
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(useUiStore.getState().queueOpen).toBe(false);
+  });
+
   it("ignores another move while the last one is pending", async () => {
     let finish: (value: QueueSnapshot) => void = () => {};
     service.moveUpNext.mockReturnValue(new Promise((resolve) => (finish = resolve)));
