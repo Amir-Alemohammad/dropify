@@ -1,7 +1,8 @@
-use crate::constants::timing::{NANOS_PER_MILLI, NANOS_PER_SECOND};
+use super::time_math::TimeMath;
 
-/// Where a decoded stream stands: the position it started from plus the frames handed out
-/// since. Lets the decoder tell a clean end from a file cut short.
+/// Where a decoded stream stands: the position it started from plus the frames consumed
+/// since (yielded, skipped after a seek, or lost to a damaged packet). Lets the decoder tell a
+/// clean end from a file cut short.
 #[derive(Debug, Default, Clone, Copy)]
 pub(super) struct StreamPosition {
     origin_ms: u64,
@@ -9,7 +10,7 @@ pub(super) struct StreamPosition {
 }
 
 impl StreamPosition {
-    /// Starts counting again from `origin_ms`, after a seek.
+    /// Starts counting again from where the stream actually landed after a seek.
     pub(super) fn restart_at(&mut self, origin_ms: u64) {
         *self = Self {
             origin_ms,
@@ -22,8 +23,7 @@ impl StreamPosition {
     }
 
     pub(super) fn millis(&self, sample_rate: u32) -> u64 {
-        let ns = u128::from(self.frames) * NANOS_PER_SECOND / u128::from(sample_rate.max(1));
         self.origin_ms
-            .saturating_add(u64::try_from(ns / NANOS_PER_MILLI).unwrap_or(u64::MAX))
+            .saturating_add(TimeMath::frames_to_millis(self.frames, sample_rate))
     }
 }

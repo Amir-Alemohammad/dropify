@@ -23,3 +23,5 @@ pub const SCAN_PROGRESS_MAX_PER_SEC: u32 = 10;
 /// How far (ms) a track may end before the length its container declares before playback
 /// counts it as cut short.
 pub const EARLY_END_TOLERANCE_MS: u64 = 1_000;
+/// Packets kept before a seek target so the decoder can rebuild its bit reservoir.
+pub const SEEK_REFERENCE_PACKETS: usize = 4;

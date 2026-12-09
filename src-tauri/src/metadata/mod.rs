@@ -1,5 +1,6 @@
 //! Audio tag and cover art reading.
 
+mod audio_container;
 mod container_opener;
 mod cover_cache;
 mod duration_probe;
@@ -20,7 +21,7 @@ mod tag_writer;
 mod trimmed_file;
 mod write_verifier;
 
-pub(crate) use container_opener::ContainerOpener;
+pub(crate) use audio_container::AudioContainer;
 pub use cover_cache::CoverCache;
 pub use duration_probe::DurationProbe;
 pub(crate) use first_packet_decoder::FirstPacketDecoder;

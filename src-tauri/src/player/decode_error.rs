@@ -19,6 +19,14 @@ impl DecodeError {
         }
     }
 
+    /// A failure while opening the container: I/O errors pass through, the rest is playback.
+    pub(super) fn open(error: AppError) -> AppError {
+        match error {
+            AppError::Decode(reason) => AppError::DecodeFailed(reason),
+            other => other,
+        }
+    }
+
     pub(super) fn failed(reason: impl Into<String>) -> AppError {
         AppError::DecodeFailed(reason.into())
     }

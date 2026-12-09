@@ -12,6 +12,7 @@ const SEEK_TARGET_MS: u64 = 2_000;
 /// Decodes the whole file and returns its length in milliseconds.
 fn decoded_length_ms(name: &str) -> i64 {
     let mut decoder = TrackDecoder::open(&fixture(name)).expect("open");
+    let failure = decoder.failure_slot();
     let (rate, channels) = (
         u64::from(decoder.sample_rate().get()),
         u64::from(decoder.channels().get()),
@@ -21,7 +22,10 @@ fn decoded_length_ms(name: &str) -> i64 {
         assert!(sample.is_finite() && sample.abs() <= 1.5, "sample {sample}");
         samples += 1;
     }
-    assert!(decoder.failure().is_none(), "{:?}", decoder.failure());
+    assert!(
+        failure.take().is_none(),
+        "{name} must decode without a failure"
+    );
     (samples * 1000 / (rate * channels)) as i64
 }
 
@@ -95,8 +99,9 @@ fn decode_to_end_error(name: &str) -> Option<AppError> {
     match TrackDecoder::open(&fixture(name)) {
         Err(error) => Some(error),
         Ok(mut decoder) => {
+            let failure = decoder.failure_slot();
             decoder.by_ref().for_each(drop);
-            decoder.take_failure()
+            failure.take()
         }
     }
 }
@@ -107,31 +112,73 @@ fn missing_file_is_an_io_error() {
     assert_eq!(error.code(), "io");
 }
 
+/// Seeks to `target_ms`, decodes to the end and checks position plus remainder against the
+/// real length: a wrong landing spot shifts the sum.
+fn assert_seek_keeps_the_timeline(name: &str, target_ms: u64, total_ms: i64) {
+    let mut decoder = TrackDecoder::open(&fixture(name)).expect("open");
+    let landed = decoder.seek(target_ms).expect("seek") as i64;
+    assert_close(landed, target_ms as i64, SEEK_TOLERANCE_MS, name);
+    let per_ms = i64::from(decoder.sample_rate().get()) * i64::from(decoder.channels().get());
+    let remaining_ms = decoder.by_ref().count() as i64 * 1000 / per_ms;
+    assert_close(landed + remaining_ms, total_ms, 100, name);
+}
+
 #[test]
-fn seek_lands_near_the_target_with_and_without_xing() {
-    for name in ["tone-vbr.mp3", "tone-vbr-noxing.mp3"] {
-        let mut decoder = TrackDecoder::open(&fixture(name)).expect("open");
-        let landed = decoder.seek(SEEK_TARGET_MS).expect("seek");
-        assert_close(
-            landed as i64,
-            SEEK_TARGET_MS as i64,
-            SEEK_TOLERANCE_MS,
-            name,
-        );
-        assert!(
-            decoder.next().is_some(),
-            "{name} yields samples after a seek"
-        );
+fn seek_keeps_the_timeline_with_a_xing_header() {
+    assert_seek_keeps_the_timeline("tone-vbr.mp3", SEEK_TARGET_MS, 150_000);
+}
+
+#[test]
+fn seek_keeps_the_timeline_without_a_xing_header() {
+    assert_seek_keeps_the_timeline("tone-vbr-noxing.mp3", SEEK_TARGET_MS, 5_000);
+}
+
+#[test]
+fn seek_beyond_the_guessed_length_of_an_mp3_still_works() {
+    assert_seek_keeps_the_timeline("tone-vbr-noxing.mp3", 4_000, 5_000);
+}
+
+#[test]
+fn seek_back_after_playing_works() {
+    let mut decoder = TrackDecoder::open(&fixture("tone-vbr-noxing.mp3")).expect("open");
+    decoder.seek(4_000).expect("seek forward");
+    decoder.seek(1_000).expect("seek back");
+    assert!(decoder.next().is_some());
+}
+
+#[test]
+fn mp3_without_a_xing_header_reports_its_walked_length() {
+    let path = fixture("tone-vbr-noxing.mp3");
+    let info = TrackDecoder::probe(&path).expect("probe");
+    assert_close(info.duration_ms as i64, 5_000, 100, "probe");
+    let total = TrackDecoder::open(&path).expect("open").total_duration();
+    assert_close(
+        total.expect("total").as_millis() as i64,
+        5_000,
+        100,
+        "total",
+    );
+}
+
+#[test]
+fn span_length_is_the_current_packet_in_whole_frames() {
+    let mut decoder = TrackDecoder::open(&fixture("tone.flac")).expect("open");
+    let channels = usize::from(decoder.channels().get());
+    for _ in 0..3 {
+        let span = decoder.current_span_len().expect("span");
+        assert!(span > 0 && span.is_multiple_of(channels), "span {span}");
+        let taken = decoder.by_ref().take(span).count();
+        assert_eq!(taken, span);
     }
 }
 
 #[test]
-fn seek_then_decode_yields_the_remaining_length() {
-    let mut decoder = TrackDecoder::open(&fixture("tone-vbr-noxing.mp3")).expect("open");
-    let landed = decoder.seek(SEEK_TARGET_MS).expect("seek") as i64;
-    let rate = i64::from(decoder.sample_rate().get());
-    let remaining_ms = decoder.by_ref().count() as i64 * 1000 / rate;
-    assert_close(landed + remaining_ms, 5_000, 150, "position plus remainder");
+fn a_failure_is_readable_after_the_source_is_moved() {
+    let decoder = TrackDecoder::open(&fixture("truncated.mp3")).expect("open");
+    let failure = decoder.failure_slot();
+    let moved: Box<dyn Source> = Box::new(decoder);
+    moved.for_each(drop);
+    assert_eq!(failure.take().expect("failure").code(), "decode_failed");
 }
 
 #[test]

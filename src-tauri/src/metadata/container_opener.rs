@@ -23,7 +23,7 @@ impl ContainerOpener {
                 FormatOptions::default(),
                 MetadataOptions::default(),
             )
-            .map_err(|e| AppError::DecodeFailed(format!("the container cannot be opened: {e}")))
+            .map_err(|e| AppError::Decode(format!("the container cannot be opened: {e}")))
     }
 
     fn hint(path: &Path) -> Hint {
