@@ -36,7 +36,13 @@ describe("ViewFilter", () => {
     ]);
   });
 
-  it("playlist keeps only the passed ids", () => {
-    expect(ids(filter.apply(tracks, { id: "playlist", trackIds: [3, 9] }))).toEqual([3, 9]);
+  it("playlist keeps only the passed ids, in the passed order", () => {
+    expect(ids(filter.apply(tracks, { id: "playlist", trackIds: [9, 3, 99] }))).toEqual([9, 3]);
+  });
+
+  it("artist view matches nothing for null or empty artists", () => {
+    const list = [makeTrack(1, { artist: null }), makeTrack(2, { artist: "" })];
+    expect(filter.apply(list, { id: "artist", artist: "" })).toEqual([]);
+    expect(filter.apply(list, { id: "artist", artist: "X" })).toEqual([]);
   });
 });

@@ -1,14 +1,7 @@
 import { SORT_COLLATOR } from "../../constants/sort";
 import type { Track } from "../../types/generated/Track";
-import type { SortKey } from "../../types/view";
+import type { KeyedTrack, SortKey } from "../../types/view";
 import { TextNormalizer } from "./TextNormalizer";
-
-interface Keyed {
-  track: Track;
-  title: string;
-  /** Empty when the track has no artist. */
-  artist: string;
-}
 
 /** Orders tracks by a sort key; normalized text keys are computed once per call. */
 export class TrackSorter {
@@ -17,7 +10,7 @@ export class TrackSorter {
     return keyed.sort((a, b) => this.compare(a, b, key)).map((entry) => entry.track);
   }
 
-  private static toKeyed(track: Track): Keyed {
+  private static toKeyed(track: Track): KeyedTrack {
     return {
       track,
       title: TextNormalizer.normalize(track.title ?? track.file_name),
@@ -25,7 +18,7 @@ export class TrackSorter {
     };
   }
 
-  private compare(a: Keyed, b: Keyed, key: SortKey): number {
+  private compare(a: KeyedTrack, b: KeyedTrack, key: SortKey): number {
     switch (key) {
       case "added":
         return b.track.first_seen_at - a.track.first_seen_at;
@@ -40,7 +33,7 @@ export class TrackSorter {
     }
   }
 
-  private compareArtists(a: Keyed, b: Keyed): number {
+  private compareArtists(a: KeyedTrack, b: KeyedTrack): number {
     if (a.artist === "" || b.artist === "") {
       return Number(a.artist === "") - Number(b.artist === "");
     }

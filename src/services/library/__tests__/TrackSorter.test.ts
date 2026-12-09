@@ -72,6 +72,15 @@ describe("TrackSorter", () => {
     expect(ids(sorter.sort(list, "playCount"))).toEqual([2, 3, 1]);
   });
 
+  it("duration and playCount ties keep list order", () => {
+    const list = [
+      makeTrack(1, { duration_ms: 5, play_count: 2 }),
+      makeTrack(2, { duration_ms: 5, play_count: 2 }),
+    ];
+    expect(ids(sorter.sort(list, "duration"))).toEqual([1, 2]);
+    expect(ids(sorter.sort(list, "playCount"))).toEqual([1, 2]);
+  });
+
   it("does not mutate its input", () => {
     const list = [makeTrack(1, { play_count: 1 }), makeTrack(2, { play_count: 9 })];
     sorter.sort(list, "playCount");

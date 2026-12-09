@@ -21,7 +21,7 @@ export class ViewFilter {
       case "artist":
         return tracks.filter(this.hasArtist(TextNormalizer.normalize(view.artist)));
       case "playlist":
-        return tracks.filter(this.isIn(new Set(view.trackIds)));
+        return this.inPlaylistOrder(tracks, view.trackIds);
     }
   }
 
@@ -35,10 +35,12 @@ export class ViewFilter {
 
   private hasArtist(key: string) {
     return (track: Track) =>
-      track.artist !== null && TextNormalizer.normalize(track.artist) === key;
+      key !== "" && track.artist !== null && TextNormalizer.normalize(track.artist) === key;
   }
 
-  private isIn(ids: ReadonlySet<TrackId>) {
-    return (track: Track) => ids.has(track.id);
+  /** Playlists keep their own order, so the result follows `trackIds`, not the library. */
+  private inPlaylistOrder(tracks: readonly Track[], trackIds: readonly TrackId[]): Track[] {
+    const byId = new Map(tracks.map((track) => [track.id, track]));
+    return trackIds.flatMap((id) => byId.get(id) ?? []);
   }
 }

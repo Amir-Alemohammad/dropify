@@ -1,3 +1,4 @@
+import type { Track } from "./generated/Track";
 import type { TrackId } from "./generated/TrackId";
 
 export type ViewId = "all" | "recent" | "liked" | "needsTags" | "artist" | "playlist";
@@ -26,4 +27,18 @@ export interface ArtistGrouping {
   artists: ArtistEntry[];
   /** Tracks with no artist. */
   unknownCount: number;
+}
+
+/** Tracks of one artist after normalization, with how often each spelling occurs. */
+export interface ArtistGroup {
+  spellings: Map<string, number>;
+  count: number;
+}
+
+/** A track with its normalized sort keys, computed once per sort. */
+export interface KeyedTrack {
+  track: Track;
+  title: string;
+  /** Empty when the track has no artist. */
+  artist: string;
 }

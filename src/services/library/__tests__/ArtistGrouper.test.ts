@@ -39,4 +39,19 @@ describe("ArtistGrouper", () => {
     const tracks = [makeTrack(1, { artist: null }), makeTrack(2, { artist: "   " })];
     expect(grouper.group(tracks)).toEqual({ artists: [], unknownCount: 2 });
   });
+
+  it("trims spellings before counting", () => {
+    const tracks = [
+      makeTrack(1, { artist: "Ebi " }),
+      makeTrack(2, { artist: "Ebi" }),
+      makeTrack(3, { artist: " Ebi" }),
+    ];
+    expect(grouper.group(tracks).artists).toEqual([{ name: "Ebi", count: 3 }]);
+  });
+
+  it("picks the same display spelling whatever the list order on a tie", () => {
+    const a = makeTrack(1, { artist: "ebi" });
+    const b = makeTrack(2, { artist: "Ebi" });
+    expect(grouper.group([a, b]).artists).toEqual(grouper.group([b, a]).artists);
+  });
 });
