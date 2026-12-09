@@ -12,3 +12,9 @@ pub const POSITION_EVENT_INTERVAL: std::time::Duration = std::time::Duration::fr
 /// The next track is opened and queued behind the current one when this much is left, so the
 /// two follow without a gap (FR-005-9).
 pub const PRELOAD_BEFORE_END: std::time::Duration = std::time::Duration::from_secs(2);
+/// The output stream is released after playback has been paused or idle this long, so the
+/// sound server (and a Bluetooth link) can sleep; `Play` opens it again.
+pub const OUTPUT_IDLE_RELEASE: std::time::Duration = std::time::Duration::from_secs(10);
+/// [`OUTPUT_IDLE_RELEASE`] in engine clock ticks.
+pub const OUTPUT_IDLE_RELEASE_TICKS: u32 =
+    (OUTPUT_IDLE_RELEASE.as_millis() / POSITION_EVENT_INTERVAL.as_millis()) as u32;

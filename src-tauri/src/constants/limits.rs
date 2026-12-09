@@ -35,5 +35,6 @@ pub const VOLUME_LEVEL_MAX: f32 = 100.0;
 /// Ratio between full amplitude and the amplitude one step above silence on the volume curve
 /// (100 = 40 dB of range): `amp = (range^(level/max) - 1) / (range - 1)`.
 pub const VOLUME_CURVE_RANGE: f32 = 100.0;
-/// Sample level at or below which the silent test output counts a frame as silence.
-pub const SILENCE_SAMPLE_LEVEL: f32 = 1e-4;
+/// Engine events waiting for the player before position updates are dropped (other events
+/// wait for room).
+pub const ENGINE_EVENT_CAPACITY: usize = 64;

@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use super::decode_failure_slot::DecodeFailureSlot;
@@ -30,6 +30,17 @@ impl EngineTrack {
         let (track, decoder) = Self::starting_at(self.path.clone(), decoder, position_ms)?;
         *self = track;
         Ok(decoder)
+    }
+
+    pub(super) fn path(&self) -> &Path {
+        &self.path
+    }
+
+    /// True when `position_ms` is at or past the end of a track of known length.
+    pub(super) fn is_end(&self, position_ms: u64) -> bool {
+        self.length
+            .millis()
+            .is_some_and(|length| position_ms >= length)
     }
 
     /// The position in the track, given how far the output is into this decoder.

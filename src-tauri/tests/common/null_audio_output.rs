@@ -2,13 +2,12 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use crossbeam_channel::Receiver;
+use dropify_lib::errors::AppError;
+use dropify_lib::player::{AudioOutput, OutputStream};
 
-use super::audio_output::AudioOutput;
 use super::null_device::NullDevice;
 use super::null_device_state::NullDeviceState;
 use super::null_stream::NullStream;
-use super::output_stream::OutputStream;
-use crate::errors::AppError;
 
 /// An output with no sound card, for tests: each tick of its fake clock renders one position
 /// interval of audio by pulling samples from the queued sources as fast as they decode.
@@ -31,6 +30,9 @@ impl NullAudioOutput {
 
 impl AudioOutput for NullAudioOutput {
     fn open(&mut self) -> Result<Box<dyn OutputStream>, AppError> {
+        if self.state.is_refusing() {
+            return Err(AppError::Internal("no audio output".to_owned()));
+        }
         self.state.record_open();
         Ok(Box::new(NullStream::new(Arc::clone(&self.state))))
     }

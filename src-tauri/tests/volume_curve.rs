@@ -31,3 +31,8 @@ fn levels_outside_the_range_are_clamped() {
     assert!(VolumeCurve::amplitude(-5.0).abs() < EPSILON);
     assert!((VolumeCurve::amplitude(150.0) - 1.0).abs() < EPSILON);
 }
+
+#[test]
+fn a_level_that_is_not_a_number_is_silent() {
+    assert_eq!(VolumeCurve::amplitude(f32::NAN), 0.0);
+}

@@ -5,20 +5,21 @@ use crossbeam_channel::Sender;
 
 use super::null_device_state::NullDeviceState;
 
-/// The test's side of a [`super::NullAudioOutput`]: moves its fake clock, breaks the device
-/// and reads what it rendered.
+/// The test's side of a [`super::null_audio_output::NullAudioOutput`]: moves its fake clock,
+/// breaks the device and reads what it rendered.
 pub struct NullDevice {
     ticks: Sender<Instant>,
     state: Arc<NullDeviceState>,
 }
 
 impl NullDevice {
-    pub(super) fn new(ticks: Sender<Instant>, state: Arc<NullDeviceState>) -> Self {
+    pub fn new(ticks: Sender<Instant>, state: Arc<NullDeviceState>) -> Self {
         Self { ticks, state }
     }
 
     /// Advances the fake clock by one position interval. Returns once the engine has taken
-    /// the tick, after every command sent before it.
+    /// the tick, which it does after every command sent before it; the tick's own work may
+    /// still be running.
     pub fn tick(&self) {
         self.ticks
             .send(Instant::now())
@@ -30,9 +31,23 @@ impl NullDevice {
         self.state.fail();
     }
 
+    /// While true, opening the device fails, as when no output exists.
+    pub fn refuse_opens(&self, refusing: bool) {
+        self.state.set_refusing(refusing);
+    }
+
     /// How many times the engine opened the device.
     pub fn opens(&self) -> usize {
         self.state.opens()
+    }
+
+    pub fn is_open(&self) -> bool {
+        self.state.is_open()
+    }
+
+    /// Sources queued on the open stream, the one playing included.
+    pub fn queued(&self) -> usize {
+        self.state.queued()
     }
 
     /// The amplitude the engine last set on the open stream.

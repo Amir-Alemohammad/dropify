@@ -3,6 +3,10 @@ use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 
 use crate::constants::limits::MP3_TAIL_SCAN_BYTES;
+use crate::constants::mpeg::{
+    MPEG_BITRATE_MASK, MPEG_BITRATE_SHIFT, MPEG_HEADER_LEN, MPEG_STREAM_BITS,
+    MPEG_UNREADABLE_BITRATES,
+};
 
 /// Finds an MP3 whose last frame runs past the end of the file, as an interrupted download
 /// leaves it. symphonia treats such a frame as a clean end of stream, so the file would
@@ -10,17 +14,10 @@ use crate::constants::limits::MP3_TAIL_SCAN_BYTES;
 pub(super) struct Mp3CutFrame;
 
 impl Mp3CutFrame {
-    /// Sync word, MPEG version, layer and sample rate: the header bits every frame of one
-    /// stream shares.
-    const STREAM_BITS: u32 = 0xFFFE_0C00;
-    const BITRATE_SHIFT: u32 = 12;
-    const BITRATE_MASK: u32 = 0xF;
-    /// Bitrate indexes no readable frame uses: free format and the reserved value.
-    const UNREADABLE_BITRATES: [u32; 2] = [0x0, 0xF];
-    const HEADER_LEN: usize = 4;
-
     /// True when the bytes after `last_frame` (the last whole frame read, header included)
-    /// start another frame of the same stream that the file is too short to hold.
+    /// start another frame of the same stream that the file is too short to hold. A cut inside
+    /// the first header bytes is not seen; then at most one frame is missing and nothing is
+    /// misreported.
     pub(super) fn follows(path: &Path, last_frame: &[u8]) -> bool {
         let Some(tail) = Self::read_tail(path, last_frame.len()) else {
             return false;
@@ -55,13 +52,13 @@ impl Mp3CutFrame {
         let (Some(next), Some(last)) = (Self::header(rest), Self::header(last_frame)) else {
             return false;
         };
-        let bitrate = (next >> Self::BITRATE_SHIFT) & Self::BITRATE_MASK;
-        next & Self::STREAM_BITS == last & Self::STREAM_BITS
-            && !Self::UNREADABLE_BITRATES.contains(&bitrate)
+        let bitrate = (next >> MPEG_BITRATE_SHIFT) & MPEG_BITRATE_MASK;
+        next & MPEG_STREAM_BITS == last & MPEG_STREAM_BITS
+            && !MPEG_UNREADABLE_BITRATES.contains(&bitrate)
     }
 
     fn header(bytes: &[u8]) -> Option<u32> {
-        let word: [u8; Self::HEADER_LEN] = bytes.get(..Self::HEADER_LEN)?.try_into().ok()?;
+        let word: [u8; MPEG_HEADER_LEN] = bytes.get(..MPEG_HEADER_LEN)?.try_into().ok()?;
         Some(u32::from_be_bytes(word))
     }
 }

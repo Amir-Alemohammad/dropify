@@ -1,11 +1,13 @@
 //! Application-wide constants, grouped by concern.
 
+pub mod audio_output;
 pub mod db;
 pub mod events;
 pub mod formats;
 pub mod junk_tags;
 pub mod limits;
 pub mod logging;
+pub mod mpeg;
 pub mod name_rules;
 pub mod paths;
 pub mod settings;

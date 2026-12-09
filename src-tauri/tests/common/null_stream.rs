@@ -2,17 +2,18 @@ use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::Duration;
 
+use dropify_lib::constants::timing::{NANOS_PER_SECOND, POSITION_EVENT_INTERVAL};
+use dropify_lib::player::{OutputStream, TrackDecoder};
 use rodio::Source;
 
 use super::null_device_state::NullDeviceState;
-use super::output_stream::OutputStream;
-use super::TrackDecoder;
-use crate::constants::limits::SILENCE_SAMPLE_LEVEL;
-use crate::constants::timing::{NANOS_PER_SECOND, POSITION_EVENT_INTERVAL};
 
-/// The stream of a [`super::NullAudioOutput`]: plays queued sources back to back into
-/// nothing, one position interval per tick, and reports silences to the shared meter.
-pub(super) struct NullStream {
+/// Sample level at or below which a frame counts as silence.
+const SILENCE_SAMPLE_LEVEL: f32 = 1e-4;
+
+/// The stream of a [`super::null_audio_output::NullAudioOutput`]: plays queued sources back
+/// to back into nothing, one position interval per tick, and reports silences to the shared meter.
+pub struct NullStream {
     queue: VecDeque<TrackDecoder>,
     playing: bool,
     /// Frames rendered from the source at the front of the queue.
@@ -23,7 +24,7 @@ pub(super) struct NullStream {
 }
 
 impl NullStream {
-    pub(super) fn new(state: Arc<NullDeviceState>) -> Self {
+    pub fn new(state: Arc<NullDeviceState>) -> Self {
         Self {
             queue: VecDeque::new(),
             playing: false,
@@ -91,12 +92,14 @@ impl NullStream {
     fn drop_front(&mut self) {
         self.queue.pop_front();
         self.front_frames = 0;
+        self.state.set_queued(self.queue.len());
     }
 }
 
 impl OutputStream for NullStream {
     fn append(&mut self, source: TrackDecoder) {
         self.queue.push_back(source);
+        self.state.set_queued(self.queue.len());
     }
 
     fn play(&mut self) {
@@ -110,6 +113,7 @@ impl OutputStream for NullStream {
     fn clear(&mut self) {
         self.queue.clear();
         self.front_frames = 0;
+        self.state.set_queued(0);
     }
 
     fn set_amplitude(&mut self, amplitude: f32) {
@@ -136,5 +140,11 @@ impl OutputStream for NullStream {
         if self.playing {
             self.render(POSITION_EVENT_INTERVAL.as_nanos() + self.carry_ns);
         }
+    }
+}
+
+impl Drop for NullStream {
+    fn drop(&mut self) {
+        self.state.record_close();
     }
 }

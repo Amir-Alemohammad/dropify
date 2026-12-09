@@ -1,11 +1,13 @@
 use std::thread;
 
-use crossbeam_channel::{select_biased, unbounded, Receiver, Sender};
+use crossbeam_channel::{bounded, select_biased, unbounded, Receiver, Sender};
 use tracing::warn;
 
 use super::audio_output::AudioOutput;
+use super::engine_events::EngineEvents;
 use super::engine_playback::EnginePlayback;
 use super::output_device::OutputDevice;
+use crate::constants::limits::ENGINE_EVENT_CAPACITY;
 use crate::constants::threads::AUDIO_THREAD_NAME;
 use crate::types::{EngineCommand, EngineEvent};
 
@@ -19,14 +21,18 @@ pub struct AudioEngine {
 impl AudioEngine {
     /// Starts the `dropify-audio` thread playing on `output`. Returns the channel for commands
     /// and the channel events come back on. Both disconnect if the thread cannot start.
+    ///
+    /// Commands are unbounded: they come from the player at the pace of the owner's clicks and
+    /// the engine takes each one at once, so a sender never has to wait. Events are bounded;
+    /// position updates are dropped when the player falls behind.
     pub fn spawn(output: Box<dyn AudioOutput>) -> (Sender<EngineCommand>, Receiver<EngineEvent>) {
         let (command_sender, commands) = unbounded();
-        let (event_sender, events) = unbounded();
+        let (event_sender, events) = bounded(ENGINE_EVENT_CAPACITY);
         let spawned = thread::Builder::new()
             .name(AUDIO_THREAD_NAME.to_owned())
             .spawn(move || {
                 let device = OutputDevice::new(output);
-                let playback = EnginePlayback::new(device, event_sender);
+                let playback = EnginePlayback::new(device, EngineEvents::new(event_sender));
                 Self { playback, commands }.run();
             });
         if let Err(error) = spawned {

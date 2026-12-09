@@ -1,5 +1,7 @@
 use std::path::PathBuf;
 
+use crate::errors::AppError;
+
 /// What the player asks of the audio engine thread.
 #[derive(Debug, Clone, PartialEq)]
 pub enum EngineCommand {
@@ -10,12 +12,13 @@ pub enum EngineCommand {
     },
     Play,
     Pause,
-    /// Moves the current track to this position in milliseconds.
+    /// Moves the current track to this position in milliseconds. At or past the end it acts
+    /// as the end of the track.
     Seek(u64),
     /// Volume level from 0 to 100 on the perceptual curve.
     SetVolume(f32),
-    /// The track to queue behind the current one shortly before it ends; `None` cancels a
-    /// track not yet queued.
+    /// The track to play after the current one, queued shortly before it ends. A different
+    /// path or `None` replaces or cancels it, even once queued.
     Preload(Option<PathBuf>),
     /// Drops the current and queued tracks.
     Stop,
@@ -23,16 +26,17 @@ pub enum EngineCommand {
 }
 
 /// What the audio engine thread reports back.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug)]
 pub enum EngineEvent {
     /// Position of the current track in milliseconds, sent while playing and after a seek.
     Position(u64),
-    /// The current track ended and the preloaded one took over without a gap.
-    NextStarted,
+    /// The current track ended and the preloaded one at this path took over.
+    NextStarted(PathBuf),
     /// The current track ended and nothing follows; the engine is idle.
     Finished,
     /// The current track could not be played; the engine is idle.
-    Error(String),
-    /// The output device went away; playback is paused until the next `Play`.
+    Error(AppError),
+    /// The output device went away or cannot be opened; playback is paused at its position
+    /// until the next `Play`.
     DeviceLost,
 }

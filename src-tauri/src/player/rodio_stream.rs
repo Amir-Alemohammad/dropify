@@ -2,10 +2,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
-use rodio::{CpalError, CpalErrorKind, DeviceSinkBuilder, MixerDeviceSink, Player};
+use rodio::{CpalError, DeviceSinkBuilder, MixerDeviceSink, Player};
 
 use super::output_stream::OutputStream;
 use super::TrackDecoder;
+use crate::constants::audio_output::RECOVERABLE_STREAM_ERRORS;
 use crate::errors::AppError;
 
 /// An open rodio stream on the default device and the player feeding it. Never leaves the
@@ -18,14 +19,6 @@ pub(super) struct RodioStream {
 }
 
 impl RodioStream {
-    /// Glitches the stream survives on its own: an underrun, a reroute to a new default
-    /// device, or a refused real-time priority.
-    const RECOVERABLE: [CpalErrorKind; 3] = [
-        CpalErrorKind::Xrun,
-        CpalErrorKind::DeviceChanged,
-        CpalErrorKind::RealtimeDenied,
-    ];
-
     pub(super) fn open_default() -> Result<Self, AppError> {
         let failed = Arc::new(AtomicBool::new(false));
         let flag = Arc::clone(&failed);
@@ -48,10 +41,10 @@ impl RodioStream {
 
     /// Runs on cpal's callback thread: only flags the failure for the engine to act on.
     fn on_error(failed: &AtomicBool, error: &CpalError) {
-        if Self::RECOVERABLE.contains(&error.kind()) {
+        if RECOVERABLE_STREAM_ERRORS.contains(&error.kind()) {
             tracing::debug!("audio stream glitch: {error}");
         } else {
-            tracing::warn!("audio device lost: {error}");
+            tracing::warn!("audio device lost or changed: {error}");
             failed.store(true, Ordering::SeqCst);
         }
     }
