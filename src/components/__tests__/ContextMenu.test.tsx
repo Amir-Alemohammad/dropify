@@ -1,0 +1,121 @@
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import type { MenuItem } from "../../types/menu";
+import { ContextMenu } from "../ContextMenu";
+
+function items(): MenuItem[] {
+  return [
+    { id: "a", label: "Alpha", onSelect: vi.fn() },
+    { id: "b", label: "Beta", disabled: true, tooltip: "Not yet", onSelect: vi.fn() },
+    { id: "c", label: "Gamma", separatorBefore: true, onSelect: vi.fn() },
+  ];
+}
+
+function open(list: MenuItem[], opener: HTMLElement | null = null) {
+  const onClose = vi.fn();
+  render(
+    <ContextMenu
+      label="Actions"
+      items={list}
+      origin={{ x: 10, y: 20, opener }}
+      onClose={onClose}
+    />,
+  );
+  return { onClose, menu: screen.getByRole("menu", { name: "Actions" }) };
+}
+
+describe("ContextMenu", () => {
+  afterEach(cleanup);
+
+  it("is a menu of menuitems with the first one focused", () => {
+    open(items());
+
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
+      "Alpha",
+      "Beta",
+      "Gamma",
+    ]);
+    expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: "Alpha" }));
+  });
+
+  it("moves focus with the arrow keys, wrapping, and with Home and End", () => {
+    const { menu } = open(items());
+
+    fireEvent.keyDown(menu, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: "Beta" }));
+    fireEvent.keyDown(menu, { key: "End" });
+    expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: "Gamma" }));
+    fireEvent.keyDown(menu, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: "Alpha" }));
+    fireEvent.keyDown(menu, { key: "ArrowUp" });
+    expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: "Gamma" }));
+    fireEvent.keyDown(menu, { key: "Home" });
+    expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: "Alpha" }));
+  });
+
+  it("runs the chosen item and closes", () => {
+    const list = items();
+    const { onClose } = open(list);
+
+    fireEvent.click(screen.getByRole("menuitem", { name: "Gamma" }));
+
+    expect(list[2].onSelect).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows a disabled item with its tooltip and does not run it", () => {
+    const list = items();
+    const { onClose } = open(list);
+    const beta = screen.getByRole("menuitem", { name: "Beta" });
+
+    fireEvent.click(beta);
+
+    expect(beta.getAttribute("aria-disabled")).toBe("true");
+    expect(beta.getAttribute("title")).toBe("Not yet");
+    expect(list[1].onSelect).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("closes on Escape and on Tab", () => {
+    const { menu, onClose } = open(items());
+
+    fireEvent.keyDown(menu, { key: "Escape" });
+    fireEvent.keyDown(menu, { key: "Tab" });
+
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it("closes when the pointer goes down outside it", () => {
+    const { onClose } = open(items());
+
+    fireEvent.pointerDown(document.body);
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("returns focus to the opener when it goes away", () => {
+    const opener = document.createElement("button");
+    document.body.append(opener);
+    const { unmount } = render(
+      <ContextMenu
+        label="Actions"
+        items={items()}
+        origin={{ x: 0, y: 0, opener }}
+        onClose={vi.fn()}
+      />,
+    );
+
+    unmount();
+
+    expect(document.activeElement).toBe(opener);
+    opener.remove();
+  });
+
+  it("is placed where it was opened", () => {
+    const { menu } = open(items());
+
+    expect(menu.style.left).toBe("10px");
+    expect(menu.style.top).toBe("20px");
+  });
+});

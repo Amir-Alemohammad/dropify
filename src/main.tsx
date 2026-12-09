@@ -22,6 +22,7 @@ import "./styles/queue-drawer.css";
 import "./styles/seek-bar.css";
 import "./styles/folder-box.css";
 import "./styles/dialog.css";
+import "./styles/context-menu.css";
 
 void new ThemeController(document.documentElement, new TauriThemeSource()).start();
 

@@ -7,6 +7,8 @@ vi.mock("../../services/PlayerService", () => ({
 
 import { IDLE_PLAYER_STATE } from "../../constants/player";
 import { PlayerService } from "../../services/PlayerService";
+import { Selection } from "../../services/library/Selection";
+import { useSelectionStore } from "../../state/useSelectionStore";
 import { useLibraryStore } from "../../state/useLibraryStore";
 import { usePlayerStore } from "../../state/usePlayerStore";
 import { useShortcuts } from "../useShortcuts";
@@ -62,5 +64,41 @@ describe("useShortcuts", () => {
     const field = view.getByLabelText("field");
     expect(press({ key: " " }, field).defaultPrevented).toBe(false);
     expect(service.togglePlay).not.toHaveBeenCalled();
+  });
+
+  it("Escape clears the selection", () => {
+    useSelectionStore.setState({
+      selection: Selection.empty().apply([1], 1, { toggle: false, range: false }),
+    });
+    render(<Probe />);
+
+    press({ key: "Escape" });
+
+    expect(useSelectionStore.getState().selection.size).toBe(0);
+  });
+
+  it("Ctrl+F focuses the search box", () => {
+    const view = render(
+      <>
+        <Probe />
+        <input type="search" aria-label="search" />
+      </>,
+    );
+
+    press({ key: "f", ctrlKey: true });
+
+    expect(document.activeElement).toBe(view.getByLabelText("search"));
+  });
+
+  it("stays out of the way while a modal dialog is open", () => {
+    render(
+      <>
+        <Probe />
+        <div role="dialog" aria-modal="true" />
+      </>,
+    );
+
+    expect(press({ key: "ArrowRight", ctrlKey: true }).defaultPrevented).toBe(false);
+    expect(service.next).not.toHaveBeenCalled();
   });
 });

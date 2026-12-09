@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 
+import { RowShortcuts } from "../services/library/RowShortcuts";
 import { PlayToggler } from "../services/PlayToggler";
 import { ShortcutController } from "../services/ShortcutController";
 import { usePlayerStore } from "../state/usePlayerStore";
@@ -9,15 +10,20 @@ import { FocusTarget } from "../utils/FocusTarget";
 export function useShortcuts(): void {
   useEffect(() => {
     const player = () => usePlayerStore.getState();
-    const controller = new ShortcutController({
-      togglePlay: () => PlayToggler.toggle(),
-      next: () => void player().next(),
-      previous: () => void player().previous(),
-      volume: () => player().requestedVolume(),
-      setVolume: (volume) => void player().setVolume(volume),
-    });
+    const controller = new ShortcutController(
+      {
+        togglePlay: () => PlayToggler.toggle(),
+        next: () => void player().next(),
+        previous: () => void player().previous(),
+        volume: () => player().requestedVolume(),
+        setVolume: (volume) => void player().setVolume(volume),
+      },
+      new RowShortcuts(),
+    );
     const onKeyDown = (event: KeyboardEvent) => {
-      if (controller.handle(event, FocusTarget.isTextField(event.target))) {
+      if (
+        controller.handle(event, FocusTarget.isTextField(event.target) || FocusTarget.modalIsOpen())
+      ) {
         event.preventDefault();
       }
     };

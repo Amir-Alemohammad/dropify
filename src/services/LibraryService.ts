@@ -8,6 +8,7 @@ import type { FolderStatus } from "../types/generated/FolderStatus";
 import type { LibraryChanged } from "../types/generated/LibraryChanged";
 import type { ScanProgress } from "../types/generated/ScanProgress";
 import type { ScanReport } from "../types/generated/ScanReport";
+import type { TrackId } from "../types/generated/TrackId";
 import type { Track } from "../types/generated/Track";
 import { TauriBridge } from "./TauriBridge";
 
@@ -27,6 +28,11 @@ export class LibraryService {
 
   static chooseFolder(path: string): Promise<FolderStatus> {
     return TauriBridge.invoke<FolderStatus>("choose_folder", { path });
+  }
+
+  /** Opens the file manager with the track's file selected. The core resolves the path. */
+  static showInFolder(id: TrackId): Promise<void> {
+    return TauriBridge.invoke<void>("show_in_folder", { id });
   }
 
   static onChanged(handler: (change: LibraryChanged) => void): Promise<() => void> {

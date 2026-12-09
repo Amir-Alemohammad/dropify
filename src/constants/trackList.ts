@@ -24,3 +24,12 @@ export const EMPTY_ICONS: Partial<Record<ViewRoute, IconName>> = {
 
 /** The interface is English (FR-006-18), so dates are too, whatever the OS locale. */
 export const ADDED_DATE_LOCALE = "en-GB";
+
+/** The search box in the view header. */
+export const SEARCH_INPUT_SELECTOR = 'input[type="search"]';
+/** A list row (role option) and the ⋯ button inside it. */
+export const ROW_SELECTOR = '[role="option"]';
+export const ROW_MORE_SELECTOR = ".more";
+/** Anything that marks an open modal dialog. */
+export const OPEN_MODAL_SELECTOR = '[aria-modal="true"]';
+export const MENU_ITEM_SELECTOR = '[role="menuitem"]';

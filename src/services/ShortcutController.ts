@@ -1,13 +1,19 @@
 import { VOLUME_STEP } from "../constants/player";
 import { SHORTCUT_BINDINGS } from "../constants/shortcuts";
-import type { ShortcutActionName, ShortcutBinding, ShortcutPlayer } from "../types/shortcuts";
+import type {
+  LibraryShortcuts,
+  ShortcutActionName,
+  ShortcutBinding,
+  ShortcutPlayer,
+} from "../types/shortcuts";
 import { FocusTarget } from "../utils/FocusTarget";
 import { clampVolume } from "../utils/clampVolume";
 
-/** Turns key presses into player actions. Shared with spec 006: extend the key map and `perform`. */
+/** Turns key presses into player and library-list actions. */
 export class ShortcutController {
   constructor(
     private readonly player: ShortcutPlayer,
+    private readonly library: LibraryShortcuts,
     private readonly bindings: readonly ShortcutBinding[] = SHORTCUT_BINDINGS,
   ) {}
 
@@ -30,7 +36,7 @@ export class ShortcutController {
       binding.ctrl === event.ctrlKey &&
       !event.altKey &&
       !event.metaKey &&
-      !event.shiftKey
+      (binding.shift ?? false) === event.shiftKey
     );
   }
 
@@ -53,6 +59,14 @@ export class ShortcutController {
         return this.changeVolume(VOLUME_STEP);
       case "volumeDown":
         return this.changeVolume(-VOLUME_STEP);
+      case "focusSearch":
+        return this.library.focusSearch();
+      case "playFocusedRow":
+        return this.library.playFocusedRow();
+      case "openRowMenu":
+        return this.library.openRowMenu();
+      case "dismiss":
+        return this.library.dismiss();
     }
   }
 

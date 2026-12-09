@@ -9,6 +9,13 @@ const player = {
   setVolume: vi.fn(),
 };
 
+const library = {
+  focusSearch: vi.fn(),
+  playFocusedRow: vi.fn(),
+  openRowMenu: vi.fn(),
+  dismiss: vi.fn(),
+};
+
 const press = (key: string, init: KeyboardEventInit = {}, target?: HTMLElement) => {
   const event = new KeyboardEvent("keydown", { key, ...init });
   if (target) {
@@ -23,7 +30,7 @@ describe("ShortcutController", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     player.volume.mockReturnValue(50);
-    controller = new ShortcutController(player);
+    controller = new ShortcutController(player, library);
   });
 
   it("Ctrl+Right is next and Ctrl+Left is previous", () => {
@@ -110,5 +117,51 @@ describe("ShortcutController", () => {
       false,
     );
     expect(player.next).not.toHaveBeenCalled();
+  });
+
+  describe("library shortcuts (FR-006-15)", () => {
+    it("Ctrl+F focuses search", () => {
+      expect(controller.handle(press("f", { ctrlKey: true }), false)).toBe(true);
+      expect(library.focusSearch).toHaveBeenCalledTimes(1);
+    });
+
+    it("Enter plays the focused row", () => {
+      expect(controller.handle(press("Enter"), false)).toBe(true);
+      expect(library.playFocusedRow).toHaveBeenCalledTimes(1);
+    });
+
+    it("lets a focused button keep Enter", () => {
+      const button = document.createElement("button");
+      expect(controller.handle(press("Enter", {}, button), false)).toBe(false);
+      expect(library.playFocusedRow).not.toHaveBeenCalled();
+    });
+
+    it("Shift+F10 and the context-menu key open the row menu", () => {
+      expect(controller.handle(press("F10", { shiftKey: true }), false)).toBe(true);
+      expect(controller.handle(press("ContextMenu"), false)).toBe(true);
+      expect(library.openRowMenu).toHaveBeenCalledTimes(2);
+    });
+
+    it("plain F10 does nothing", () => {
+      expect(controller.handle(press("F10"), false)).toBe(false);
+    });
+
+    it("Esc dismisses menus and the selection", () => {
+      expect(controller.handle(press("Escape"), false)).toBe(true);
+      expect(library.dismiss).toHaveBeenCalledTimes(1);
+    });
+
+    it("none fire while focus is in a text field", () => {
+      for (const init of [
+        ["f", { ctrlKey: true }],
+        ["Enter", {}],
+        ["Escape", {}],
+      ] as const) {
+        expect(controller.handle(press(init[0], init[1]), true)).toBe(false);
+      }
+      expect(library.focusSearch).not.toHaveBeenCalled();
+      expect(library.playFocusedRow).not.toHaveBeenCalled();
+      expect(library.dismiss).not.toHaveBeenCalled();
+    });
   });
 });

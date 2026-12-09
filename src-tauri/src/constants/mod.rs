@@ -3,6 +3,7 @@
 pub mod audio_output;
 pub mod db;
 pub mod events;
+pub mod file_manager;
 pub mod formats;
 pub mod junk_tags;
 pub mod limits;

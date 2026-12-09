@@ -6,20 +6,36 @@ import { makeTrack } from "../../services/library/__tests__/trackFixture";
 import type { Track } from "../../types/generated/Track";
 import { TrackRow } from "../TrackRow";
 
-function renderRow(track: Track, patch: { current?: boolean; playing?: boolean } = {}) {
+interface RowPatch {
+  current?: boolean;
+  playing?: boolean;
+  selected?: boolean;
+  tabbable?: boolean;
+}
+
+function renderRow(track: Track, patch: RowPatch = {}) {
   const onPlay = vi.fn();
   const onOpenArtist = vi.fn();
+  const onSelect = vi.fn();
+  const onOpenMenu = vi.fn();
+  const onFocusRow = vi.fn();
   render(
     <TrackRow
       track={track}
       index={0}
+      setSize={5}
       current={patch.current ?? false}
       playing={patch.playing ?? false}
+      selected={patch.selected ?? false}
+      tabbable={patch.tabbable ?? true}
       onPlay={onPlay}
       onOpenArtist={onOpenArtist}
+      onSelect={onSelect}
+      onOpenMenu={onOpenMenu}
+      onFocusRow={onFocusRow}
     />,
   );
-  return { onPlay, onOpenArtist };
+  return { onPlay, onOpenArtist, onSelect, onOpenMenu, onFocusRow };
 }
 
 describe("TrackRow", () => {
@@ -103,5 +119,97 @@ describe("TrackRow", () => {
     renderRow(makeTrack(7, { duration_ms: 185_000 }));
 
     expect(screen.getByText("3:05")).toBeTruthy();
+  });
+
+  describe("semantics and selection", () => {
+    const row = () => screen.getByRole("option");
+
+    it("is an option that reports its position and selection", () => {
+      renderRow(makeTrack(7), { selected: true });
+
+      expect(row().getAttribute("aria-selected")).toBe("true");
+      expect(row().getAttribute("aria-posinset")).toBe("1");
+      expect(row().getAttribute("aria-setsize")).toBe("5");
+    });
+
+    it("marks only the playing row with aria-current", () => {
+      renderRow(makeTrack(7), { current: true });
+
+      expect(row().getAttribute("aria-current")).toBe("true");
+    });
+
+    it("has no aria-current when it is not the loaded track", () => {
+      renderRow(makeTrack(7));
+
+      expect(row().hasAttribute("aria-current")).toBe(false);
+      expect(row().getAttribute("aria-selected")).toBe("false");
+    });
+
+    it("is tabbable only when it is the roving row", () => {
+      renderRow(makeTrack(7), { tabbable: false });
+
+      expect(row().getAttribute("tabindex")).toBe("-1");
+    });
+
+    it("selects and plays on a plain click", () => {
+      const { onSelect, onPlay } = renderRow(makeTrack(7));
+
+      fireEvent.click(row());
+
+      expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ id: 7 }), {
+        toggle: false,
+        range: false,
+      });
+      expect(onPlay).toHaveBeenCalledTimes(1);
+    });
+
+    it("only selects on Ctrl+click and Shift+click", () => {
+      const { onSelect, onPlay } = renderRow(makeTrack(7));
+
+      fireEvent.click(row(), { ctrlKey: true });
+      fireEvent.click(row(), { shiftKey: true });
+
+      expect(onSelect).toHaveBeenNthCalledWith(1, expect.anything(), {
+        toggle: true,
+        range: false,
+      });
+      expect(onSelect).toHaveBeenNthCalledWith(2, expect.anything(), {
+        toggle: false,
+        range: true,
+      });
+      expect(onPlay).not.toHaveBeenCalled();
+    });
+
+    it("opens the menu at the pointer on right-click", () => {
+      const { onOpenMenu } = renderRow(makeTrack(7));
+
+      fireEvent.contextMenu(row(), { clientX: 30, clientY: 40 });
+
+      expect(onOpenMenu).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 7 }),
+        expect.objectContaining({ x: 30, y: 40, opener: row() }),
+      );
+    });
+
+    it("opens the menu from the more button without playing", () => {
+      const { onOpenMenu, onPlay } = renderRow(makeTrack(7));
+      const more = screen.getByRole("button", { name: TRACK_ROW_LABELS.more });
+
+      fireEvent.click(more);
+
+      expect(onOpenMenu).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 7 }),
+        expect.objectContaining({ opener: more }),
+      );
+      expect(onPlay).not.toHaveBeenCalled();
+    });
+
+    it("reports focus so the roving row follows it", () => {
+      const { onFocusRow } = renderRow(makeTrack(7));
+
+      fireEvent.focus(row());
+
+      expect(onFocusRow).toHaveBeenCalledWith(7);
+    });
   });
 });

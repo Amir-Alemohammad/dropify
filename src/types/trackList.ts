@@ -1,6 +1,9 @@
-import type { ReactNode, RefObject } from "react";
+import type { ReactNode, RefCallback, RefObject } from "react";
 
 import type { Track } from "./generated/Track";
+import type { TrackId } from "./generated/TrackId";
+import type { MenuOrigin } from "./menu";
+import type { ClickModifiers } from "./selection";
 import type { ViewRoute } from "./view";
 
 export interface TrackActions {
@@ -8,10 +11,24 @@ export interface TrackActions {
   onOpenArtist: (artist: string) => void;
 }
 
-export interface TrackRowProps extends TrackActions {
+/** What a row reports besides playing: selection, its menu and focus (FR-006-6, FR-006-7). */
+export interface RowActions {
+  onSelect: (track: Track, modifiers: ClickModifiers) => void;
+  onOpenMenu: (track: Track, origin: MenuOrigin) => void;
+  onFocusRow: (id: TrackId) => void;
+}
+
+export interface TrackRowProps extends TrackActions, RowActions {
   track: Track;
   /** Zero-based position in the shown list. */
   index: number;
+  /** How many rows the list has, for screen readers. */
+  setSize: number;
+  selected: boolean;
+  /** The one row that Tab reaches (roving tabindex). */
+  tabbable: boolean;
+  /** Set on the roving row so a keyboard move can give it focus once it is drawn. */
+  focusRef?: RefCallback<HTMLDivElement>;
   /** This is the track the player has loaded. */
   current: boolean;
   playing: boolean;
@@ -26,6 +43,8 @@ export type RenderRow = (track: Track, index: number) => ReactNode;
 
 export interface VirtualRowsProps {
   tracks: readonly Track[];
+  /** Position of the row that keyboard focus moved to; it is scrolled into view. */
+  activeIndex: number;
   scrollRef: RefObject<HTMLDivElement | null>;
   renderRow: RenderRow;
 }

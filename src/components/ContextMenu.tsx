@@ -1,0 +1,79 @@
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+
+import { MenuPlacement } from "../services/library/MenuPlacement";
+import { MenuFocus } from "../services/library/MenuFocus";
+import type { ContextMenuProps, MenuPosition } from "../types/menu";
+
+/** A popup menu at a point: arrow keys move, Esc closes, focus goes back to the opener. */
+export function ContextMenu({ label, items, origin, onClose }: ContextMenuProps) {
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [position, setPosition] = useState<MenuPosition>({ left: origin.x, top: origin.y });
+  const { opener } = origin;
+
+  useLayoutEffect(() => {
+    const box = menuRef.current?.getBoundingClientRect();
+    if (box) {
+      const viewport = { width: window.innerWidth, height: window.innerHeight };
+      setPosition(MenuPlacement.clamp(origin.x, origin.y, box, viewport));
+    }
+  }, [origin.x, origin.y]);
+
+  useEffect(() => {
+    if (menuRef.current) {
+      MenuFocus.first(menuRef.current);
+    }
+    return () => opener?.focus();
+  }, [opener]);
+
+  useEffect(() => {
+    const closeOutside = (event: PointerEvent) => {
+      if (!menuRef.current?.contains(event.target as Node)) {
+        onClose();
+      }
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    return () => document.removeEventListener("pointerdown", closeOutside);
+  }, [onClose]);
+
+  function onKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+    if (event.key === "Escape" || event.key === "Tab") {
+      event.preventDefault();
+      onClose();
+    } else if (menuRef.current && MenuFocus.handle(menuRef.current, event.key)) {
+      event.preventDefault();
+    }
+  }
+
+  return createPortal(
+    <div
+      ref={menuRef}
+      className="context-menu"
+      role="menu"
+      aria-label={label}
+      style={position}
+      onKeyDown={onKeyDown}
+    >
+      {items.map((item) => (
+        <button
+          key={item.id}
+          type="button"
+          role="menuitem"
+          tabIndex={-1}
+          className={item.separatorBefore ? "menu-item has-separator" : "menu-item"}
+          aria-disabled={item.disabled || undefined}
+          title={item.tooltip}
+          onClick={() => {
+            if (!item.disabled) {
+              item.onSelect();
+              onClose();
+            }
+          }}
+        >
+          {item.label}
+        </button>
+      ))}
+    </div>,
+    document.body,
+  );
+}

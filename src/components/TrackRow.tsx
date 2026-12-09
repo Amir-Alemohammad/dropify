@@ -1,6 +1,8 @@
-import { memo } from "react";
+import { type MouseEvent, memo } from "react";
 
 import { TRACK_ROW_LABELS } from "../constants/labels";
+import { ClickModifierReader } from "../services/library/ClickModifierReader";
+import { MenuOrigins } from "../services/library/MenuOrigins";
 import type { TrackRowProps } from "../types/trackList";
 import { displayTitle } from "../utils/displayTitle";
 import { formatAddedDate } from "../utils/formatAddedDate";
@@ -15,17 +17,46 @@ import { TrackTitleCell } from "./TrackTitleCell";
 export const TrackRow = memo(function TrackRow({
   track,
   index,
+  setSize,
   current,
   playing,
+  selected,
+  tabbable,
+  focusRef,
   onPlay,
   onOpenArtist,
+  onSelect,
+  onOpenMenu,
+  onFocusRow,
 }: TrackRowProps) {
   const title = displayTitle(track);
+  const classes = ["row", "track", current ? "is-current" : "", selected ? "is-selected" : ""];
+
+  function onClick(event: MouseEvent<HTMLDivElement>) {
+    const modifiers = ClickModifierReader.from(event);
+    onSelect(track, modifiers);
+    if (!modifiers.toggle && !modifiers.range) {
+      onPlay(track);
+    }
+  }
+
   return (
     <div
-      className={current ? "row track is-current" : "row track"}
+      ref={focusRef}
+      className={classes.filter(Boolean).join(" ")}
+      role="option"
+      aria-selected={selected}
+      aria-current={current ? "true" : undefined}
+      aria-posinset={index + 1}
+      aria-setsize={setSize}
+      tabIndex={tabbable ? 0 : -1}
       data-track-id={track.id}
-      onClick={() => onPlay(track)}
+      onClick={onClick}
+      onFocus={() => onFocusRow(track.id)}
+      onContextMenu={(event) => {
+        event.preventDefault();
+        onOpenMenu(track, MenuOrigins.atPointer(event));
+      }}
     >
       <TrackIndexCell index={index} current={current} playing={playing} />
       <Cover coverPath={track.cover_path ?? undefined} label={track.artist || title} size="md" />
@@ -41,7 +72,13 @@ export const TrackRow = memo(function TrackRow({
           disabled
           title={TRACK_ROW_LABELS.arrivesWithPlaylists}
         />
-        <IconButton icon="more" label={TRACK_ROW_LABELS.more} className="more" />
+        <IconButton
+          icon="more"
+          label={TRACK_ROW_LABELS.more}
+          className="more"
+          aria-haspopup="menu"
+          onClick={(event) => onOpenMenu(track, MenuOrigins.belowButton(event.currentTarget))}
+        />
       </span>
     </div>
   );

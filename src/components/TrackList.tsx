@@ -1,10 +1,14 @@
-import { useCallback, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 
 import { TRACK_LIST_LABELS } from "../constants/labels";
 import { VIRTUALIZE_ABOVE } from "../constants/views";
+import { useRowNavigation } from "../hooks/useRowNavigation";
+import { useTrackMenu } from "../hooks/useTrackMenu";
 import { usePlayerStore } from "../state/usePlayerStore";
-import type { RenderRow, TrackListProps } from "../types/trackList";
+import { useSelectionStore } from "../state/useSelectionStore";
+import type { RenderRow, RowActions, TrackListProps } from "../types/trackList";
 import { TrackListHead } from "./TrackListHead";
+import { TrackMenuHost } from "./TrackMenuHost";
 import { TrackRow } from "./TrackRow";
 import { VirtualRows } from "./VirtualRows";
 
@@ -14,6 +18,20 @@ export function TrackList({ tracks, onPlay, onOpenArtist }: TrackListProps) {
   // Only these two fields: the position event arrives about 4 times a second and must not redraw the list.
   const currentId = usePlayerStore((state) => state.player.current);
   const playing = usePlayerStore((state) => state.player.playing);
+  const selection = useSelectionStore((state) => state.selection);
+
+  const order = useMemo(() => tracks.map((track) => track.id), [tracks]);
+  const navigation = useRowNavigation(order);
+  const { menu, openMenu, closeMenu } = useTrackMenu(order);
+
+  // A selection never outlives its rows or its view.
+  useEffect(() => useSelectionStore.getState().keepOnly(order), [order]);
+  useEffect(() => () => useSelectionStore.getState().clear(), []);
+
+  const select = useCallback<RowActions["onSelect"]>(
+    (track, modifiers) => useSelectionStore.getState().apply(order, track.id, modifiers),
+    [order],
+  );
 
   const renderRow: RenderRow = useCallback(
     (track, index) => (
@@ -21,23 +39,56 @@ export function TrackList({ tracks, onPlay, onOpenArtist }: TrackListProps) {
         key={track.id}
         track={track}
         index={index}
+        setSize={tracks.length}
         current={track.id === currentId}
         playing={playing && track.id === currentId}
+        selected={selection.has(track.id)}
+        tabbable={track.id === navigation.tabbableId}
+        focusRef={track.id === navigation.tabbableId ? navigation.focusRef : undefined}
         onPlay={onPlay}
         onOpenArtist={onOpenArtist}
+        onSelect={select}
+        onOpenMenu={openMenu}
+        onFocusRow={navigation.onFocusRow}
       />
     ),
-    [currentId, playing, onPlay, onOpenArtist],
+    [
+      tracks.length,
+      currentId,
+      playing,
+      selection,
+      navigation.tabbableId,
+      navigation.focusRef,
+      navigation.onFocusRow,
+      select,
+      onPlay,
+      onOpenArtist,
+      openMenu,
+    ],
   );
 
   return (
-    <div className="list-wrap" ref={scrollRef} role="region" aria-label={TRACK_LIST_LABELS.list}>
+    <div className="list-wrap" ref={scrollRef}>
       <TrackListHead />
-      {tracks.length > VIRTUALIZE_ABOVE ? (
-        <VirtualRows tracks={tracks} scrollRef={scrollRef} renderRow={renderRow} />
-      ) : (
-        tracks.map(renderRow)
-      )}
+      <div
+        className="rows"
+        role="listbox"
+        aria-multiselectable="true"
+        aria-label={TRACK_LIST_LABELS.list}
+        onKeyDown={navigation.onKeyDown}
+      >
+        {tracks.length > VIRTUALIZE_ABOVE ? (
+          <VirtualRows
+            tracks={tracks}
+            activeIndex={navigation.activeIndex}
+            scrollRef={scrollRef}
+            renderRow={renderRow}
+          />
+        ) : (
+          tracks.map(renderRow)
+        )}
+      </div>
+      <TrackMenuHost menu={menu} onClose={closeMenu} />
     </div>
   );
 }

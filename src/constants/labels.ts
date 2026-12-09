@@ -152,3 +152,49 @@ export const EMPTY_LABELS = {
 
 /** Shown as the label of a play context made from a search. */
 export const SEARCH_CONTEXT_LABEL = (query: string) => `Search “${query}”`;
+
+export const CONTEXT_MENU_LABELS = {
+  menu: "Track actions",
+  playNext: "Play next",
+  addToQueue: "Add to queue",
+  editTags: "Edit title & artist",
+  addToPlaylist: "Add to playlist",
+  showInFolder: "Show in folder",
+  properties: "Properties",
+} as const;
+
+export const TRACK_PROPERTIES_LABELS = {
+  heading: "Properties",
+  close: "Close",
+  path: "Path",
+  size: "Size",
+  bitrate: "Bitrate",
+  format: "Format",
+  fileName: "File name",
+  tagTitle: "Title in the file",
+  tagArtist: "Artist in the file",
+  guessedTitle: "Title guessed from the file name",
+  guessedArtist: "Artist guessed from the file name",
+  overrideTitle: "Title you set",
+  overrideArtist: "Artist you set",
+  titleSource: "Title comes from",
+  artistSource: "Artist comes from",
+  none: "None",
+  unknown: "Unknown",
+  bitrateValue: (kbps: number) => `${kbps} kbps`,
+} as const;
+
+export const NAME_SOURCE_LABELS = {
+  Override: "Your edit",
+  Tags: "The file's tags",
+  Guess: "A guess from the file name",
+  FileName: "The file name",
+} as const;
+
+export const AUDIO_FORMAT_LABELS = {
+  Mp3: "MP3",
+  M4a: "M4A",
+  Flac: "FLAC",
+  OggVorbis: "Ogg Vorbis",
+  Wav: "WAV",
+} as const;

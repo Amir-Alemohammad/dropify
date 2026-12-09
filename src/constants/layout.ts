@@ -25,3 +25,6 @@ export const QUEUE_OVERLAY_QUERY = "(max-width: 1100px)";
 
 /** The parts of the page the overlay drawer covers; they stop taking focus while it is open. */
 export const OVERLAY_BACKGROUND_SELECTOR = ".side, .main";
+
+/** Gap in px a popup menu keeps from the window edge. */
+export const MENU_VIEWPORT_MARGIN = 8;

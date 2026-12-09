@@ -15,3 +15,14 @@ export interface TagFields {
   title: string;
   artist: string;
 }
+
+export interface TrackPropertiesDialogProps {
+  trackId: TrackId;
+  onClose: () => void;
+}
+
+/** One label and value of the Properties list. */
+export interface PropertyRow {
+  label: string;
+  value: string;
+}
