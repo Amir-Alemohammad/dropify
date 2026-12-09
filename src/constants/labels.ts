@@ -182,7 +182,7 @@ export const TRACK_PROPERTIES_LABELS = {
   overrideArtist: "Artist you set",
   titleSource: "Title comes from",
   artistSource: "Artist comes from",
-  none: "None",
+  missing: "—",
   unknown: "Unknown",
   bitrateValue: (kbps: number) => `${kbps} kbps`,
 } as const;

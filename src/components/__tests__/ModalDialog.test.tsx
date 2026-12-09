@@ -27,6 +27,21 @@ describe("ModalDialog", () => {
     expect(dialog.classList.contains("dialog")).toBe(true);
   });
 
+  it("renders into a portal on document.body, so no page stacking context can cover it", () => {
+    const { container } = render(
+      <div className="list-wrap">
+        <ModalDialog labelledBy="p" onEscape={vi.fn()}>
+          <h2 id="p">Portal</h2>
+        </ModalDialog>
+      </div>,
+    );
+
+    const backdrop = screen.getByRole("dialog", { name: "Portal" }).parentElement;
+    expect(backdrop?.classList.contains("dialog-backdrop")).toBe(true);
+    expect(backdrop?.parentElement).toBe(document.body);
+    expect(container.querySelector(".dialog-backdrop")).toBeNull();
+  });
+
   it("moves focus inside", () => {
     open();
 

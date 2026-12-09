@@ -123,7 +123,7 @@
     position: fixed;
     inset-block: 0 var(--player-h);
     inset-inline-end: 0;
-    z-index: 20;
+    z-index: var(--z-overlay);
     box-shadow: var(--shadow);
   }
 }

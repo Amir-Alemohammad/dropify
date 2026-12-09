@@ -33,7 +33,7 @@ export function TrackPropertiesDialog({ trackId, onClose }: TrackPropertiesDialo
   }, [trackId]);
 
   return (
-    <ModalDialog labelledBy="track-properties-heading" onEscape={onClose}>
+    <ModalDialog labelledBy="track-properties-heading" onEscape={onClose} wide>
       <h2 id="track-properties-heading" className="dialog-heading">
         {LABELS.heading}
       </h2>

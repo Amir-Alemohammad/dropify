@@ -78,7 +78,7 @@
   inset-inline-start: 50%;
   inset-block-end: calc(var(--player-h) + 16px);
   transform: translateX(-50%);
-  z-index: 30;
+  z-index: var(--z-toast);
   padding: 10px 16px;
   border: 1px solid var(--line);
   border-radius: 10px;

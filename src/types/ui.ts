@@ -55,5 +55,7 @@ export interface ModalDialogProps {
   /** Id of the heading that names the dialog. */
   labelledBy: string;
   onEscape: () => void;
+  /** A wider box, for long read-only values such as a file path. */
+  wide?: boolean;
   children: ReactNode;
 }

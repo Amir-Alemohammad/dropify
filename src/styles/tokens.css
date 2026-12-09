@@ -25,6 +25,13 @@
   --queue-w: 300px;
   --player-h: 84px;
 
+  /* Stacking layers, lowest first. A modal dialog sits above all of them. */
+  --z-sticky: 2;
+  --z-overlay: 20;
+  --z-toast: 30;
+  --z-menu: 50;
+  --z-modal: 100;
+
   color-scheme: light;
 }
 

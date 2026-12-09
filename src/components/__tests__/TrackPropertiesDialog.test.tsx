@@ -42,6 +42,7 @@ describe("TrackPropertiesDialog", () => {
     await open();
 
     expect(screen.getByRole("dialog").getAttribute("aria-modal")).toBe("true");
+    expect(screen.getByRole("dialog").classList.contains("dialog-wide")).toBe(true);
     expect(TagService.details).toHaveBeenCalledWith(5);
   });
 
@@ -57,7 +58,8 @@ describe("TrackPropertiesDialog", () => {
   it("shows the tag, guessed and edited values, and where the shown names come from", async () => {
     await open();
 
-    expect(valueOf(LABELS.tagTitle)).toBe(LABELS.none);
+    expect(valueOf(LABELS.tagTitle)).toBe("—");
+    expect(valueOf(LABELS.overrideArtist)).toBe(LABELS.missing);
     expect(valueOf(LABELS.tagArtist)).toBe("Example");
     expect(valueOf(LABELS.guessedTitle)).toBe("Example");
     expect(valueOf(LABELS.titleSource)).toBe("A guess from the file name");

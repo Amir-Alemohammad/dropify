@@ -33,6 +33,6 @@ export class PropertyRows {
   }
 
   private static optional(text: string | null): string {
-    return text ? text : LABELS.none;
+    return text ? text : LABELS.missing;
   }
 }
