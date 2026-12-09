@@ -1,19 +1,18 @@
-import { DEFAULT_SORT, SORT_KEYS } from "../constants/sort";
+import { SORT_KEYS } from "../constants/sort";
 import { SORT_LABELS, VIEW_HEADER_LABELS } from "../constants/labels";
-import { useUiStore } from "../state/useUiStore";
+import { useViewSort } from "../hooks/useViewSort";
 import type { SortKey, ViewRoute } from "../types/view";
 
 /** Picks how the open view is ordered; the choice is kept per view. */
 export function SortSelect({ route }: { route: ViewRoute }) {
-  const sort = useUiStore((state) => state.sorts[route] ?? DEFAULT_SORT);
-  const setSort = useUiStore((state) => state.setSort);
+  const { sort, setSort } = useViewSort(route);
 
   return (
     <select
       className="sort"
       aria-label={VIEW_HEADER_LABELS.sort}
       value={sort}
-      onChange={(event) => setSort(route, event.target.value as SortKey)}
+      onChange={(event) => setSort(event.target.value as SortKey)}
     >
       {SORT_KEYS.map((key) => (
         <option key={key} value={key}>

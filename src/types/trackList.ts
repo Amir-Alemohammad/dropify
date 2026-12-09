@@ -4,7 +4,7 @@ import type { Track } from "./generated/Track";
 import type { TrackId } from "./generated/TrackId";
 import type { MenuOrigin } from "./menu";
 import type { ClickModifiers } from "./selection";
-import type { ViewRoute } from "./view";
+import type { SortKey, ViewRoute } from "./view";
 
 export interface TrackActions {
   onPlay: (track: Track) => void;
@@ -77,4 +77,19 @@ export interface ViewHeaderProps {
 export interface EmptyStateProps {
   route: ViewRoute;
   query: string;
+}
+
+/** A column header that sorts the list when it is chosen. */
+export interface HeadColumn {
+  sort: SortKey;
+  label: string;
+  /** The `aria-sort` value while this column is the active sort. */
+  ariaSort: "ascending" | "descending";
+  className?: string;
+}
+
+export interface SortHeaderProps {
+  column: HeadColumn;
+  active: boolean;
+  onSort: (sort: SortKey) => void;
 }

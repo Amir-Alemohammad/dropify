@@ -50,6 +50,22 @@
   text-transform: uppercase;
 }
 
+.th-sort {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+
+.th-sort:hover,
+.th-sort.is-active {
+  color: var(--fg);
+}
+
 .row.track {
   cursor: pointer;
 }
