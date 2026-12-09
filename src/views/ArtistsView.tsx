@@ -1,9 +1,10 @@
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 
 import { Cover } from "../components/Cover";
 import { EmptyState } from "../components/EmptyState";
 import { BidiText } from "../components/BidiText";
 import { VIEW_HEADER_LABELS } from "../constants/labels";
+import { useScrollMemory } from "../hooks/useScrollMemory";
 import { useLibraryTracks } from "../hooks/useLibraryTracks";
 import { ViewHeader } from "../layout/ViewHeader";
 import { ArtistGrouper } from "../services/library/ArtistGrouper";
@@ -13,6 +14,8 @@ import { useUiStore } from "../state/useUiStore";
 /** Every artist as a card; clicking one opens that artist's tracks (FR-006-11). */
 export function ArtistsView() {
   const library = useLibraryTracks();
+  const listRef = useRef<HTMLDivElement>(null);
+  useScrollMemory(listRef, "artists");
   const query = useUiStore((state) => state.query);
   const openArtist = useUiStore((state) => state.openArtist);
 
@@ -33,7 +36,7 @@ export function ArtistsView() {
       {artists.length === 0 ? (
         <EmptyState route="artists" query={query} />
       ) : (
-        <div className="list-wrap">
+        <div className="list-wrap" ref={listRef}>
           <div className="artists">
             {artists.map((artist) => (
               <button

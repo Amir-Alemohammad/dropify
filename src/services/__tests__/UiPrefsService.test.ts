@@ -55,7 +55,14 @@ function setup(stored: UiPrefs = EMPTY) {
 
 describe("UiPrefsService", () => {
   beforeEach(() => {
-    useUiStore.setState({ view: "all", artist: null, query: "", sorts: {}, scrolls: {} });
+    useUiStore.setState({
+      view: "all",
+      artist: null,
+      query: "",
+      sorts: {},
+      scrolls: {},
+      prefsLoaded: false,
+    });
   });
 
   it("restores the last view, the sort and the scroll per view", async () => {
@@ -86,6 +93,23 @@ describe("UiPrefsService", () => {
     expect(state.view).toBe("all");
     expect(state.sorts).toEqual({ liked: "artist" });
     expect(state.scrolls).toEqual({ all: 7 });
+  });
+
+  it("raises prefsLoaded after restoring, and also when loading fails", async () => {
+    await setup().service.start();
+    expect(useUiStore.getState().prefsLoaded).toBe(true);
+
+    useUiStore.setState({ prefsLoaded: false });
+    const failing = setup();
+    failing.storage.loadFailure = new Error("offline");
+    await failing.service.start();
+    expect(useUiStore.getState().prefsLoaded).toBe(true);
+  });
+
+  it("opens the Artists grid for a stored Artist view", async () => {
+    await setup({ ...EMPTY, last_view: "artist" }).service.start();
+
+    expect(useUiStore.getState().view).toBe("artists");
   });
 
   it("starts on the default view when nothing was saved", async () => {

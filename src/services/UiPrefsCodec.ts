@@ -8,7 +8,7 @@ import type { SortKey, ViewRoute } from "../types/view";
 export class UiPrefsCodec {
   static decode(stored: UiPrefs): RememberedUi {
     return {
-      view: this.isRoute(stored.last_view) ? stored.last_view : DEFAULT_VIEW,
+      view: this.decodeView(stored.last_view),
       sorts: this.pick(stored.sort_by_view, (value): value is SortKey =>
         (SORT_KEYS as readonly unknown[]).includes(value),
       ),
@@ -23,6 +23,14 @@ export class UiPrefsCodec {
       sort_by_view: { ...remembered.sorts } as Record<string, string>,
       scroll_by_view: { ...remembered.scrolls } as Record<string, number>,
     };
+  }
+
+  /** A stored Artist view has no artist to show, so it opens the Artists grid like `encode` writes. */
+  private static decodeView(stored: string): ViewRoute {
+    if (stored === "artist") {
+      return "artists";
+    }
+    return this.isRoute(stored) ? stored : DEFAULT_VIEW;
   }
 
   private static isRoute(value: string): value is ViewRoute {

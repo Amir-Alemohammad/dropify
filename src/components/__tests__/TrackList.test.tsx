@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../services/PlayerService", () => ({
@@ -14,6 +14,7 @@ import { IDLE_PLAYER_STATE } from "../../constants/player";
 import { CONTEXT_MENU_LABELS, TRACK_ROW_LABELS } from "../../constants/labels";
 import { LibraryService } from "../../services/LibraryService";
 import { RowShortcuts } from "../../services/library/RowShortcuts";
+import { useLibraryStore } from "../../state/useLibraryStore";
 import { useUiStore } from "../../state/useUiStore";
 import { Selection } from "../../services/library/Selection";
 import { TagService } from "../../services/TagService";
@@ -35,6 +36,8 @@ function restoreListSize() {
   Reflect.deleteProperty(HTMLElement.prototype, "clientWidth");
   Reflect.deleteProperty(HTMLElement.prototype, "clientHeight");
 }
+
+const LOADED_FOLDER = { path: "/music" } as never;
 
 const tracksOf = (count: number) => Array.from({ length: count }, (_, i) => makeTrack(i + 1));
 
@@ -335,7 +338,8 @@ describe("TrackList", () => {
 
     beforeEach(() => {
       vi.useFakeTimers();
-      useUiStore.setState({ view: "all", artist: null, scrolls: {} });
+      useUiStore.setState({ view: "all", artist: null, scrolls: {}, prefsLoaded: true });
+      useLibraryStore.setState({ folder: LOADED_FOLDER });
     });
     afterEach(() => vi.useRealTimers());
 
@@ -396,6 +400,62 @@ describe("TrackList", () => {
       unmount();
 
       expect(useUiStore.getState().scrolls.all).toBe(180);
+    });
+
+    describe("waiting for the saved preferences and the library", () => {
+      it("restores when the preferences arrive after the list is drawn (saved view all)", () => {
+        useUiStore.setState({ prefsLoaded: false });
+        renderList(50);
+        expect(wrap().scrollTop).toBe(0);
+
+        act(() => useUiStore.setState({ scrolls: { all: 420 }, prefsLoaded: true }));
+
+        expect(wrap().scrollTop).toBe(420);
+      });
+
+      it("restores when the library arrives after the preferences", () => {
+        useUiStore.setState({ scrolls: { all: 420 } });
+        useLibraryStore.setState({ folder: null });
+        renderList(50);
+        expect(wrap().scrollTop).toBe(0);
+
+        act(() => useLibraryStore.setState({ folder: LOADED_FOLDER }));
+
+        expect(wrap().scrollTop).toBe(420);
+      });
+
+      it("restores only once: a later library change does not scroll again", () => {
+        useUiStore.setState({ scrolls: { all: 420 } });
+        renderList(50);
+        wrap().scrollTop = 90;
+        fireEvent.scroll(wrap());
+
+        act(() => useLibraryStore.setState({ folder: { path: "/music" } as never }));
+
+        expect(wrap().scrollTop).toBe(90);
+      });
+
+      it("does not override a scroll the user made before the restore", () => {
+        useUiStore.setState({ prefsLoaded: false });
+        renderList(50);
+        wrap().scrollTop = 60;
+        fireEvent.scroll(wrap());
+
+        act(() => useUiStore.setState({ scrolls: { all: 420 }, prefsLoaded: true }));
+
+        expect(wrap().scrollTop).toBe(60);
+      });
+
+      it("does not remember the position a search clamps the list to", () => {
+        renderList(50);
+        useUiStore.setState({ query: "zzz" });
+        wrap().scrollTop = 5;
+        fireEvent.scroll(wrap());
+        vi.advanceTimersByTime(SCROLL_SETTLE_MS);
+        useUiStore.setState({ query: "" });
+
+        expect(useUiStore.getState().scrolls.all).toBeUndefined();
+      });
     });
   });
 });

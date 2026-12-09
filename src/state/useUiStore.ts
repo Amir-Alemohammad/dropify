@@ -26,6 +26,8 @@ export const useUiStore = create<UiState>((set) => {
     openArtist: (artist) => set({ view: "artist", artist, query: "" }),
     setQuery: (query) => set({ query }),
     setSort: (view, sort) => set((state) => ({ sorts: { ...state.sorts, [view]: sort } })),
+    prefsLoaded: false,
+    markPrefsLoaded: () => set({ prefsLoaded: true }),
     scrolls: {},
     setScroll: (view, top) =>
       set((state) =>

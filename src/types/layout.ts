@@ -22,6 +22,9 @@ export interface UiState {
   setQuery: (query: string) => void;
   setSort: (view: ViewRoute, sort: SortKey) => void;
   /** How far each list was scrolled, in px; a view with no entry starts at the top. */
+  /** True once the saved view, sorts and scroll positions have been applied (or could not be read). */
+  prefsLoaded: boolean;
+  markPrefsLoaded: () => void;
   scrolls: Partial<Record<ViewRoute, number>>;
   setScroll: (view: ViewRoute, top: number) => void;
   /** The visible toast, or null. */

@@ -27,6 +27,9 @@ export class UiPrefsService {
     } catch (failure) {
       console.error("Saved view settings could not be loaded.", failure);
       return () => {};
+    } finally {
+      // Lists wait for this before restoring their scroll, so it must be raised on failure too.
+      useUiStore.getState().markPrefsLoaded();
     }
     return this.follow();
   }
