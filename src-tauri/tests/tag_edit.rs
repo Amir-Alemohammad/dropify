@@ -546,3 +546,50 @@ fn a_rescan_asked_for_during_a_file_write_waits_for_it_and_keeps_the_edit() {
         serde_json::from_value(h.sink.payloads(LIBRARY_CHANGED).last().unwrap().clone()).unwrap();
     assert_eq!(last.changed, vec![saved]);
 }
+
+/// The `args` object the UI's `TagService.save` sends, exactly as the Vitest flow test
+/// (src/components/__tests__/TagEditFlow.test.tsx) records it at `invoke`.
+fn ui_save_args(track_id: TrackId, write_to_file: bool) -> Value {
+    let shown = |text: &str| write_to_file.then(|| text.to_owned());
+    serde_json::json!({
+        "edit": {
+            "track_id": track_id.0,
+            "title": "New title",
+            "artist": "New artist",
+            "write_to_file": write_to_file,
+            "file_title": shown("New title"),
+            "file_artist": shown("New artist"),
+        }
+    })
+}
+
+#[test]
+fn the_ui_save_payload_deserializes_under_the_edit_argument_and_is_stored() {
+    let h = Harness::new();
+    let track = h.scanned_track();
+    // `save_tag_edit(edit: TagEdit)` with rename_all = "snake_case" reads the `edit` key.
+    let edit: TagEdit = serde_json::from_value(ui_save_args(track.id, false)["edit"].clone())
+        .expect("the UI payload must deserialize into TagEdit");
+
+    h.service.save_tag_edit(edit).unwrap();
+
+    let details = h.service.track_details(track.id).unwrap();
+    assert_eq!(details.override_title.as_deref(), Some("New title"));
+    assert_eq!(details.override_artist.as_deref(), Some("New artist"));
+}
+
+#[test]
+fn the_ui_save_payload_with_the_file_box_ticked_writes_the_file() {
+    let h = Harness::new();
+    let (track, path) = h.scanned_copy("tone-cbr.mp3");
+    let edit: TagEdit =
+        serde_json::from_value(ui_save_args(track.id, true)["edit"].clone()).unwrap();
+
+    h.service.save_tag_edit(edit).unwrap();
+
+    let tagged = lofty::read_from_path(&path).unwrap();
+    let tag = tagged.primary_tag().unwrap();
+    assert_eq!(tag.title().as_deref(), Some("New title"));
+    assert_eq!(tag.artist().as_deref(), Some("New artist"));
+    assert!(h.written_at(track.id).is_some());
+}
