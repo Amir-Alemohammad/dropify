@@ -21,3 +21,6 @@ export const EMPTY_ICONS: Partial<Record<ViewRoute, IconName>> = {
   liked: "heart",
   needsTags: "tag",
 };
+
+/** The interface is English (FR-006-18), so dates are too, whatever the OS locale. */
+export const ADDED_DATE_LOCALE = "en-GB";

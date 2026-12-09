@@ -76,7 +76,7 @@ describe("AppShell layout", () => {
 
     for (const label of ["All tracks", "Recently added", "Artists", "Liked", "Needs tags"]) {
       // Each item also shows its count after the label.
-      expect(screen.getByRole("button", { name: new RegExp(`^${label}`) })).toBeTruthy();
+      expect(screen.getByRole("button", { name: new RegExp(`^${label}\\s*\\d`) })).toBeTruthy();
     }
     expect(screen.getByText("Playlists")).toBeTruthy();
   });

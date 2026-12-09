@@ -8,10 +8,6 @@ export class LibrarySelectors {
     return state.order.flatMap((id) => state.tracksById[id] ?? []);
   }
 
-  static needsTagsCount(state: Pick<LibraryData, "tracksById">): number {
-    return Object.values(state.tracksById).filter((track) => track.needs_tags).length;
-  }
-
   /** Distinct, non-blank artists, sorted, for the editor's suggestions. */
   static artistNames(state: Pick<LibraryData, "tracksById">): string[] {
     const names = Object.values(state.tracksById).flatMap((track) =>

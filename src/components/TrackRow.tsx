@@ -2,6 +2,7 @@ import { memo } from "react";
 
 import { TRACK_ROW_LABELS } from "../constants/labels";
 import type { TrackRowProps } from "../types/trackList";
+import { displayTitle } from "../utils/displayTitle";
 import { formatAddedDate } from "../utils/formatAddedDate";
 import { formatClock } from "../utils/formatClock";
 import { Cover } from "./Cover";
@@ -19,7 +20,7 @@ export const TrackRow = memo(function TrackRow({
   onPlay,
   onOpenArtist,
 }: TrackRowProps) {
-  const title = track.title ?? track.file_name;
+  const title = displayTitle(track);
   return (
     <div
       className={current ? "row track is-current" : "row track"}
