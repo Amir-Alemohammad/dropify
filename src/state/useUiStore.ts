@@ -29,8 +29,20 @@ export const useUiStore = create<UiState>((set) => {
     showView: (view) => set({ view, artist: null, playlistId: null, query: "", revealId: null }),
     openArtist: (artist) =>
       set({ view: "artist", artist, playlistId: null, query: "", revealId: null }),
+    // The scroll offset of one playlist means nothing in another, so it is dropped on every open.
     openPlaylist: (id) =>
-      set({ view: "playlist", playlistId: id, artist: null, query: "", revealId: null }),
+      set((state) => {
+        const scrolls = { ...state.scrolls };
+        delete scrolls.playlist;
+        return {
+          view: "playlist",
+          playlistId: id,
+          artist: null,
+          query: "",
+          revealId: null,
+          scrolls,
+        };
+      }),
     setQuery: (query) => set({ query }),
     setSort: (view, sort) => set((state) => ({ sorts: { ...state.sorts, [view]: sort } })),
     prefsLoaded: false,

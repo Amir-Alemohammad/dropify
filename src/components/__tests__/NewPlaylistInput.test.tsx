@@ -94,6 +94,14 @@ describe("NewPlaylistInput", () => {
     expect(reachedPage).not.toHaveBeenCalled();
   });
 
+  it("has a Cancel button for the mouse", () => {
+    const { onCancel } = open();
+
+    fireEvent.click(screen.getByRole("button", { name: PLAYLIST_LABELS.cancel }));
+
+    expect(onCancel).toHaveBeenCalled();
+  });
+
   it("shows the core's refusal inline and stays open", async () => {
     bridge.invoke.mockRejectedValue({
       code: "invalid_name",

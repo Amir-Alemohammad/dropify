@@ -57,6 +57,9 @@ export function NewPlaylistInput({ onCreated, onCancel }: NewPlaylistInputProps)
         <button type="button" disabled={!valid || busy} onClick={() => void create()}>
           {PLAYLIST_LABELS.create}
         </button>
+        <button type="button" onClick={onCancel}>
+          {PLAYLIST_LABELS.cancel}
+        </button>
       </div>
       {error && (
         <p className="new-playlist__error" role="alert">

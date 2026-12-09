@@ -170,4 +170,36 @@ describe("ContextMenu", () => {
     expect(screen.queryAllByRole("menuitem")).toHaveLength(0);
     expect(onClose).not.toHaveBeenCalled();
   });
+
+  it("leaves Home, End and the vertical arrows to a field inside its children", () => {
+    render(
+      <ContextMenu label="Ask" origin={{ x: 0, y: 0, opener: null }} onClose={vi.fn()}>
+        <input aria-label="Field" />
+      </ContextMenu>,
+    );
+    const field = screen.getByRole("textbox", { name: "Field" });
+
+    for (const key of ["Home", "End", "ArrowUp", "ArrowDown"]) {
+      expect(fireEvent.keyDown(field, { key })).toBe(true);
+    }
+  });
+
+  it("stays open when its own list scrolls, but closes when something else does", () => {
+    const { menu, onClose } = open(items());
+
+    fireEvent.scroll(menu);
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.scroll(document.body);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("scrolls the item it moves focus to into view", () => {
+    const { menu } = open(items());
+    const beta = screen.getByRole("menuitem", { name: "Beta" });
+    beta.scrollIntoView = vi.fn();
+
+    fireEvent.keyDown(menu, { key: "ArrowDown" });
+
+    expect(beta.scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
+  });
 });

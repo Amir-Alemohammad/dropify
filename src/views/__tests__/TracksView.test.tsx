@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../services/PlayerService", () => ({
@@ -9,6 +9,7 @@ vi.mock("../../services/PlayerService", () => ({
   },
 }));
 
+import { PLAIN_CLICK } from "../../constants/selection";
 import { EMPTY_LABELS, VIEW_LABELS } from "../../constants/labels";
 import { IDLE_PLAYER_STATE } from "../../constants/player";
 import { makeTrack } from "../../services/library/__tests__/trackFixture";
@@ -200,5 +201,22 @@ describe("TracksView", () => {
     render(<TracksView view="playlist" />);
 
     expect(useUiStore.getState().view).toBe("all");
+  });
+
+  it("clears the selection when another playlist is opened", () => {
+    usePlaylistStore.setState({
+      playlists: [
+        { id: 4, name: "A", track_ids: [1, 2], position: 0 },
+        { id: 5, name: "B", track_ids: [1, 3], position: 1 },
+      ],
+    });
+    useUiStore.setState({ view: "playlist", playlistId: 4 });
+    render(<TracksView view="playlist" />);
+    useSelectionStore.getState().apply([1, 2], 1, PLAIN_CLICK);
+    expect(useSelectionStore.getState().selection.has(1)).toBe(true);
+
+    act(() => useUiStore.getState().openPlaylist(5));
+
+    expect(useSelectionStore.getState().selection.has(1)).toBe(false);
   });
 });

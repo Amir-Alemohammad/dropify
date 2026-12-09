@@ -23,6 +23,7 @@ export function TracksView({ view }: TracksViewProps) {
   const openArtist = useUiStore((state) => state.openArtist);
   const tracks = useVisibleTracks(view);
   const playlist = useOpenPlaylist();
+  const playlistId = useUiStore((state) => state.playlistId);
 
   // Built from the list the owner sees, so a later sort or search cannot change what plays.
   const context = useMemo(
@@ -35,7 +36,7 @@ export function TracksView({ view }: TracksViewProps) {
   );
 
   // A selection belongs to the view it was made in.
-  useEffect(() => useSelectionStore.getState().clear(), [view, artist]);
+  useEffect(() => useSelectionStore.getState().clear(), [view, artist, playlistId]);
 
   const viewTitle = view === "artist" ? (artist ?? undefined) : playlist?.name;
   // A playlist that is gone (deleted elsewhere) leaves nothing to show.

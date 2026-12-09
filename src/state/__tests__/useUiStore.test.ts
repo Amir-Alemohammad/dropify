@@ -96,3 +96,16 @@ describe("useUiStore scroll positions", () => {
     expect(before).toEqual({ all: 120 });
   });
 });
+
+describe("useUiStore openPlaylist", () => {
+  it("drops the playlist scroll offset, so another playlist starts at the top", async () => {
+    const store = await startStore(false);
+    store.getState().setScroll("playlist", 300);
+    store.getState().setScroll("all", 50);
+
+    store.getState().openPlaylist(2);
+
+    expect(store.getState().scrolls).toEqual({ all: 50 });
+    expect(store.getState().playlistId).toBe(2);
+  });
+});

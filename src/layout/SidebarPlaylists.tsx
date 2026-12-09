@@ -53,7 +53,12 @@ export function SidebarPlaylists() {
       <ul className="nav pl-list" ref={listRef as RefObject<HTMLUListElement>}>
         {playlists.map((playlist, index) => (
           <li key={playlist.id} className="pl-row" {...rowProps(index)}>
-            <span className="pl-row__grip" aria-hidden="true" {...handleProps(index)}>
+            <span
+              className="pl-row__grip"
+              aria-hidden="true"
+              title={PLAYLIST_LABELS.grip}
+              {...handleProps(index)}
+            >
               ⠿
             </span>
             <button

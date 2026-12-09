@@ -32,13 +32,19 @@ export function ContextMenu({ label, items = [], children, origin, onClose }: Co
         onClose();
       }
     };
+    // Scrolling inside the menu (a long list) must not close it.
+    const closeOnOuterScroll = (event: Event) => {
+      if (!menuRef.current?.contains(event.target as Node)) {
+        onClose();
+      }
+    };
     // The menu is fixed to the window, so it would drift from its row when anything scrolls or resizes.
     document.addEventListener("pointerdown", closeOutside);
-    document.addEventListener("scroll", onClose, true);
+    document.addEventListener("scroll", closeOnOuterScroll, true);
     window.addEventListener("resize", onClose);
     return () => {
       document.removeEventListener("pointerdown", closeOutside);
-      document.removeEventListener("scroll", onClose, true);
+      document.removeEventListener("scroll", closeOnOuterScroll, true);
       window.removeEventListener("resize", onClose);
     };
   }, [onClose]);
@@ -50,7 +56,11 @@ export function ContextMenu({ label, items = [], children, origin, onClose }: Co
       // Esc closes the menu only; it must not also clear the selection (window shortcut).
       event.stopPropagation();
       onClose();
-    } else if (menuRef.current && MenuFocus.handle(menuRef.current, event.key)) {
+    } else if (
+      children === undefined &&
+      menuRef.current &&
+      MenuFocus.handle(menuRef.current, event.key)
+    ) {
       event.preventDefault();
     }
   }
