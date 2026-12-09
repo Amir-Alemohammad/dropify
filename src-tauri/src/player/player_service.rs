@@ -99,7 +99,7 @@ impl PlayerService {
     }
 
     pub fn play(&self) -> Result<PlayerState, AppError> {
-        self.state_after(PlayerSession::resume)
+        self.state_after(PlayerControls::play)
     }
 
     pub fn pause(&self) -> Result<PlayerState, AppError> {

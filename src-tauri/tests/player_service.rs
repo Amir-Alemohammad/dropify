@@ -491,6 +491,32 @@ fn an_external_file_plays_alone_and_is_never_recorded() {
 }
 
 #[test]
+fn play_with_nothing_held_starts_the_first_up_next_track() {
+    let h = Harness::new();
+    let a = h.add("tone.wav", "A");
+    let b = h.add("tone.flac", "B");
+    h.player.enqueue(vec![a, b]).unwrap();
+
+    let state = h.player.play().unwrap();
+
+    assert_eq!(state.current, Some(a));
+    assert!(state.playing);
+    assert_eq!(h.player.get_queue().unwrap().up_next, vec![b]);
+}
+
+#[test]
+fn next_with_nothing_held_starts_the_first_up_next_track() {
+    let h = Harness::new();
+    let a = h.add("tone.wav", "A");
+    h.player.play_next(vec![a]).unwrap();
+
+    let state = h.player.next().unwrap();
+
+    assert_eq!(state.current, Some(a));
+    assert!(state.playing);
+}
+
+#[test]
 fn queue_commands_return_and_emit_the_queue() {
     let h = Harness::new();
     let a = h.add("tone.wav", "A");

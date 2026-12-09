@@ -28,8 +28,20 @@ impl PlayerControls {
             session.pause(effects);
             Ok(())
         } else {
-            session.resume(effects)
+            Self::play(session, effects)
         }
+    }
+
+    /// Plays from the held position; with nothing held, starts the first track of the queue.
+    pub(super) fn play(
+        session: &mut PlayerSession,
+        effects: &mut PlayerEffects,
+    ) -> Result<(), AppError> {
+        if session.current_track().is_some() {
+            return session.resume(effects);
+        }
+        let track = session.next_playable(false)?;
+        Self::play_chosen(session, track, effects)
     }
 
     pub(super) fn next(
