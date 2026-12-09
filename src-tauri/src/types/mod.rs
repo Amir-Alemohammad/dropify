@@ -1,5 +1,6 @@
 //! Shared data types exchanged with the UI (exported to TypeScript).
 
+mod add_result;
 mod app_error_payload;
 mod audio;
 mod audio_format;
@@ -17,6 +18,7 @@ mod play_context;
 mod player_error;
 mod player_position;
 mod player_state;
+mod playlist;
 mod previous_action;
 mod queue_snapshot;
 mod repeat_mode;
@@ -33,6 +35,7 @@ mod track_id;
 mod track_metadata;
 mod ui_prefs;
 
+pub use add_result::AddResult;
 pub use app_error_payload::AppErrorPayload;
 pub use audio::DecodedInfo;
 pub use audio_format::AudioFormat;
@@ -50,6 +53,7 @@ pub use play_context::PlayContext;
 pub use player_error::PlayerError;
 pub use player_position::PlayerPosition;
 pub use player_state::PlayerState;
+pub use playlist::Playlist;
 pub use previous_action::PreviousAction;
 pub use queue_snapshot::QueueSnapshot;
 pub use repeat_mode::RepeatMode;

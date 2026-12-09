@@ -63,6 +63,18 @@ fn toggling_twice_likes_then_unlikes() {
 }
 
 #[test]
+fn the_track_row_carries_the_like_time() {
+    let f = setup();
+    let id = insert(&f.tracks, "a.mp3");
+    assert_eq!(f.tracks.get(id).unwrap().unwrap().liked_at, None);
+
+    f.likes.toggle(id).unwrap();
+
+    assert_eq!(f.tracks.get(id).unwrap().unwrap().liked_at, Some(NOW));
+    assert_eq!(f.tracks.list_present().unwrap()[0].liked_at, Some(NOW));
+}
+
+#[test]
 fn liked_ids_come_newest_first() {
     let f = setup();
     let a = insert(&f.tracks, "a.mp3");

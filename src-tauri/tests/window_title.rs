@@ -26,6 +26,7 @@ fn track(id: i64, title: Option<&str>, artist: Option<&str>) -> Track {
         is_new: false,
         needs_tags: false,
         liked: false,
+        liked_at: None,
         play_count: 0,
         last_error: None,
     }

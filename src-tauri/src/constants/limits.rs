@@ -43,6 +43,8 @@ pub const MAX_CONSECUTIVE_FAILURES: u32 = 3;
 /// Share of a track's length that must be heard for its play to count as completed
 /// (FR-005-15).
 pub const COMPLETED_PLAY_RATIO: f64 = 0.5;
+/// Most characters (after trimming) a playlist name may have.
+pub const PLAYLIST_NAME_MAX: usize = 80;
 /// Loudest volume level the player accepts (the UI's 0-100 slider).
 pub const PLAYER_VOLUME_MAX: u8 = 100;
 /// Volume level of a fresh player.

@@ -24,6 +24,7 @@ fn row() -> TrackRow {
         missing_since: None,
         last_error: None,
         play_count: 0,
+        liked_at: None,
     }
 }
 
@@ -190,6 +191,7 @@ fn copies_file_fields_and_uses_placeholders_for_later_specs() {
     assert_eq!(track.album.as_deref(), Some("Album"));
     assert_eq!(track.first_seen_at, 1_000);
     assert!(!track.liked);
+    assert_eq!(track.liked_at, None);
     assert_eq!(track.play_count, 0);
     assert_eq!(track.cover_path, None);
     assert_eq!(track.last_error, None);
@@ -244,4 +246,15 @@ fn unsafe_fingerprint_gives_no_cover_path() {
     };
     let track = TrackMapper::to_track(&r, None, &CoverCache::new(dir.path()));
     assert_eq!(track.cover_path, None);
+}
+
+#[test]
+fn a_like_time_marks_the_track_liked() {
+    let r = TrackRow {
+        liked_at: Some(1_234),
+        ..row()
+    };
+    let track = TrackMapper::to_track(&r, None, &covers());
+    assert!(track.liked);
+    assert_eq!(track.liked_at, Some(1_234));
 }
