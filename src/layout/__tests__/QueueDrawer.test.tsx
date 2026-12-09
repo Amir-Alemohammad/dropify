@@ -137,6 +137,16 @@ describe("QueueDrawer", () => {
     expect(service.jumpTo).toHaveBeenCalledWith(3);
   });
 
+  it("keeps Then rows mounted when the track advances and every position shifts", () => {
+    setQueue(snapshot({ up_next: [], then: [4, 5], then_total: 2 }));
+    render(<QueueDrawer />);
+    const epsilon = screen.getByRole("button", { name: /Epsilon/ });
+
+    act(() => setQueue(snapshot({ current: 4, up_next: [], then: [5], then_total: 1 })));
+
+    expect(screen.getByRole("button", { name: /Epsilon/ })).toBe(epsilon);
+  });
+
   it("jumps to an up next item by its own position", () => {
     render(<QueueDrawer />);
     fireEvent.click(screen.getByRole("button", { name: /Gamma/ }));
@@ -298,6 +308,12 @@ describe("QueueDrawer", () => {
       expect(useUiStore.getState().queueOpen).toBe(false);
     });
 
+    it("announces itself as a labelled modal dialog", () => {
+      mountOverlay();
+      const dialog = screen.getByRole("dialog", { name: QUEUE_LABELS.drawer });
+      expect(dialog.getAttribute("aria-modal")).toBe("true");
+    });
+
     it("moves focus in, wraps Tab inside, and makes the page behind inert", () => {
       mountOverlay();
       const close = screen.getByRole("button", { name: QUEUE_LABELS.close });
@@ -305,7 +321,7 @@ describe("QueueDrawer", () => {
       expect(document.querySelector(".side")?.hasAttribute("inert")).toBe(true);
       expect(document.querySelector(".main")?.hasAttribute("inert")).toBe(true);
 
-      const buttons = screen.getByRole("complementary").querySelectorAll("button");
+      const buttons = screen.getByRole("dialog").querySelectorAll("button");
       const last = buttons[buttons.length - 1] as HTMLElement;
       last.focus();
       fireEvent.keyDown(last, { key: "Tab" });

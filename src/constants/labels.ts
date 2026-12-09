@@ -26,8 +26,16 @@ export const CHOOSE_FOLDER_LABELS = {
 } as const;
 
 export const PLAYER_LABELS = {
+  bar: "Player",
   emptyTitle: "Nothing playing",
-  emptyHint: "Pick a track to start",
+  emptyLine: "Nothing playing · Pick a track to start",
+  showQueue: "Show queue",
+  shuffle: "Shuffle",
+  previous: "Previous",
+  play: "Play",
+  pause: "Pause",
+  next: "Next",
+  repeat: { Off: "Repeat: off", All: "Repeat: all", One: "Repeat: one" },
   like: "Like",
   likeSoon: "Likes arrive with playlists",
   allTracks: "All tracks",

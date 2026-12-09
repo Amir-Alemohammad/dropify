@@ -1,6 +1,6 @@
 import type { KeyboardEvent, PointerEvent } from "react";
 
-import { SEEK_KEY_DIRECTION } from "../constants/player";
+import { SEEK_KEY_DIRECTION, SEEK_KEY_FRACTION } from "../constants/player";
 import { PLAYER_LABELS } from "../constants/labels";
 import { useSeekBar } from "../hooks/useSeekBar";
 import { useLibraryStore } from "../state/useLibraryStore";
@@ -41,9 +41,13 @@ export function SeekBar() {
       return; // Ctrl+Left/Right are the window's previous/next shortcuts.
     }
     const direction = SEEK_KEY_DIRECTION[event.key as keyof typeof SEEK_KEY_DIRECTION];
+    const fraction = SEEK_KEY_FRACTION[event.key as keyof typeof SEEK_KEY_FRACTION];
     if (direction !== undefined) {
       event.preventDefault();
       seek.step(direction);
+    } else if (fraction !== undefined) {
+      event.preventDefault();
+      seek.jumpTo(fraction);
     }
   };
 

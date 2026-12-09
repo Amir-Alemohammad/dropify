@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
+import { ROW_SELECTOR } from "../constants/reorder";
 import type {
   RowDrag,
   RowHandleProps,
@@ -8,8 +9,6 @@ import type {
   RowReorderOptions,
 } from "../types/queue";
 import { EdgeScroller } from "../utils/EdgeScroller";
-
-const ROW_SELECTOR = "[data-row-index]";
 
 /**
  * Reordering for any vertical list of rows: drag a row's grip with the pointer, or press

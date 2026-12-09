@@ -1,11 +1,4 @@
-import type { ReactNode } from "react";
-
-interface QueueSectionProps {
-  heading: string;
-  /** A control at the end of the heading line, such as Clear. */
-  action?: ReactNode | false;
-  children: ReactNode;
-}
+import type { QueueSectionProps } from "../types/queue";
 
 /** A titled block of the queue drawer. */
 export function QueueSection({ heading, action, children }: QueueSectionProps) {

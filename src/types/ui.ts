@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes } from "react";
+import type { ButtonHTMLAttributes, ReactNode } from "react";
 
 import type { ICON_NAMES } from "../constants/icons";
 
@@ -14,11 +14,15 @@ export interface IconProps {
 
 export interface IconButtonProps extends Omit<
   ButtonHTMLAttributes<HTMLButtonElement>,
-  "aria-label" | "children"
+  "aria-label"
 > {
   icon: IconName;
   /** Accessible name; required because the button shows only an icon. */
   label: string;
+  /** Shows the button in the accent color, for a toggle that is on. */
+  active?: boolean;
+  /** Extra marks drawn over the icon, such as the repeat-one "1". */
+  children?: ReactNode;
 }
 
 export type BidiTextTag = "span" | "div" | "p" | "h1" | "h2" | "h3" | "strong";

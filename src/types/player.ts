@@ -47,4 +47,15 @@ export interface SeekBarBinding {
   /** Seeks once to the dragged-to position. */
   release: () => void;
   step: (direction: 1 | -1) => void;
+  /** Seeks to a fraction of the track (Home is 0, End is 1). */
+  jumpTo: (fraction: number) => void;
+}
+
+/** Source of the current time in ms; injectable so tests control it. */
+export type Clock = () => number;
+
+/** A seek that was sent but not yet confirmed by a position event. */
+export interface PendingSeek {
+  targetMs: number;
+  sentAt: number;
 }

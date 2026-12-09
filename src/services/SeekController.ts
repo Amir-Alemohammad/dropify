@@ -1,12 +1,5 @@
+import type { Clock, PendingSeek } from "../types/player";
 import { SEEK_HOLD_TIMEOUT_MS, SEEK_SETTLE_WINDOW_MS, SEEK_STEP_MS } from "../constants/player";
-
-type Clock = () => number;
-
-/** A seek that was sent but not yet confirmed by a position event. */
-interface PendingSeek {
-  targetMs: number;
-  sentAt: number;
-}
 
 /**
  * Seek bar state without React: what the bar shows while dragging, what to seek to on release,
@@ -64,6 +57,14 @@ export class SeekController {
   step(positionMs: number, direction: 1 | -1): number {
     this.cancelDrag();
     const target = this.clamp(this.display(positionMs) + direction * SEEK_STEP_MS);
+    this.hold(target);
+    return target;
+  }
+
+  /** Home and End: the position to seek to for a fraction of the track. */
+  jumpTo(fraction: number): number {
+    this.cancelDrag();
+    const target = this.fractionToMs(fraction);
     this.hold(target);
     return target;
   }

@@ -1,4 +1,7 @@
-import type { KeyboardEvent, PointerEvent, RefObject } from "react";
+import type { KeyboardEvent, PointerEvent, ReactNode, RefObject } from "react";
+
+import type { QueueSnapshot } from "./generated/QueueSnapshot";
+import type { TrackId } from "./generated/TrackId";
 
 export interface RowReorderOptions {
   /** How many rows the list has. */
@@ -42,4 +45,34 @@ export interface RowReorderBinding {
   handleProps: (index: number) => RowHandleProps;
   /** Text for an `aria-live` region; changes after every keyboard or drag move. */
   announcement: string;
+}
+
+export interface QueueSectionProps {
+  heading: string;
+  /** A control at the end of the heading line, such as Clear. */
+  action?: ReactNode | false;
+  children: ReactNode;
+}
+
+export interface QueueTrackRowProps {
+  id: TrackId;
+  /** Makes the row a button that plays this entry; without it the row only shows. */
+  onPlay?: () => void;
+  /** Extra controls after the track, such as the remove button. */
+  trailing?: ReactNode;
+}
+
+export interface ThenListProps {
+  queue: QueueSnapshot;
+}
+
+export interface UpNextListProps {
+  ids: TrackId[];
+}
+
+export interface QueueDrawerFrameProps {
+  /** Set by the overlay, which needs the element to trap focus in. */
+  frameRef?: RefObject<HTMLElement>;
+  /** The overlay is a modal dialog; the docked drawer is a plain complementary region. */
+  modal?: boolean;
 }

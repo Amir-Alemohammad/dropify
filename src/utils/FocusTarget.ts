@@ -1,5 +1,4 @@
-const TEXT_INPUT_TYPES = new Set(["text", "search", "email", "url", "tel", "password", "number"]);
-const SPACE_USING_SELECTOR = "button, a[href], select, summary, textarea, [role='button']";
+import { SPACE_USING_SELECTOR, TEXT_INPUT_TYPES } from "../constants/shortcuts";
 
 /** Answers what kind of control an event came from. */
 export class FocusTarget {

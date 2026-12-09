@@ -29,10 +29,10 @@ describe("AppShell layout", () => {
 
   it("hides the queue drawer unless queueOpen", () => {
     render(<AppShell />);
-    expect(screen.queryByRole("complementary", { name: "Play queue" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Play queue" })).toBeNull();
 
     act(() => useUiStore.setState({ queueOpen: true }));
-    expect(screen.getByRole("complementary", { name: "Play queue" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Play queue" })).toBeTruthy();
   });
 
   it("toggles the queue drawer from the player bar and closes it from the drawer", () => {
@@ -53,7 +53,7 @@ describe("AppShell layout", () => {
 
     fireEvent.click(toggle);
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
-    const drawer = screen.getByRole("complementary", { name: "Play queue" });
+    const drawer = screen.getByRole("dialog", { name: "Play queue" });
     expect(drawer.id).toBe(toggle.getAttribute("aria-controls"));
   });
 
@@ -63,7 +63,7 @@ describe("AppShell layout", () => {
     for (const button of screen.getAllByRole("button")) {
       expect(button.textContent || button.getAttribute("aria-label")).toBeTruthy();
     }
-    for (const name of ["Previous", "Play", "Next", "Shuffle", "Repeat", "Show queue"]) {
+    for (const name of ["Previous", "Play", "Next", "Shuffle", "Repeat: off", "Show queue"]) {
       expect(screen.getByRole("button", { name })).toBeTruthy();
     }
     expect(screen.getByRole("slider", { name: "Volume" })).toBeTruthy();

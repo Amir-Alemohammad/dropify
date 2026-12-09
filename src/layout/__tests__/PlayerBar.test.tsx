@@ -46,8 +46,7 @@ describe("PlayerBar", () => {
 
   it("shows the empty state when nothing is loaded", () => {
     render(<PlayerBar />);
-    expect(screen.getByText(PLAYER_LABELS.emptyTitle)).toBeTruthy();
-    expect(screen.getByText(PLAYER_LABELS.emptyHint)).toBeTruthy();
+    expect(screen.getByText("Nothing playing · Pick a track to start")).toBeTruthy();
   });
 
   it("shows title and artist with automatic direction and a full-text tooltip", () => {
@@ -98,12 +97,29 @@ describe("PlayerBar", () => {
 
     expect(screen.getByText("1")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Shuffle" }).className).toContain("is-on");
-    expect(screen.getByRole("button", { name: "Repeat" }).className).toContain("is-on");
+    expect(screen.getByRole("button", { name: "Repeat: one" }).className).toContain("is-on");
   });
 
-  it("keeps the queue button working", () => {
+  it.each([
+    ["Off", "Repeat: off"],
+    ["All", "Repeat: all"],
+    ["One", "Repeat: one"],
+  ] as const)("names the repeat button after its %s mode", (repeat, name) => {
+    usePlayerStore.setState({ player: playerState({ repeat }) });
     render(<PlayerBar />);
-    fireEvent.click(screen.getByRole("button", { name: "Show queue" }));
+    expect(screen.getByRole("button", { name })).toBeTruthy();
+  });
+
+  it("keeps the queue button working and turns it accent-colored while the drawer is open", () => {
+    render(<PlayerBar />);
+    const button = screen.getByRole("button", { name: "Show queue" });
+    expect(button.className).not.toContain("is-on");
+
+    fireEvent.click(button);
+
     expect(useUiStore.getState().queueOpen).toBe(true);
+    expect(button.className).toContain("is-on");
+    fireEvent.click(button);
+    expect(button.className).not.toContain("is-on");
   });
 });

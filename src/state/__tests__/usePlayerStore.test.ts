@@ -174,9 +174,7 @@ describe("usePlayerStore", () => {
   describe("requested volume", () => {
     it("keeps one set_volume in flight and ends on the last requested value", async () => {
       const answers: Array<(state: PlayerState) => void> = [];
-      service.setVolume.mockImplementation(
-        () => new Promise((resolve) => answers.push(resolve)),
-      );
+      service.setVolume.mockImplementation(() => new Promise((resolve) => answers.push(resolve)));
       const store = usePlayerStore.getState();
 
       const done = Promise.all([store.setVolume(55), store.setVolume(60), store.setVolume(65)]);

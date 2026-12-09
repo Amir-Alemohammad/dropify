@@ -112,6 +112,19 @@ describe("SeekBar", () => {
     expect(service.seek).toHaveBeenLastCalledWith(83_000);
   });
 
+  it("maps Up and Down like Right and Left, and Home and End to the ends", () => {
+    render(<SeekBar />);
+    const bar = slider();
+    fireEvent.keyDown(bar, { key: "ArrowUp" });
+    expect(service.seek).toHaveBeenLastCalledWith(88_000);
+    fireEvent.keyDown(bar, { key: "ArrowDown" });
+    expect(service.seek).toHaveBeenLastCalledWith(83_000);
+    fireEvent.keyDown(bar, { key: "End" });
+    expect(service.seek).toHaveBeenLastCalledWith(225_000);
+    fireEvent.keyDown(bar, { key: "Home" });
+    expect(service.seek).toHaveBeenLastCalledWith(0);
+  });
+
   it("shows elapsed and total times in the tabular mono style", () => {
     render(<SeekBar />);
     expect(screen.getByText("1:23").className).toContain("num");

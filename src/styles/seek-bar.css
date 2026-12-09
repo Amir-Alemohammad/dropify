@@ -15,12 +15,16 @@
   text-align: end;
 }
 
+/* The 4 px track is the background box; vertical padding makes the pointer target taller. */
 .seek__bar {
   position: relative;
   flex: 1;
+  box-sizing: content-box;
   height: 4px;
+  padding-block: 8px;
   border-radius: 4px;
   background: var(--surface-2);
+  background-clip: content-box;
   cursor: pointer;
   touch-action: none;
   outline-offset: 6px;

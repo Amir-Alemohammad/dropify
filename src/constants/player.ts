@@ -27,7 +27,15 @@ export const SEEK_SETTLE_WINDOW_MS = 1_000;
 export const SEEK_HOLD_REDRAW_MARGIN_MS = 50;
 
 /** Arrow keys on the seek bar and the direction each one seeks in. */
-export const SEEK_KEY_DIRECTION = { ArrowRight: 1, ArrowLeft: -1 } as const;
+export const SEEK_KEY_DIRECTION = {
+  ArrowRight: 1,
+  ArrowUp: 1,
+  ArrowLeft: -1,
+  ArrowDown: -1,
+} as const;
+
+/** Home and End on the seek bar and the fraction of the track each one seeks to. */
+export const SEEK_KEY_FRACTION = { Home: 0, End: 1 } as const;
 
 /** Volume moves by this much per wheel notch or Ctrl+Up/Down (FR-008-4). */
 export const VOLUME_STEP = 5;
@@ -49,3 +57,6 @@ export const EMPTY_QUEUE_SNAPSHOT: QueueSnapshot = {
   then: [],
   then_total: 0,
 };
+
+export const SECONDS_PER_MINUTE = 60;
+export const SECONDS_PER_HOUR = 3_600;

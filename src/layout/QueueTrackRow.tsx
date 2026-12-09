@@ -1,18 +1,8 @@
-import type { ReactNode } from "react";
-
 import { BidiText } from "../components/BidiText";
 import { Cover } from "../components/Cover";
 import { QUEUE_LABELS } from "../constants/labels";
 import { useLibraryStore } from "../state/useLibraryStore";
-import type { TrackId } from "../types/generated/TrackId";
-
-interface QueueTrackRowProps {
-  id: TrackId;
-  /** Makes the row a button that plays this entry; without it the row only shows. */
-  onPlay?: () => void;
-  /** Extra controls after the track, such as the remove button. */
-  trailing?: ReactNode;
-}
+import type { QueueTrackRowProps } from "../types/queue";
 
 /** One queue entry: cover, title, artist. A track missing from the library shows a plain fallback. */
 export function QueueTrackRow({ id, onPlay, trailing }: QueueTrackRowProps) {

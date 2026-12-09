@@ -14,7 +14,7 @@ import { useUiStore } from "./useUiStore";
 let started: Promise<() => void> | null = null;
 
 export const usePlayerStore = create<PlayerStoreState>((set, get) => {
-    const events = new EventSequence();
+  const events = new EventSequence();
   const volumeSender = new LatestValueSender<number>(sendVolume);
 
   /** Applies a command's answer unless a newer event overtook it; a failed command shows its message as a toast. */

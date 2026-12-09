@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useReducer, useRef } from "react";
 
-import { SeekController } from "../components/SeekController";
+import { SeekController } from "../services/SeekController";
 import { SEEK_HOLD_REDRAW_MARGIN_MS, SEEK_HOLD_TIMEOUT_MS } from "../constants/player";
 import { usePlayerStore } from "../state/usePlayerStore";
 import type { SeekBarBinding } from "../types/player";
@@ -55,6 +55,7 @@ export function useSeekBar(
         sendSeek(target);
       }
     },
+    jumpTo: (fraction) => sendSeek(controller.jumpTo(fraction)),
     step: (direction) => sendSeek(controller.step(positionMs, direction)),
   };
 }

@@ -4,8 +4,6 @@ import { PLAYER_LABELS } from "../constants/labels";
 import { PlayToggler } from "../services/PlayToggler";
 import { usePlayerStore } from "../state/usePlayerStore";
 
-const onClass = (on: boolean) => (on ? "is-on" : undefined);
-
 /** Shuffle, previous, the round play/pause button, next and repeat. */
 export function TransportControls() {
   const playing = usePlayerStore((state) => state.player.playing);
@@ -20,35 +18,35 @@ export function TransportControls() {
     <div className="ctrl-row">
       <IconButton
         icon="shuffle"
-        label="Shuffle"
-        className={onClass(shuffle)}
+        label={PLAYER_LABELS.shuffle}
+        active={shuffle}
         aria-pressed={shuffle}
         onClick={() => void setShuffle(!shuffle)}
       />
-      <IconButton icon="previous" label="Previous" onClick={() => void previous()} />
+      <IconButton icon="previous" label={PLAYER_LABELS.previous} onClick={() => void previous()} />
       <button
         type="button"
         className="play-btn"
-        aria-label={playing ? "Pause" : "Play"}
+        aria-label={playing ? PLAYER_LABELS.pause : PLAYER_LABELS.play}
         onClick={() => PlayToggler.toggle()}
       >
         <Icon name={playing ? "pause" : "play"} />
       </button>
-      <IconButton icon="next" label="Next" onClick={() => void next()} />
-      <button
-        type="button"
-        className={`icon-btn repeat-btn ${onClass(repeat !== "Off") ?? ""}`.trim()}
-        aria-label="Repeat"
-        aria-pressed={repeat !== "Off"}
+      <IconButton icon="next" label={PLAYER_LABELS.next} onClick={() => void next()} />
+      {/* The mode is in the name, so a screen reader tells Off, All and One apart. */}
+      <IconButton
+        icon="repeat"
+        className="repeat-btn"
+        label={PLAYER_LABELS.repeat[repeat]}
+        active={repeat !== "Off"}
         onClick={() => void cycleRepeat()}
       >
-        <Icon name="repeat" />
         {repeat === "One" && (
           <span className="repeat-btn__mark" aria-hidden="true">
             {PLAYER_LABELS.repeatOneMark}
           </span>
         )}
-      </button>
+      </IconButton>
     </div>
   );
 }

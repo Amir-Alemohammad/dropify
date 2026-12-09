@@ -1,6 +1,7 @@
 import { IconButton } from "../components/IconButton";
 import { SeekBar } from "../components/SeekBar";
 import { VolumeSlider } from "../components/VolumeSlider";
+import { PLAYER_LABELS } from "../constants/labels";
 import { QUEUE_DRAWER_ID } from "../constants/layout";
 import { useUiStore } from "../state/useUiStore";
 import { NowPlaying } from "./NowPlaying";
@@ -11,7 +12,7 @@ export function PlayerBar() {
   const toggleQueue = useUiStore((state) => state.toggleQueue);
 
   return (
-    <footer className="player" aria-label="Player">
+    <footer className="player" aria-label={PLAYER_LABELS.bar}>
       <NowPlaying />
       <div className="ctrl">
         <TransportControls />
@@ -20,7 +21,8 @@ export function PlayerBar() {
       <div className="right-ctrls">
         <IconButton
           icon="queue"
-          label="Show queue"
+          label={PLAYER_LABELS.showQueue}
+          active={queueOpen}
           aria-expanded={queueOpen}
           aria-controls={QUEUE_DRAWER_ID}
           onClick={toggleQueue}

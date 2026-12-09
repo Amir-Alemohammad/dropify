@@ -4,12 +4,12 @@ import { IconButton } from "../components/IconButton";
 import { QUEUE_LABELS } from "../constants/labels";
 import { useRowReorder } from "../hooks/useRowReorder";
 import { usePlayerStore } from "../state/usePlayerStore";
-import type { TrackId } from "../types/generated/TrackId";
+import type { UpNextListProps } from "../types/queue";
 import { EntryKeys } from "../utils/EntryKeys";
 import { QueueTrackRow } from "./QueueTrackRow";
 
 /** The tracks the owner added: click to play, × to remove, drag the grip or Alt+Up/Down to reorder. */
-export function UpNextList({ ids }: { ids: TrackId[] }) {
+export function UpNextList({ ids }: UpNextListProps) {
   const jumpTo = usePlayerStore((state) => state.jumpTo);
   const removeUpNext = usePlayerStore((state) => state.removeUpNext);
   const moveUpNext = usePlayerStore((state) => state.moveUpNext);

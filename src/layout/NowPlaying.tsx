@@ -15,8 +15,7 @@ export function NowPlaying() {
   if (!track) {
     return (
       <div className="np np--empty">
-        <p className="np__title t-secondary">{PLAYER_LABELS.emptyTitle}</p>
-        <p className="np__artist t-secondary">{PLAYER_LABELS.emptyHint}</p>
+        <p className="t-secondary">{PLAYER_LABELS.emptyLine}</p>
       </div>
     );
   }
