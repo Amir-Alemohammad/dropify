@@ -1,18 +1,17 @@
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Mutex, MutexGuard};
 
-use super::silence_gap_meter::SilenceGapMeter;
+use super::null_renderer::NullRenderer;
 
 /// What the silent test output and the test that drives it share.
-#[derive(Debug, Default)]
+#[derive(Default)]
 pub struct NullDeviceState {
     failed: AtomicBool,
     refusing: AtomicBool,
     open: AtomicBool,
     opens: AtomicUsize,
-    queued: AtomicUsize,
     amplitude: Mutex<f32>,
-    gaps: Mutex<SilenceGapMeter>,
+    renderer: Mutex<NullRenderer>,
 }
 
 impl NullDeviceState {
@@ -24,7 +23,6 @@ impl NullDeviceState {
 
     pub fn record_close(&self) {
         self.open.store(false, Ordering::SeqCst);
-        self.queued.store(0, Ordering::SeqCst);
     }
 
     pub fn is_open(&self) -> bool {
@@ -51,14 +49,6 @@ impl NullDeviceState {
         self.failed.load(Ordering::SeqCst)
     }
 
-    pub fn set_queued(&self, queued: usize) {
-        self.queued.store(queued, Ordering::SeqCst);
-    }
-
-    pub fn queued(&self) -> usize {
-        self.queued.load(Ordering::SeqCst)
-    }
-
     pub fn set_amplitude(&self, amplitude: f32) {
         *Self::locked(&self.amplitude) = amplitude;
     }
@@ -67,8 +57,8 @@ impl NullDeviceState {
         *Self::locked(&self.amplitude)
     }
 
-    pub fn gaps(&self) -> MutexGuard<'_, SilenceGapMeter> {
-        Self::locked(&self.gaps)
+    pub fn renderer(&self) -> MutexGuard<'_, NullRenderer> {
+        Self::locked(&self.renderer)
     }
 
     fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {

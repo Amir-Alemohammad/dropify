@@ -25,6 +25,11 @@ impl AudioEngine {
     /// Commands are unbounded: they come from the player at the pace of the owner's clicks and
     /// the engine takes each one at once, so a sender never has to wait. Events are bounded;
     /// position updates are dropped when the player falls behind.
+    ///
+    /// The consumer must keep draining events: every event other than `Position` waits for
+    /// room, so a consumer that stops reading (or blocks on a lock held by a thread waiting on
+    /// this engine) stalls the engine thread after the channel fills. Sound already queued
+    /// keeps playing.
     pub fn spawn(output: Box<dyn AudioOutput>) -> (Sender<EngineCommand>, Receiver<EngineEvent>) {
         let (command_sender, commands) = unbounded();
         let (event_sender, events) = bounded(ENGINE_EVENT_CAPACITY);

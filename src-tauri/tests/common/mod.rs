@@ -106,5 +106,6 @@ pub mod fake_metadata_source;
 pub mod null_audio_output;
 pub mod null_device;
 pub mod null_device_state;
+pub mod null_renderer;
 pub mod null_stream;
 pub mod silence_gap_meter;

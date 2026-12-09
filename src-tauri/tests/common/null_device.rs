@@ -47,7 +47,13 @@ impl NullDevice {
 
     /// Sources queued on the open stream, the one playing included.
     pub fn queued(&self) -> usize {
-        self.state.queued()
+        self.state.renderer().queued()
+    }
+
+    /// Plays the current source to its end and `then` of the next one, without a tick: the
+    /// audio moves on before the engine's clock notices, as a real device's callback does.
+    pub fn finish_front_then(&self, then: Duration) {
+        self.state.renderer().finish_front_then(then);
     }
 
     /// The amplitude the engine last set on the open stream.
@@ -57,6 +63,6 @@ impl NullDevice {
 
     /// The longest silence heard between two stretches of sound.
     pub fn longest_gap(&self) -> Duration {
-        self.state.gaps().longest()
+        self.state.renderer().longest_gap()
     }
 }

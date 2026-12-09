@@ -317,6 +317,86 @@ fn cancelling_a_queued_preload_finishes_instead() {
     assert!(started_paths(&events).is_empty(), "{events:?}");
 }
 
+/// Audio of the next track already heard when a command arrives between ticks.
+const INTO_NEXT: Duration = Duration::from_millis(100);
+
+impl Harness {
+    /// Plays `tone.flac` until `tone.wav` is queued, then lets the output move into
+    /// `tone.wav` without a tick, so the engine has not seen the hand-over yet.
+    fn hand_over_between_ticks(&self) {
+        self.play_flac_then_wav();
+        self.tick_until_next_is_queued();
+        self.device.finish_front_then(INTO_NEXT);
+    }
+
+    fn expect_started(&self, next: &Path) {
+        match self.next_event() {
+            EngineEvent::NextStarted(path) => assert_eq!(path, next),
+            other => panic!("expected {next:?} to start, got {other:?}"),
+        }
+    }
+
+    /// Plays to the end, checking that no other track starts and positions stay in range.
+    fn assert_plays_out_alone(&self, from_ms: u64) {
+        let events = self.run_until(is_finished);
+        assert!(started_paths(&events).is_empty(), "{events:?}");
+        let positions = positions(&events);
+        assert!(positions.iter().all(|ms| *ms >= from_ms), "{positions:?}");
+    }
+}
+
+#[test]
+fn a_changed_preload_after_an_unseen_hand_over_keeps_the_new_track() {
+    let engine = Harness::new();
+    engine.hand_over_between_ticks();
+    engine.send(EngineCommand::Preload(Some(fixture("tone-cbr.mp3"))));
+    engine.expect_started(&fixture("tone.wav"));
+    let position = engine.tick_position();
+    assert_eq!(position, INTO_NEXT.as_millis() as u64 + INTERVAL_MS);
+    engine.assert_gapless_hand_over_to(&fixture("tone-cbr.mp3"));
+}
+
+#[test]
+fn a_seek_after_an_unseen_hand_over_seeks_the_new_track() {
+    let engine = Harness::new();
+    engine.hand_over_between_ticks();
+    engine.send(EngineCommand::Seek(1_000));
+    engine.expect_started(&fixture("tone.wav"));
+    assert_eq!(engine.next_position(), 1_000);
+    engine.assert_plays_out_alone(1_000);
+}
+
+#[test]
+fn a_device_loss_after_an_unseen_hand_over_resumes_the_new_track() {
+    let engine = Harness::new();
+    engine.hand_over_between_ticks();
+    engine.device.fail();
+    engine.device.tick();
+    engine.expect_started(&fixture("tone.wav"));
+    assert!(matches!(engine.next_event(), EngineEvent::DeviceLost));
+    engine.send(EngineCommand::Play);
+    let position = engine.tick_position();
+    assert!(
+        position > INTO_NEXT.as_millis() as u64,
+        "resumed at {position}"
+    );
+    assert!(position < 1_000, "resumed at {position}");
+    engine.assert_plays_out_alone(position);
+}
+
+#[test]
+fn seeking_past_the_real_end_of_a_file_that_overstates_its_length_finishes() {
+    let bytes = std::fs::read(fixture("tone.wav")).expect("read fixture");
+    let dir = tempfile::tempdir().expect("temp dir");
+    let cut = dir.path().join("cut.wav");
+    std::fs::write(&cut, &bytes[..bytes.len() / 2]).expect("write cut wav");
+    let engine = Harness::new();
+    engine.load_path_and_play(cut);
+    engine.tick_position();
+    engine.send(EngineCommand::Seek(2_500));
+    assert!(matches!(engine.next_event(), EngineEvent::Finished));
+}
+
 /// Control for the gap measure: a track loaded only after the previous one finished starts
 /// at least one tick late.
 #[test]

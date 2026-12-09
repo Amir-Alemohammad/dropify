@@ -1,6 +1,8 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use tracing::debug;
+
 use super::decode_failure_slot::DecodeFailureSlot;
 use super::track_length::TrackLength;
 use super::TrackDecoder;
@@ -25,11 +27,22 @@ impl EngineTrack {
     /// A fresh decoder for this track at `position_ms`, used to seek and to resume on a new
     /// device. Seeking happens here, on the engine thread, never in the output's callback, and
     /// the length found on the first open is reused.
-    pub(super) fn reopen_at(&mut self, position_ms: u64) -> Result<TrackDecoder, AppError> {
+    ///
+    /// `Ok(None)` when the file opens but cannot be positioned there: the position is past
+    /// the audio it really holds, whatever length it states, so the track is over. A file
+    /// that no longer opens is an error.
+    pub(super) fn reopen_at(&mut self, position_ms: u64) -> Result<Option<TrackDecoder>, AppError> {
         let decoder = TrackDecoder::reopen(&self.path, self.length)?;
-        let (track, decoder) = Self::starting_at(self.path.clone(), decoder, position_ms)?;
-        *self = track;
-        Ok(decoder)
+        match Self::starting_at(self.path.clone(), decoder, position_ms) {
+            Ok((track, decoder)) => {
+                *self = track;
+                Ok(Some(decoder))
+            }
+            Err(error) => {
+                debug!(%error, position_ms, "no audio at the seek position; the track is over");
+                Ok(None)
+            }
+        }
     }
 
     pub(super) fn path(&self) -> &Path {

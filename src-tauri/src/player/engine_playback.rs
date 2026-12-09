@@ -112,20 +112,21 @@ impl EnginePlayback {
     /// Rebuilds the current track's decoder at the new position (never a seek inside the
     /// output's realtime callback). At or past the end, the track ends as if played out.
     fn seek(&mut self, position_ms: u64) {
+        self.sync_with_stream();
         let Some(current) = self.current.as_ref() else {
             return;
         };
-        if current.is_end(position_ms) {
-            self.device.clear();
-            self.next.unqueue();
-            self.end_current();
-            return;
-        }
-        match self.rebuild_at(position_ms) {
-            Ok(()) => {
+        let rebuilt = if current.is_end(position_ms) {
+            Ok(false)
+        } else {
+            self.rebuild_at(position_ms)
+        };
+        match rebuilt {
+            Ok(true) => {
                 self.preload_if_due();
                 self.report_position();
             }
+            Ok(false) => self.end_now(),
             Err(error) => self.fail(error),
         }
     }
@@ -133,10 +134,12 @@ impl EnginePlayback {
     /// A different next track replaces one already queued: the stream is rebuilt at the
     /// current position without it, and the new one queued if due.
     fn preload(&mut self, path: Option<PathBuf>) {
+        self.sync_with_stream();
         if self.next.set(path) {
-            if let Err(error) = self.rebuild_at(self.position_ms()) {
-                self.fail(error);
-                return;
+            match self.rebuild_at(self.position_ms()) {
+                Ok(true) => {}
+                Ok(false) => return self.end_now(),
+                Err(error) => return self.fail(error),
             }
         }
         self.preload_if_due();
@@ -151,19 +154,22 @@ impl EnginePlayback {
         self.playing = false;
     }
 
-    /// Replaces what the stream holds with the current track from `position_ms`.
-    fn rebuild_at(&mut self, position_ms: u64) -> Result<(), AppError> {
+    /// Replaces what the stream holds with the current track from `position_ms`. `Ok(false)`
+    /// when no audio is left there.
+    fn rebuild_at(&mut self, position_ms: u64) -> Result<bool, AppError> {
         let Some(current) = self.current.as_mut() else {
-            return Ok(());
+            return Ok(true);
         };
-        let decoder = current.reopen_at(position_ms)?;
+        let Some(decoder) = current.reopen_at(position_ms)? else {
+            return Ok(false);
+        };
         self.device.clear();
         self.next.unqueue();
         self.stage(decoder);
         if self.playing {
             self.device.play();
         }
-        Ok(())
+        Ok(true)
     }
 
     /// Hands `decoder` to the stream, or keeps it until a stream opens.
@@ -202,6 +208,21 @@ impl EnginePlayback {
                 }
             }
         }
+    }
+
+    /// Catches up with a hand-over the output already made between ticks, so a command acts
+    /// on the track that is really playing.
+    fn sync_with_stream(&mut self) {
+        if self.device.is_open() {
+            self.follow_queue();
+        }
+    }
+
+    /// Ends the current track at once, dropping whatever the stream still holds.
+    fn end_now(&mut self) {
+        self.device.clear();
+        self.next.unqueue();
+        self.end_current();
     }
 
     fn start_queued(&mut self, next: EngineTrack) {
@@ -263,6 +284,7 @@ impl EnginePlayback {
     /// The device went away: pause and release it, ready to resume on the default device at
     /// the next `Play` (FR-005-14). Nothing is reported when nothing was loaded.
     fn lose_device(&mut self) {
+        self.sync_with_stream();
         self.playing = false;
         if self.current.is_some() {
             self.events.send(EngineEvent::DeviceLost);
@@ -290,8 +312,9 @@ impl EnginePlayback {
         let Some(current) = self.current.as_mut() else {
             return;
         };
+        // Nothing staged when no audio is left: the next `Play` ends the track.
         match current.reopen_at(position_ms) {
-            Ok(decoder) => self.staged = Some(decoder),
+            Ok(decoder) => self.staged = decoder,
             Err(error) => self.fail(error),
         }
     }
