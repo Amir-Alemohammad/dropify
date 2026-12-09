@@ -16,3 +16,11 @@ Plan: [plan.md](plan.md). Tags: `[assistant]` done by the assistant, `[owner]` d
 - [ ] [owner] Confirm "Recently added" covers 30 days (proposed)
 - [ ] [owner] Confirm featured artists stay inside titles for now (proposed)
 - [ ] [owner] Confirm the Most played sort option (proposed)
+
+## Notes
+
+- Owner-guided check session, 2026-12-09 (ruling R82), app run with isolated data folders; the real Telegram folder was only read (93 tracks):
+  - Pass: AC-006-1 (views and counts), AC-006-2/AC-006-3 (search, including Arabic ي/ك and ZWNJ), AC-006-4/AC-006-8 (sort, last view and scroll restored after restart), AC-006-5 (row click plays a frozen context), AC-006-6 (Show in folder opens Files with the file selected), keyboard access including Ctrl+F on the Persian layout, multi-select "Add to queue", player-bar title/artist links, narrow-window Rescan, one wheel notch = 5 volume (spec 008 carry), no audio gap during Rescan (AC-002-7).
+  - Open, found in the session: the Properties dialog is covered by the track list's sticky column header (z-index), the long path wraps awkwardly, and missing values read "None".
+  - Open, unverified: the tag-edit checks on generated test files (spec 003 AC-003-4 to AC-003-7) left no override in the database and no change in `tagged.mp3`; it is not yet known whether the edits were not made or saving failed silently. Re-run them first in the next session.
+  - The final whole-branch review of spec 006 was not run before the owner asked to merge.
