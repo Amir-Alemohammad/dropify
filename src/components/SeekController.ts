@@ -13,6 +13,7 @@ interface PendingSeek {
  * and how long to keep the target on screen so the bar does not jump back (FR-008-3).
  */
 export class SeekController {
+  private dragging = false;
   private dragTargetMs: number | null = null;
   private pending: PendingSeek | null = null;
 
@@ -22,52 +23,67 @@ export class SeekController {
   ) {}
 
   get isDragging(): boolean {
-    return this.dragTargetMs !== null;
+    return this.dragging;
   }
 
   /** Starts a drag; with a fraction it is also the click point. */
   beginDrag(fraction?: number): void {
     this.pending = null;
+    this.dragging = true;
     this.dragTargetMs = null;
     if (fraction !== undefined) {
       this.dragTo(fraction);
     }
   }
 
+  /** Ignored unless a drag is active, so a stray move can never start one. */
   dragTo(fraction: number): void {
+    if (!this.dragging) {
+      return;
+    }
     this.dragTargetMs = this.fractionToMs(fraction);
   }
 
   /** The position to seek to, once; null when nothing was dragged. */
   release(): number | null {
     const target = this.dragTargetMs;
-    this.dragTargetMs = null;
+    this.cancelDrag();
     if (target !== null) {
       this.hold(target);
     }
     return target;
   }
 
+  /** Aborts the drag without a seek and without holding a target (pointer cancel, lost capture). */
+  cancelDrag(): void {
+    this.dragging = false;
+    this.dragTargetMs = null;
+  }
+
   /** Arrow keys: the position to seek to, a step before or after what the bar shows. */
   step(positionMs: number, direction: 1 | -1): number {
+    this.cancelDrag();
     const target = this.clamp(this.display(positionMs) + direction * SEEK_STEP_MS);
     this.hold(target);
     return target;
   }
 
-  /** What the bar shows for the latest position event. */
+  /** What the bar shows for the latest position event. Pure; call `observe` for each event too. */
   display(positionMs: number): number {
     if (this.dragTargetMs !== null) {
       return this.dragTargetMs;
     }
-    if (this.pending === null) {
-      return positionMs;
-    }
-    if (this.hasSettled(this.pending, positionMs)) {
-      this.pending = null;
+    if (this.pending === null || this.hasSettled(this.pending, positionMs)) {
       return positionMs;
     }
     return this.pending.targetMs;
+  }
+
+  /** Takes in a position event: once it settled the seek, the held target is dropped for good. */
+  observe(positionMs: number): void {
+    if (this.pending !== null && this.hasSettled(this.pending, positionMs)) {
+      this.pending = null;
+    }
   }
 
   private hold(targetMs: number): void {

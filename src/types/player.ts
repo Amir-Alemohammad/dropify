@@ -25,9 +25,10 @@ export type PlayerStoreState = PlayerData & PlayerActions;
 /** What the seek bar needs from `useSeekBar`: the time to show and the gestures to forward. */
 export interface SeekBarBinding {
   shownMs: number;
-  isDragging: boolean;
   beginDrag: (fraction: number) => void;
   dragTo: (fraction: number) => void;
+  /** Aborts the drag with no seek. */
+  cancelDrag: () => void;
   /** Seeks once to the dragged-to position. */
   release: () => void;
   step: (direction: 1 | -1) => void;

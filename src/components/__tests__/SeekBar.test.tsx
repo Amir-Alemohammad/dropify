@@ -5,7 +5,11 @@ vi.mock("../../services/PlayerService", () => ({
   PlayerService: { seek: vi.fn() },
 }));
 
-import { IDLE_PLAYER_STATE } from "../../constants/player";
+import {
+  IDLE_PLAYER_STATE,
+  SEEK_HOLD_REDRAW_MARGIN_MS,
+  SEEK_HOLD_TIMEOUT_MS,
+} from "../../constants/player";
 import { PlayerService } from "../../services/PlayerService";
 import { useLibraryStore } from "../../state/useLibraryStore";
 import { usePlayerStore } from "../../state/usePlayerStore";
@@ -30,7 +34,10 @@ describe("SeekBar", () => {
       player: { ...IDLE_PLAYER_STATE, current: 1, playing: true, position_ms: 83_000 },
     });
   });
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
 
   const slider = () => {
     const bar = screen.getByRole("slider");
@@ -109,5 +116,106 @@ describe("SeekBar", () => {
     render(<SeekBar />);
     expect(screen.getByText("1:23").className).toContain("num");
     expect(screen.getByText("3:45").className).toContain("num");
+  });
+
+  it("aborts the drag on pointer cancel without seeking, then follows the position again", () => {
+    render(<SeekBar />);
+    const bar = slider();
+    fireEvent.pointerDown(bar, { clientX: 100 });
+    fireEvent.pointerCancel(bar);
+
+    expect(service.seek).not.toHaveBeenCalled();
+    setPosition(90_000);
+    expect(bar.getAttribute("aria-valuenow")).toBe("90");
+    fireEvent.pointerUp(bar);
+    expect(service.seek).not.toHaveBeenCalled();
+  });
+
+  it("aborts the drag when pointer capture is lost, so the bar is never stuck", () => {
+    render(<SeekBar />);
+    const bar = slider();
+    fireEvent.pointerDown(bar, { clientX: 100 });
+    fireEvent.lostPointerCapture(bar);
+
+    expect(service.seek).not.toHaveBeenCalled();
+    setPosition(90_000);
+    expect(bar.getAttribute("aria-valuenow")).toBe("90");
+  });
+
+  it("keeps the hold when capture is released after a normal pointer up", () => {
+    render(<SeekBar />);
+    const bar = slider();
+    fireEvent.pointerDown(bar, { clientX: 100 });
+    fireEvent.pointerUp(bar);
+    fireEvent.lostPointerCapture(bar);
+
+    setPosition(84_000);
+    expect(bar.getAttribute("aria-valuenow")).toBe("112");
+  });
+
+  it("ignores a drag started with a non-primary button", () => {
+    render(<SeekBar />);
+    const bar = slider();
+    fireEvent.pointerDown(bar, { clientX: 100, button: 2 });
+    fireEvent.pointerUp(bar);
+    expect(service.seek).not.toHaveBeenCalled();
+  });
+
+  it("uses the duration the core reports, falling back to the track's", () => {
+    usePlayerStore.setState((s) => ({ player: { ...s.player, duration_ms: 100_000 } }));
+    render(<SeekBar />);
+    expect(slider().getAttribute("aria-valuemax")).toBe("100");
+
+    act(() => usePlayerStore.setState((s) => ({ player: { ...s.player, duration_ms: 0 } })));
+    expect(slider().getAttribute("aria-valuemax")).toBe("225");
+  });
+
+  it("never shows a position past the duration", () => {
+    usePlayerStore.setState((s) => ({ player: { ...s.player, duration_ms: 100_000 } }));
+    render(<SeekBar />);
+    setPosition(130_000);
+    const bar = slider();
+    expect(bar.getAttribute("aria-valuenow")).toBe("100");
+    expect(bar.getAttribute("aria-valuetext")).toBe("1:40 of 1:40");
+  });
+
+  it("drops the held target when the track changes mid-hold", () => {
+    useLibraryStore.setState((s) => ({
+      tracksById: { ...s.tracksById, 2: { id: 2, duration_ms: 225_000 } as Track },
+    }));
+    render(<SeekBar />);
+    const bar = slider();
+    fireEvent.pointerDown(bar, { clientX: 100 });
+    fireEvent.pointerUp(bar);
+
+    act(() =>
+      usePlayerStore.setState((s) => ({ player: { ...s.player, current: 2, position_ms: 0 } })),
+    );
+    expect(bar.getAttribute("aria-valuenow")).toBe("0");
+  });
+
+  it("stops holding the target after the timeout when no position event arrives", () => {
+    vi.useFakeTimers();
+    render(<SeekBar />);
+    const bar = slider();
+    fireEvent.pointerDown(bar, { clientX: 100 });
+    fireEvent.pointerUp(bar);
+    expect(bar.getAttribute("aria-valuenow")).toBe("112");
+
+    act(() => {
+      vi.advanceTimersByTime(SEEK_HOLD_TIMEOUT_MS + SEEK_HOLD_REDRAW_MARGIN_MS);
+    });
+    expect(bar.getAttribute("aria-valuenow")).toBe("83");
+  });
+
+  it("seeks to the end and holds it while the position is still below", () => {
+    render(<SeekBar />);
+    const bar = slider();
+    fireEvent.pointerDown(bar, { clientX: 400 });
+    fireEvent.pointerUp(bar);
+
+    expect(service.seek).toHaveBeenCalledWith(225_000);
+    setPosition(84_000);
+    expect(bar.getAttribute("aria-valuenow")).toBe("225");
   });
 });

@@ -21,3 +21,9 @@ export const SEEK_HOLD_TIMEOUT_MS = 1_500;
 
 /** A position event counts as "arrived at the seek target" when it is at or after the target by no more than this. */
 export const SEEK_SETTLE_WINDOW_MS = 1_000;
+
+/** The redraw that ends a hold waits this much longer, so it never fires before the hold has expired. */
+export const SEEK_HOLD_REDRAW_MARGIN_MS = 50;
+
+/** Arrow keys on the seek bar and the direction each one seeks in. */
+export const SEEK_KEY_DIRECTION = { ArrowRight: 1, ArrowLeft: -1 } as const;

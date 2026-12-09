@@ -5,6 +5,13 @@ import { SeekController } from "../SeekController";
 
 const DURATION = 200_000;
 
+/** What the hook does for a position event: render with it, then take it in. */
+const show = (controller: SeekController, positionMs: number): number => {
+  const shown = controller.display(positionMs);
+  controller.observe(positionMs);
+  return shown;
+};
+
 describe("SeekController", () => {
   const make = (now = { value: 0 }) => ({
     now,
@@ -59,10 +66,10 @@ describe("SeekController", () => {
     controller.beginDrag(0.5);
     controller.release();
 
-    expect(controller.display(30_000)).toBe(100_000);
-    expect(controller.display(99_750)).toBe(100_000);
-    expect(controller.display(100_250)).toBe(100_250);
-    expect(controller.display(100_500)).toBe(100_500);
+    expect(show(controller, 30_000)).toBe(100_000);
+    expect(show(controller, 99_750)).toBe(100_000);
+    expect(show(controller, 100_250)).toBe(100_250);
+    expect(show(controller, 102_000)).toBe(102_000);
   });
 
   it("keeps the target after a backward seek while stale later positions arrive", () => {
@@ -70,8 +77,8 @@ describe("SeekController", () => {
     controller.beginDrag(0.1);
     controller.release();
 
-    expect(controller.display(150_000)).toBe(20_000);
-    expect(controller.display(20_250)).toBe(20_250);
+    expect(show(controller, 150_000)).toBe(20_000);
+    expect(show(controller, 20_250)).toBe(20_250);
   });
 
   it("stops holding the target after the timeout", () => {
@@ -101,5 +108,45 @@ describe("SeekController", () => {
     const { controller } = make();
     expect(controller.step(DURATION - 1_000, 1)).toBe(DURATION);
     expect(make().controller.step(2_000, -1)).toBe(0);
+  });
+
+  it("display has no side effects", () => {
+    const { controller } = make();
+    controller.beginDrag(0.5);
+    controller.release();
+
+    expect(controller.display(100_250)).toBe(100_250);
+    expect(controller.display(102_000)).toBe(100_000);
+  });
+
+  it("cancels a drag without a seek or a hold", () => {
+    const { controller } = make();
+    controller.beginDrag(0.5);
+    controller.cancelDrag();
+
+    expect(controller.isDragging).toBe(false);
+    expect(controller.release()).toBeNull();
+    expect(controller.display(7_000)).toBe(7_000);
+  });
+
+  it("ignores a move when no drag is active", () => {
+    const { controller } = make();
+    controller.dragTo(0.5);
+    expect(controller.isDragging).toBe(false);
+    expect(controller.display(7_000)).toBe(7_000);
+  });
+
+  it("a step during a drag ends the drag, so release does not seek the old target", () => {
+    const { controller } = make();
+    controller.beginDrag(0.5);
+    controller.step(10_000, 1);
+    expect(controller.release()).toBeNull();
+  });
+
+  it("seeks to the very end", () => {
+    const { controller } = make();
+    controller.beginDrag(1);
+    expect(controller.release()).toBe(DURATION);
+    expect(show(controller, DURATION - 3_000)).toBe(DURATION);
   });
 });

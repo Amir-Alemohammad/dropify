@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useReducer, useRef } from "react";
 
 import { SeekController } from "../components/SeekController";
-import { SEEK_HOLD_TIMEOUT_MS } from "../constants/player";
+import { SEEK_HOLD_REDRAW_MARGIN_MS, SEEK_HOLD_TIMEOUT_MS } from "../constants/player";
 import { usePlayerStore } from "../state/usePlayerStore";
 import type { SeekBarBinding } from "../types/player";
 
@@ -21,23 +21,32 @@ export function useSeekBar(
   // eslint-disable-next-line react-hooks/exhaustive-deps -- a new track restarts the controller
   const controller = useMemo(() => new SeekController(durationMs), [trackId, durationMs]);
 
+  const shownMs = controller.display(positionMs);
+  useEffect(() => {
+    controller.observe(positionMs);
+  }, [controller, positionMs]);
+
   useEffect(() => () => clearTimeout(holdTimer.current), []);
 
   const sendSeek = (targetMs: number) => {
     void seek(targetMs);
     clearTimeout(holdTimer.current);
-    holdTimer.current = setTimeout(redraw, SEEK_HOLD_TIMEOUT_MS);
+    holdTimer.current = setTimeout(redraw, SEEK_HOLD_TIMEOUT_MS + SEEK_HOLD_REDRAW_MARGIN_MS);
     redraw();
   };
 
   return {
-    shownMs: controller.display(positionMs),
+    shownMs,
     beginDrag: (fraction) => {
       controller.beginDrag(fraction);
       redraw();
     },
     dragTo: (fraction) => {
       controller.dragTo(fraction);
+      redraw();
+    },
+    cancelDrag: () => {
+      controller.cancelDrag();
       redraw();
     },
     release: () => {
@@ -47,6 +56,5 @@ export function useSeekBar(
       }
     },
     step: (direction) => sendSeek(controller.step(positionMs, direction)),
-    isDragging: controller.isDragging,
   };
 }
