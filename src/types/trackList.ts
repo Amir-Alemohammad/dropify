@@ -49,6 +49,8 @@ export interface VirtualRowsProps {
   activeIndex: number;
   /** Row to scroll into view after a keyboard move; null leaves the scroll alone. */
   scrollTarget: number | null;
+  /** Row the player bar asked to show; it is centred in the view. Null when there is no request. */
+  revealIndex: number | null;
   scrollRef: RefObject<HTMLDivElement | null>;
   renderRow: RenderRow;
 }

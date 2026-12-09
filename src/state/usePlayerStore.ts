@@ -99,6 +99,7 @@ export const usePlayerStore = create<PlayerStoreState>((set, get) => {
   return {
     player: IDLE_PLAYER_STATE,
     queue: null,
+    source: null,
     pendingVolume: null,
 
     start: () => {
@@ -109,7 +110,10 @@ export const usePlayerStore = create<PlayerStoreState>((set, get) => {
       return started;
     },
 
-    playContext: (context, start) => run(() => PlayerService.playContext(context, start)),
+    playContext: async (context, start) => {
+      set({ source: context.kind });
+      await run(() => PlayerService.playContext(context, start));
+    },
     togglePlay: () => run(() => PlayerService.togglePlay()),
     seek: (positionMs) => run(() => PlayerService.seek(positionMs)),
     next: () => run(() => PlayerService.next()),

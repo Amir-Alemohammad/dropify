@@ -3,6 +3,7 @@ import { SortSelect } from "../components/SortSelect";
 import { VIEW_HEADER_LABELS, VIEW_LABELS } from "../constants/labels";
 import { useUiStore } from "../state/useUiStore";
 import type { ViewHeaderProps } from "../types/trackList";
+import { NarrowRescanButton } from "./NarrowRescanButton";
 
 /** The top of a view: label, title, summary line, actions, search and sort (FR-006-2). */
 export function ViewHeader({ route, title, subtitle, actions, sortable }: ViewHeaderProps) {
@@ -34,6 +35,7 @@ export function ViewHeader({ route, title, subtitle, actions, sortable }: ViewHe
           />
         </label>
         {sortable && <SortSelect route={route} />}
+        <NarrowRescanButton />
       </div>
     </header>
   );

@@ -1,6 +1,7 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 
+import { useScrollMargin } from "../hooks/useScrollMargin";
 import { RangeWithActive } from "../services/library/RangeWithActive";
 import { TRACK_ROW_HEIGHT, VIRTUAL_INITIAL_RECT, VIRTUAL_OVERSCAN } from "../constants/trackList";
 import type { VirtualRowsProps } from "../types/trackList";
@@ -10,9 +11,13 @@ export function VirtualRows({
   tracks,
   activeIndex,
   scrollTarget,
+  revealIndex,
   scrollRef,
   renderRow,
 }: VirtualRowsProps) {
+  const listRef = useRef<HTMLDivElement>(null);
+  // The sticky header sits above the rows in the same scroll element; the window must skip it.
+  const scrollMargin = useScrollMargin(scrollRef, listRef);
   // The virtualizer returns functions React Compiler cannot memoize; the rule only skips this component.
   // eslint-disable-next-line react-hooks/incompatible-library
   const virtualizer = useVirtualizer({
@@ -21,6 +26,7 @@ export function VirtualRows({
     estimateSize: () => TRACK_ROW_HEIGHT,
     overscan: VIRTUAL_OVERSCAN,
     initialRect: VIRTUAL_INITIAL_RECT,
+    scrollMargin,
     // The row that holds the tab stop and focus stays drawn, so scrolling away does not drop focus.
     rangeExtractor: (range) => RangeWithActive.extract(range, activeIndex),
   });
@@ -32,13 +38,22 @@ export function VirtualRows({
     }
   }, [virtualizer, scrollTarget]);
 
+  // On first mount the virtualizer attaches to the scroll element after this effect; waiting a
+  // frame keeps its first (top) position from overwriting the reveal. The request is already
+  // cleared by then, so the frame is not cancelled when the component re-renders.
+  useEffect(() => {
+    if (revealIndex !== null) {
+      requestAnimationFrame(() => virtualizer.scrollToIndex(revealIndex, { align: "center" }));
+    }
+  }, [virtualizer, revealIndex]);
+
   return (
-    <div className="virtual-rows" style={{ height: virtualizer.getTotalSize() }}>
+    <div ref={listRef} className="virtual-rows" style={{ height: virtualizer.getTotalSize() }}>
       {virtualizer.getVirtualItems().map((item) => (
         <div
           key={tracks[item.index].id}
           className="virtual-row"
-          style={{ height: item.size, transform: `translateY(${item.start}px)` }}
+          style={{ height: item.size, transform: `translateY(${item.start - scrollMargin}px)` }}
         >
           {renderRow(tracks[item.index], item.index)}
         </div>

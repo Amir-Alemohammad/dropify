@@ -82,6 +82,7 @@ export const VIEW_HEADER_LABELS = {
   sort: "Sort",
   play: "Play",
   shuffle: "Shuffle",
+  rescan: "Rescan",
   trackCount: (count: number) => `${count} ${count === 1 ? "track" : "tracks"}`,
   artistCount: (count: number) => `${count} ${count === 1 ? "artist" : "artists"}`,
   withoutArtist: (count: number) =>

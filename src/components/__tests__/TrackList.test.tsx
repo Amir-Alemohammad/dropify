@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../services/PlayerService", () => ({
@@ -58,6 +58,8 @@ describe("TrackList", () => {
   });
   afterEach(() => {
     cleanup();
+    vi.restoreAllMocks();
+    Reflect.deleteProperty(HTMLElement.prototype, "scrollHeight");
     restoreListSize();
   });
 
@@ -331,6 +333,49 @@ describe("TrackList", () => {
 
       new RowShortcuts().playFocusedRow();
       expect(onPlay).toHaveBeenCalledWith(expect.objectContaining({ id: 2 }));
+    });
+  });
+  describe("reveal request from the player bar", () => {
+    const wrap = () => document.querySelector(".list-wrap") as HTMLElement;
+
+    it("centres the requested row once and clears the request", () => {
+      stubListSize(800, 600);
+      useUiStore.setState({ revealId: 60 });
+
+      renderList(100);
+
+      // Row 60 (index 59) starts at 59 * 52 px; half the spare viewport height goes above it.
+      expect(wrap().scrollTop).toBe(59 * 52 - (600 - 52) / 2);
+      expect(useUiStore.getState().revealId).toBeNull();
+    });
+
+    it("does the same for a virtual list", async () => {
+      stubListSize(800, 600);
+      // happy-dom has no layout: give the scroll area its full height so the target is not clamped to 0.
+      Object.defineProperty(HTMLElement.prototype, "scrollHeight", {
+        configurable: true,
+        value: (VIRTUALIZE_ABOVE + 500) * 52,
+      });
+      // The virtualizer measures its scroll area with getBoundingClientRect.
+      vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
+        top: 0,
+        height: 600,
+        width: 800,
+      } as DOMRect);
+      useUiStore.setState({ revealId: 1500 });
+
+      renderList(VIRTUALIZE_ABOVE + 500);
+
+      await waitFor(() => expect(wrap().scrollTop).toBe(1499 * 52 - (600 - 52) / 2));
+    });
+
+    it("drops a request for a track the list does not have", () => {
+      useUiStore.setState({ revealId: 999 });
+
+      renderList(10);
+
+      expect(wrap().scrollTop).toBe(0);
+      expect(useUiStore.getState().revealId).toBeNull();
     });
   });
   describe("scroll memory", () => {

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef } from "react";
 
 import { TRACK_LIST_LABELS } from "../constants/labels";
 import { VIRTUALIZE_ABOVE } from "../constants/views";
+import { useRevealRow } from "../hooks/useRevealRow";
 import { useScrollMemory } from "../hooks/useScrollMemory";
 import { useRowNavigation } from "../hooks/useRowNavigation";
 import { useTrackMenu } from "../hooks/useTrackMenu";
@@ -17,6 +18,7 @@ import { VirtualRows } from "./VirtualRows";
 /** The scrolling list of rows; above `VIRTUALIZE_ABOVE` tracks only the visible window is drawn. */
 export function TrackList({ tracks, onPlay, onOpenArtist }: TrackListProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
+  const rowsRef = useRef<HTMLDivElement>(null);
   // Only these two fields: the position event arrives about 4 times a second and must not redraw the list.
   const currentId = usePlayerStore((state) => state.player.current);
   const playing = usePlayerStore((state) => state.player.playing);
@@ -25,6 +27,8 @@ export function TrackList({ tracks, onPlay, onOpenArtist }: TrackListProps) {
   useScrollMemory(scrollRef, view);
 
   const order = useMemo(() => tracks.map((track) => track.id), [tracks]);
+  const virtual = tracks.length > VIRTUALIZE_ABOVE;
+  const revealIndex = useRevealRow(scrollRef, rowsRef, order, virtual);
   const navigation = useRowNavigation(order);
   const { menu, openMenu, closeMenu } = useTrackMenu(order);
 
@@ -77,17 +81,19 @@ export function TrackList({ tracks, onPlay, onOpenArtist }: TrackListProps) {
     <div className="list-wrap" ref={scrollRef}>
       <TrackListHead />
       <div
+        ref={rowsRef}
         className="rows"
         role="listbox"
         aria-multiselectable="true"
         aria-label={TRACK_LIST_LABELS.list}
         onKeyDown={navigation.onKeyDown}
       >
-        {tracks.length > VIRTUALIZE_ABOVE ? (
+        {virtual ? (
           <VirtualRows
             tracks={tracks}
             activeIndex={navigation.activeIndex}
             scrollTarget={navigation.scrollTarget}
+            revealIndex={revealIndex}
             scrollRef={scrollRef}
             renderRow={renderRow}
           />

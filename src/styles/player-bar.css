@@ -31,6 +31,22 @@
   min-width: 0;
 }
 
+.np__link {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.np__link:hover {
+  text-decoration: underline;
+}
+
 .np__title {
   font-weight: 600;
 }

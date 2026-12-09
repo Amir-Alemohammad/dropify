@@ -122,4 +122,70 @@ describe("PlayerBar", () => {
     fireEvent.click(button);
     expect(button.className).not.toContain("is-on");
   });
+
+  describe("title and artist navigation (R70)", () => {
+    beforeEach(() => {
+      usePlayerStore.setState({ player: playerState({ current: 1, playing: true }) });
+      useUiStore.setState({ view: "recent", artist: null, query: "", revealId: null });
+    });
+
+    it("opens the source view of the playing context and asks to scroll to the playing row", () => {
+      usePlayerStore.setState({ source: "Liked" });
+      render(<PlayerBar />);
+
+      fireEvent.click(screen.getByRole("button", { name: "Alpha" }));
+
+      expect(useUiStore.getState().view).toBe("liked");
+      expect(useUiStore.getState().revealId).toBe(1);
+    });
+
+    it("opens All tracks when the context was not started in this window", () => {
+      usePlayerStore.setState({ source: null });
+      render(<PlayerBar />);
+
+      fireEvent.click(screen.getByRole("button", { name: "Alpha" }));
+
+      expect(useUiStore.getState().view).toBe("all");
+    });
+
+    it("opens the artist view of an artist context, and the search of a search context", () => {
+      usePlayerStore.setState({ source: { Artist: { name: "Ann" } } });
+      const { unmount } = render(<PlayerBar />);
+      fireEvent.click(screen.getByRole("button", { name: "Alpha" }));
+      expect(useUiStore.getState()).toMatchObject({ view: "artist", artist: "Ann", revealId: 1 });
+      unmount();
+
+      usePlayerStore.setState({ source: { Search: { query: "alp" } } });
+      render(<PlayerBar />);
+      fireEvent.click(screen.getByRole("button", { name: "Alpha" }));
+      expect(useUiStore.getState()).toMatchObject({ view: "all", query: "alp", revealId: 1 });
+    });
+
+    it("opens the artist view for the artist button", () => {
+      render(<PlayerBar />);
+
+      fireEvent.click(screen.getByRole("button", { name: "Ann" }));
+
+      expect(useUiStore.getState()).toMatchObject({ view: "artist", artist: "Ann" });
+    });
+
+    it("has no artist button for a track without an artist", () => {
+      usePlayerStore.setState({ player: playerState({ current: 2 }) });
+      render(<PlayerBar />);
+
+      expect(screen.queryByRole("button", { name: "Ann" })).toBeNull();
+      expect(screen.getByRole("button", { name: "Beta" })).toBeTruthy();
+    });
+
+    it("remembers the context a play started from", async () => {
+      service.playContext.mockResolvedValue(playerState({ current: 1 }));
+      usePlayerStore.setState({ player: IDLE_PLAYER_STATE, source: null });
+
+      await usePlayerStore
+        .getState()
+        .playContext({ kind: "Recent", label: "Recently added", track_ids: [1] }, 1);
+
+      expect(usePlayerStore.getState().source).toBe("Recent");
+    });
+  });
 });

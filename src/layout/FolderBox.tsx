@@ -1,29 +1,17 @@
 import { BidiText } from "../components/BidiText";
 import { FORMAT_LABELS } from "../constants/library";
+import { useRescan } from "../hooks/useRescan";
 import { useLibraryStore } from "../state/useLibraryStore";
-import { useUiStore } from "../state/useUiStore";
-import { errorMessage } from "../utils/errorMessage";
 import { formatScanTime } from "../utils/formatScanTime";
-import { rescanMessage } from "../utils/rescanMessage";
 
 /** Sidebar box: watched folder, counts, last scan time and the Rescan button. */
 export function FolderBox() {
   const folder = useLibraryStore((state) => state.folder);
   const trackCount = useLibraryStore((state) => state.order.length);
-  const scanning = useLibraryStore((state) => state.scanning);
-  const rescan = useLibraryStore((state) => state.rescan);
-  const showToast = useUiStore((state) => state.showToast);
+  const { scanning, rescan } = useRescan();
 
   if (!folder?.exists) {
     return null;
-  }
-
-  async function rescanAndReport() {
-    try {
-      showToast(rescanMessage(await rescan()));
-    } catch (error) {
-      showToast(errorMessage(error));
-    }
   }
 
   return (
@@ -42,7 +30,7 @@ export function FolderBox() {
         type="button"
         className="folder-button"
         disabled={scanning}
-        onClick={() => void rescanAndReport()}
+        onClick={() => void rescan()}
       >
         {scanning ? "Scanning…" : "Rescan"}
       </button>

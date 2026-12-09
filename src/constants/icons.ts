@@ -23,6 +23,7 @@ export const ICON_NAMES = [
   "play-next",
   "close",
   "folder",
+  "refresh",
 ] as const;
 
 /** Default icon edge length in px. */
@@ -57,4 +58,6 @@ export const ICON_PATHS: Record<IconName, string> = {
   close: "M6 6l12 12M18 6L6 18",
   folder:
     "M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18z",
+  // Not in the prototype: a circular arrow, for Rescan in a narrow window.
+  refresh: "M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7",
 };

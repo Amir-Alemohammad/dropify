@@ -1,3 +1,4 @@
+import type { ContextKind } from "./generated/ContextKind";
 import type { PlayContext } from "./generated/PlayContext";
 import type { PlayerState } from "./generated/PlayerState";
 import type { QueueSnapshot } from "./generated/QueueSnapshot";
@@ -9,6 +10,11 @@ export interface PlayerData {
   player: PlayerState;
   /** Null until the first queue snapshot arrives. */
   queue: QueueSnapshot | null;
+  /**
+   * Where the playing context came from, as last started from this window; null when the
+   * session was restored (the core reports only the context's label).
+   */
+  source: ContextKind | null;
   /** The volume last asked for while its answer is still on the way; steps start from it. */
   pendingVolume: number | null;
 }

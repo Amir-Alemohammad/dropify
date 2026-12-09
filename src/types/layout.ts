@@ -1,3 +1,4 @@
+import type { TrackId } from "./generated/TrackId";
 import type { IconName } from "./ui";
 import type { NavViewId, SortKey, ViewRoute } from "./view";
 
@@ -17,6 +18,10 @@ export interface UiState {
   query: string;
   /** The sort chosen per view; a view with no entry uses the default. */
   sorts: Partial<Record<ViewRoute, SortKey>>;
+  /** A track the list should scroll to once it is shown (player bar title); cleared on arrival or navigation. */
+  revealId: TrackId | null;
+  revealTrack: (id: TrackId) => void;
+  clearReveal: () => void;
   showView: (view: ViewRoute) => void;
   openArtist: (artist: string) => void;
   setQuery: (query: string) => void;
