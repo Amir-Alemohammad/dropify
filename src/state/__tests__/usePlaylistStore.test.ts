@@ -3,42 +3,47 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../../services/PlaylistService", () => ({
   PlaylistService: { list: vi.fn(), onChanged: vi.fn() },
 }));
-vi.mock("../../services/LibraryService", () => ({
-  LibraryService: { onChanged: vi.fn() },
-}));
-
-import { LibraryService } from "../../services/LibraryService";
 import { PlaylistService } from "../../services/PlaylistService";
 import { makeTrack } from "../../services/library/__tests__/trackFixture";
-import type { LibraryChanged } from "../../types/generated/LibraryChanged";
+import type { FolderStatus } from "../../types/generated/FolderStatus";
 import type { Playlist } from "../../types/generated/Playlist";
 import { useLibraryStore } from "../useLibraryStore";
 import { usePlaylistStore } from "../usePlaylistStore";
 
 const playlists = vi.mocked(PlaylistService);
-const library = vi.mocked(LibraryService);
 
 const road: Playlist = { id: 1, name: "Road", track_ids: [1, 2], position: 0 };
 const gym: Playlist = { id: 2, name: "Gym", track_ids: [2], position: 1 };
 
 let onPlaylists: (all: Playlist[]) => void;
-let onLibrary: (change: LibraryChanged) => void;
 const unsubscribePlaylists = vi.fn();
-const unsubscribeLibrary = vi.fn();
+
+const folder = { path: "/music" } as FolderStatus;
+
+function loadLibrary(ids: number[]) {
+  useLibraryStore.setState({
+    folder,
+    order: ids,
+    tracksById: Object.fromEntries(ids.map((id) => [id, makeTrack(id)])),
+  });
+}
+
+function applyChange(change: { changed: number[]; removed: number[]; liked?: boolean }) {
+  useLibraryStore.getState().applyChange({
+    changed: change.changed.map((id) => makeTrack(id, { liked: change.liked ?? false })),
+    removed: change.removed,
+  });
+}
 
 describe("usePlaylistStore", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     usePlaylistStore.setState({ playlists: [], loadError: null });
-    useLibraryStore.setState({ tracksById: { 1: makeTrack(1), 2: makeTrack(2) }, order: [1, 2] });
+    loadLibrary([1, 2]);
     playlists.list.mockResolvedValue([road]);
     playlists.onChanged.mockImplementation(async (handler) => {
       onPlaylists = handler;
       return unsubscribePlaylists;
-    });
-    library.onChanged.mockImplementation(async (handler) => {
-      onLibrary = handler;
-      return unsubscribeLibrary;
     });
   });
 
@@ -62,7 +67,7 @@ describe("usePlaylistStore", () => {
     stop();
   });
 
-  it("start is idempotent and stop unsubscribes both listeners", async () => {
+  it("start is idempotent and stop unsubscribes", async () => {
     const first = started();
     const second = started();
     const stop = await first;
@@ -71,7 +76,6 @@ describe("usePlaylistStore", () => {
     expect(playlists.onChanged).toHaveBeenCalledTimes(1);
     stop();
     expect(unsubscribePlaylists).toHaveBeenCalledTimes(1);
-    expect(unsubscribeLibrary).toHaveBeenCalledTimes(1);
   });
 
   it("does not leak subscriptions when the load fails, and can start again", async () => {
@@ -84,32 +88,46 @@ describe("usePlaylistStore", () => {
     stop();
   });
 
-  it("refetches when library:changed brings back a track it did not know (R90)", async () => {
+  it("refetches once when tracks are added after the library loaded (R90)", async () => {
     const stop = await started();
     playlists.list.mockResolvedValueOnce([road, gym]);
 
-    onLibrary({ changed: [makeTrack(3)], removed: [] });
+    applyChange({ changed: [3], removed: [] });
     await vi.waitFor(() => expect(usePlaylistStore.getState().playlists).toEqual([road, gym]));
 
     expect(playlists.list).toHaveBeenCalledTimes(2);
     stop();
   });
 
-  it("refetches when library:changed removes a track", async () => {
+  it("refetches once when a track is removed", async () => {
     const stop = await started();
 
-    onLibrary({ changed: [], removed: [2] });
+    applyChange({ changed: [], removed: [2] });
 
     await vi.waitFor(() => expect(playlists.list).toHaveBeenCalledTimes(2));
     stop();
   });
 
-  it("does not refetch for a like or a tag edit on a known track", async () => {
+  it("with the real boot order, the library loading and then a like never refetch", async () => {
+    useLibraryStore.setState({ folder: null, order: [], tracksById: {} });
     const stop = await started();
 
-    onLibrary({ changed: [makeTrack(1, { liked: true })], removed: [] });
+    loadLibrary([1, 2]);
+    applyChange({ changed: [1], removed: [], liked: true });
+    applyChange({ changed: [2], removed: [] });
 
     expect(playlists.list).toHaveBeenCalledTimes(1);
+    applyChange({ changed: [3], removed: [] });
+    await vi.waitFor(() => expect(playlists.list).toHaveBeenCalledTimes(2));
     stop();
+  });
+
+  it("stops following the library once stopped", async () => {
+    const stop = await started();
+    stop();
+
+    applyChange({ changed: [], removed: [2] });
+
+    expect(playlists.list).toHaveBeenCalledTimes(1);
   });
 });

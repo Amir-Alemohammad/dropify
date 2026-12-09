@@ -5,13 +5,16 @@ use std::sync::Arc;
 
 use common::fake_clock::FakeClock;
 use common::recording_sink::RecordingSink;
+use dropify_lib::app::AppState;
 use dropify_lib::constants::events::{LIBRARY_CHANGED, PLAYLISTS_CHANGED};
 use dropify_lib::db::Database;
 use dropify_lib::errors::AppError;
 use dropify_lib::events::EventEmitter;
 use dropify_lib::library::{TrackCatalog, TrackRepository};
 use dropify_lib::metadata::CoverCache;
+use dropify_lib::paths::AppPaths;
 use dropify_lib::playlists::PlaylistService;
+use dropify_lib::settings::SettingsStore;
 use dropify_lib::types::{
     AudioFormat, FileEntry, LibraryChanged, Playlist, TrackId, TrackMetadata,
 };
@@ -490,4 +493,21 @@ fn add_rejects_unknown_playlist_and_missing_track() {
         "not_found"
     );
     assert!(order(&f, playlist.id).is_empty());
+}
+
+#[test]
+fn a_state_without_a_database_gives_the_stored_error_from_playlist_commands() {
+    let home = TempDir::new().unwrap();
+    let paths = AppPaths::with_root(home.path());
+    paths.ensure_dirs().unwrap();
+    let state = AppState::new(
+        paths.clone(),
+        SettingsStore::load(&paths),
+        EventEmitter::new(Arc::new(RecordingSink::default())),
+        Err(AppError::Database("disk is read-only".to_owned())),
+    );
+
+    let error = state.playlists.service().err().unwrap();
+
+    assert!(matches!(&error, AppError::Database(m) if m == "disk is read-only"));
 }

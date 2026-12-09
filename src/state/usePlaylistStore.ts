@@ -1,6 +1,5 @@
 import { create } from "zustand";
 
-import { LibraryService } from "../services/LibraryService";
 import { PlaylistService } from "../services/PlaylistService";
 import { TauriBridge } from "../services/TauriBridge";
 import type { PlaylistStoreState } from "../types/playlist";
@@ -11,24 +10,39 @@ import { useLibraryStore } from "./useLibraryStore";
 let started: Promise<() => void> | null = null;
 
 export const usePlaylistStore = create<PlaylistStoreState>((set) => {
+  /** A newer answer (a refetch or a playlists:changed) is never overwritten by an older one. */
+  let latest = 0;
+
   async function refetch(): Promise<void> {
+    const mine = ++latest;
     try {
-      set({ playlists: await PlaylistService.list() });
+      const playlists = await PlaylistService.list();
+      if (mine === latest) {
+        set({ playlists });
+      }
     } catch (failure) {
       console.error("Playlists could not be refreshed.", failure);
     }
   }
 
   async function subscribeAndLoad(): Promise<() => void> {
-    const presence = new LibraryPresence(useLibraryStore.getState().order);
+    const presence = new LibraryPresence();
+    presence.observe(useLibraryStore.getState());
     const unsubscribers = await Promise.all([
-      PlaylistService.onChanged((playlists) => set({ playlists })),
-      // A scan hiding or restoring tracks changes what playlists list, without a playlists event (R90).
-      LibraryService.onChanged((change) => {
-        if (presence.absorb(change)) {
-          void refetch();
-        }
+      PlaylistService.onChanged((playlists) => {
+        latest += 1;
+        set({ playlists });
       }),
+      // A scan hiding or restoring tracks changes what playlists list, without a playlists event (R90).
+      // Watching the library's track ids (not its events) ignores likes and tag edits, and the
+      // first snapshot, whatever order the stores start in.
+      Promise.resolve(
+        useLibraryStore.subscribe((library) => {
+          if (presence.observe(library)) {
+            void refetch();
+          }
+        }),
+      ),
     ]);
     const unsubscribeAll = () => unsubscribers.forEach((unsubscribe) => unsubscribe());
     try {

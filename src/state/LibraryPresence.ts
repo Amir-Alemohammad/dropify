@@ -1,22 +1,26 @@
-import type { LibraryChanged } from "../types/generated/LibraryChanged";
 import type { TrackId } from "../types/generated/TrackId";
+import type { LibraryData } from "../types/library";
 
 /**
- * Remembers which tracks the library has shown, to tell a change that adds or removes tracks
+ * Watches which tracks the library lists, to tell a change that adds or removes tracks
  * (which moves them in or out of playlists, R90) from a like or tag edit on a known track.
+ * The first snapshot only seeds it: until the library has a folder it has not loaded.
  */
 export class LibraryPresence {
-  private readonly known: Set<TrackId>;
+  private known: Set<TrackId> | null = null;
 
-  constructor(initial: Iterable<TrackId>) {
-    this.known = new Set(initial);
+  /** Records the library's tracks; true when they gained or lost a track since the last call. */
+  observe(library: Pick<LibraryData, "order" | "folder">): boolean {
+    const current = new Set(library.order);
+    const previous = this.known;
+    if (library.folder === null) {
+      return false;
+    }
+    this.known = current;
+    return previous !== null && !this.sameIds(previous, current);
   }
 
-  /** Records the change; true when it brought in an unknown track or dropped one. */
-  absorb(change: LibraryChanged): boolean {
-    const added = change.changed.filter((track) => !this.known.has(track.id));
-    added.forEach((track) => this.known.add(track.id));
-    change.removed.forEach((id) => this.known.delete(id));
-    return added.length > 0 || change.removed.length > 0;
+  private sameIds(a: ReadonlySet<TrackId>, b: ReadonlySet<TrackId>): boolean {
+    return a.size === b.size && [...a].every((id) => b.has(id));
   }
 }
