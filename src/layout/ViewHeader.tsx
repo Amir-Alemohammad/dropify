@@ -1,14 +1,40 @@
 import { Icon } from "../components/Icon";
-import { DEFAULT_VIEW_TITLE } from "../constants/layout";
+import { SortSelect } from "../components/SortSelect";
+import { VIEW_HEADER_LABELS, VIEW_LABELS } from "../constants/labels";
+import { useUiStore } from "../state/useUiStore";
+import type { ViewHeaderProps } from "../types/trackList";
 
-export function ViewHeader() {
+/** The top of a view: label, title, summary line, actions, search and sort (FR-006-2). */
+export function ViewHeader({ route, title, subtitle, actions, sortable }: ViewHeaderProps) {
+  const query = useUiStore((state) => state.query);
+  const setQuery = useUiStore((state) => state.setQuery);
+  const heading = VIEW_LABELS[route];
+
   return (
     <header className="head">
-      <h1 className="t-view-title">{DEFAULT_VIEW_TITLE}</h1>
-      <label className="search">
-        <Icon name="search" />
-        <input type="search" aria-label="Search" placeholder="Search tracks" />
-      </label>
+      <div className="head-top">
+        <div className="head-title">
+          <span className="t-label">{heading.eyebrow}</span>
+          <h1 className="t-view-title" dir="auto">
+            {title ?? heading.title}
+          </h1>
+          <p className="t-secondary head-sub">{subtitle}</p>
+        </div>
+        {actions && <div className="head-actions">{actions}</div>}
+      </div>
+      <div className="toolbar">
+        <label className="search">
+          <Icon name="search" />
+          <input
+            type="search"
+            aria-label={VIEW_HEADER_LABELS.search}
+            placeholder={VIEW_HEADER_LABELS.searchPlaceholder}
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </label>
+        {sortable && <SortSelect route={route} />}
+      </div>
     </header>
   );
 }

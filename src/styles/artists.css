@@ -1,0 +1,29 @@
+/* Artists grid (spec 006 FR-006-11). */
+.artists {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 18px;
+  padding: 12px;
+}
+
+.artist {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 14px;
+  text-align: start;
+}
+
+.artist:hover {
+  background: var(--surface-2);
+}
+
+.artist-name {
+  font-weight: 600;
+}
+
+.artist-meta {
+  color: var(--muted);
+  font-size: 12.5px;
+}

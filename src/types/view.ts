@@ -3,6 +3,12 @@ import type { TrackId } from "./generated/TrackId";
 
 export type ViewId = "all" | "recent" | "liked" | "needsTags" | "artist" | "playlist";
 
+/** A view that lists tracks; playlists join it with spec 007. */
+export type TrackViewId = Exclude<ViewId, "playlist">;
+
+/** Where the user is: a track view, or the grid of artists. */
+export type ViewRoute = TrackViewId | "artists";
+
 /** What a library view shows. Playlist ids are passed in until spec 007 owns playlists. */
 export type ViewSpec =
   | { id: "all" }
@@ -42,3 +48,9 @@ export interface KeyedTrack {
   /** Empty when the track has no artist. */
   artist: string;
 }
+
+/** A view with its own sidebar item; the Artist view sits under Artists. */
+export type NavViewId = Exclude<ViewRoute, "artist">;
+
+/** The count shown beside each sidebar view. */
+export type NavCountTable = Record<NavViewId, number>;

@@ -15,6 +15,8 @@ import "./styles/icon.css";
 import "./styles/cover.css";
 import "./styles/layout.css";
 import "./styles/sidebar.css";
+import "./styles/track-list.css";
+import "./styles/artists.css";
 import "./styles/player-bar.css";
 import "./styles/queue-drawer.css";
 import "./styles/seek-bar.css";

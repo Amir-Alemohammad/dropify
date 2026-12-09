@@ -23,12 +23,52 @@
   border-bottom: 1px solid var(--line);
 }
 
+.head-top {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.head-title {
+  flex: 1;
+  min-width: 0;
+}
+
 .head .t-view-title {
-  margin: 0;
+  margin: 2px 0 0;
+  line-height: 1.1;
+}
+
+.head-sub {
+  margin: 4px 0 0;
+}
+
+.head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.sort {
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--fg);
 }
 
 .search {
   display: flex;
+  flex: 1;
+  min-width: 200px;
   align-items: center;
   gap: 8px;
   max-width: 420px;

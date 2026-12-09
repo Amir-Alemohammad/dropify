@@ -1,4 +1,5 @@
 import type { IconName } from "./ui";
+import type { NavViewId, SortKey, ViewRoute } from "./view";
 
 /** `id` changes on every show, so repeating a message restarts its timer. */
 export interface ToastMessage {
@@ -8,6 +9,18 @@ export interface ToastMessage {
 
 export interface UiState {
   queueOpen: boolean;
+  /** The open view. */
+  view: ViewRoute;
+  /** The artist the Artist view shows; null in every other view. */
+  artist: string | null;
+  /** Search text; filters the open view and is cleared when the view changes. */
+  query: string;
+  /** The sort chosen per view; a view with no entry uses the default. */
+  sorts: Partial<Record<ViewRoute, SortKey>>;
+  showView: (view: ViewRoute) => void;
+  openArtist: (artist: string) => void;
+  setQuery: (query: string) => void;
+  setSort: (view: ViewRoute, sort: SortKey) => void;
   /** The visible toast, or null. */
   toast: ToastMessage | null;
   toggleQueue: () => void;
@@ -17,7 +30,7 @@ export interface UiState {
 }
 
 export interface NavItem {
-  id: string;
+  id: NavViewId;
   label: string;
   icon: IconName;
 }

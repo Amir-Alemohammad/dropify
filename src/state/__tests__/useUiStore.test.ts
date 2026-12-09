@@ -54,3 +54,31 @@ describe("useUiStore queue drawer", () => {
     vi.restoreAllMocks();
   });
 });
+
+describe("useUiStore views", () => {
+  it("starts on All tracks with no search and no chosen sorts", async () => {
+    const state = (await startStore(false)).getState();
+    expect([state.view, state.artist, state.query, state.sorts]).toEqual(["all", null, "", {}]);
+  });
+
+  it("opens an artist and clears the search", async () => {
+    const store = await startStore(false);
+    store.getState().setQuery("pish");
+    store.getState().openArtist("Example");
+    expect(store.getState()).toMatchObject({ view: "artist", artist: "Example", query: "" });
+  });
+
+  it("leaves the artist when another view opens", async () => {
+    const store = await startStore(false);
+    store.getState().openArtist("Example");
+    store.getState().showView("liked");
+    expect(store.getState()).toMatchObject({ view: "liked", artist: null });
+  });
+
+  it("keeps a sort per view", async () => {
+    const store = await startStore(false);
+    store.getState().setSort("all", "title");
+    store.getState().setSort("recent", "duration");
+    expect(store.getState().sorts).toEqual({ all: "title", recent: "duration" });
+  });
+});

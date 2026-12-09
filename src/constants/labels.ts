@@ -65,3 +65,90 @@ export const QUEUE_LABELS = {
   moved: (from: number, to: number, total: number) =>
     `Moved from position ${from + 1} to ${to + 1} of ${total}`,
 } as const;
+
+/** The small label above a view's title, and the title itself; the Artist view's title is the artist's name. */
+export const VIEW_LABELS = {
+  all: { eyebrow: "Library", title: "All tracks" },
+  recent: { eyebrow: "Library", title: "Recently added" },
+  artists: { eyebrow: "Library", title: "Artists" },
+  liked: { eyebrow: "Library", title: "Liked" },
+  needsTags: { eyebrow: "Library", title: "Needs tags" },
+  artist: { eyebrow: "Artist", title: "Artist" },
+} as const;
+
+export const VIEW_HEADER_LABELS = {
+  search: "Search",
+  searchPlaceholder: "Search tracks",
+  sort: "Sort",
+  play: "Play",
+  shuffle: "Shuffle",
+  trackCount: (count: number) => `${count} ${count === 1 ? "track" : "tracks"}`,
+  artistCount: (count: number) => `${count} ${count === 1 ? "artist" : "artists"}`,
+  withoutArtist: (count: number) =>
+    `${count} ${count === 1 ? "track" : "tracks"} without an artist`,
+} as const;
+
+export const SORT_LABELS = {
+  added: "Recently added",
+  title: "Title A-Z",
+  artist: "Artist A-Z",
+  duration: "Longest first",
+  playCount: "Most played",
+} as const;
+
+export const TRACK_ROW_LABELS = {
+  new: "New",
+  needsTags: "Needs tags",
+  error: "Can't play",
+  unknownArtist: "Unknown artist",
+  like: "Like",
+  more: "More actions",
+  arrivesWithPlaylists: "Arrives with playlists",
+} as const;
+
+export const TRACK_LIST_LABELS = {
+  list: "Tracks",
+  number: "#",
+  title: "Title",
+  artist: "Artist",
+  added: "Added",
+  duration: "Time",
+} as const;
+
+export const EMPTY_LABELS = {
+  search: {
+    title: (query: string) => `No tracks match “${query}”`,
+    hint: "Search looks in titles, artists, albums and the original file names.",
+  },
+  all: {
+    title: "No tracks yet",
+    hint: "Music files in your folder appear here automatically.",
+  },
+  recent: {
+    title: "No new files lately",
+    hint: "New Telegram downloads appear here automatically.",
+  },
+  liked: {
+    title: "No liked tracks yet",
+    hint: "Tap the heart on any track to keep it here.",
+  },
+  needsTags: {
+    title: "Every track has a name",
+    hint: "New downloads with number-only names will show up here.",
+  },
+  artist: {
+    title: "No tracks by this artist",
+    hint: "Tracks appear here when their artist matches.",
+  },
+  artists: {
+    title: "No artists yet",
+    hint: "Artists appear here once your tracks have an artist name.",
+  },
+  searchArtists: {
+    title: (query: string) => `No artists match “${query}”`,
+    hint: "Try part of the artist's name.",
+  },
+} as const;
+
+/** Shown as the label of a play context made from a search. */
+export const SEARCH_CONTEXT_LABEL = (query: string) => `Search “${query}”`;

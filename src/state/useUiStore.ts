@@ -16,7 +16,15 @@ export const useUiStore = create<UiState>((set) => {
   return {
     // The overlay would cover the list at startup, so it starts closed.
     queueOpen: QueuePreference.load() && !OverlayQuery.matches(),
+    view: "all",
+    artist: null,
+    query: "",
+    sorts: {},
     toast: null,
+    showView: (view) => set({ view, artist: null, query: "" }),
+    openArtist: (artist) => set({ view: "artist", artist, query: "" }),
+    setQuery: (query) => set({ query }),
+    setSort: (view, sort) => set((state) => ({ sorts: { ...state.sorts, [view]: sort } })),
     toggleQueue: () => set((state) => setQueueOpen(!state.queueOpen)),
     closeQueue: () => set(setQueueOpen(false)),
     showToast: (text) => set((state) => ({ toast: { id: (state.toast?.id ?? 0) + 1, text } })),

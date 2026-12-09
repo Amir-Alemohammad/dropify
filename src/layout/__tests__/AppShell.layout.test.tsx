@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../services/AppService", () => ({
@@ -63,8 +63,9 @@ describe("AppShell layout", () => {
     for (const button of screen.getAllByRole("button")) {
       expect(button.textContent || button.getAttribute("aria-label")).toBeTruthy();
     }
+    const playerBar = within(screen.getByRole("contentinfo"));
     for (const name of ["Previous", "Play", "Next", "Shuffle", "Repeat: off", "Show queue"]) {
-      expect(screen.getByRole("button", { name })).toBeTruthy();
+      expect(playerBar.getByRole("button", { name })).toBeTruthy();
     }
     expect(screen.getByRole("slider", { name: "Volume" })).toBeTruthy();
     expect(screen.getByRole("searchbox", { name: "Search" })).toBeTruthy();
@@ -74,7 +75,8 @@ describe("AppShell layout", () => {
     render(<AppShell />);
 
     for (const label of ["All tracks", "Recently added", "Artists", "Liked", "Needs tags"]) {
-      expect(screen.getByRole("button", { name: label })).toBeTruthy();
+      // Each item also shows its count after the label.
+      expect(screen.getByRole("button", { name: new RegExp(`^${label}`) })).toBeTruthy();
     }
     expect(screen.getByText("Playlists")).toBeTruthy();
   });

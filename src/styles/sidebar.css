@@ -61,13 +61,13 @@
   color: var(--fg);
 }
 
-.nav button[aria-current="true"] {
+.nav button[aria-current="page"] {
   background: var(--accent-soft);
   color: var(--fg);
   font-weight: 600;
 }
 
-.nav button[aria-current="true"] svg {
+.nav button[aria-current="page"] svg {
   color: var(--accent);
 }
 
