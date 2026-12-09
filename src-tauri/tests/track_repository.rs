@@ -256,6 +256,19 @@ fn last_error_is_stored_and_cleared() {
 }
 
 #[test]
+fn update_file_clears_the_last_error_of_the_replaced_file() {
+    let (_db, repo) = setup();
+    let id = insert(&repo, "song.mp3", "old");
+    repo.set_last_error(id, Some("the file is damaged"))
+        .unwrap();
+
+    repo.update_file(id, &entry("song.mp3", 500), "new", &metadata())
+        .unwrap();
+
+    assert_eq!(repo.get(id).unwrap().unwrap().last_error, None);
+}
+
+#[test]
 fn play_count_counts_only_completed_plays() {
     let (db, repo) = setup();
     let id = insert(&repo, "a/song.mp3", "fp1");

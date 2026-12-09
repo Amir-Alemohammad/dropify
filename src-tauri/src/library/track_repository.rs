@@ -273,6 +273,7 @@ impl TrackRepository {
         Ok(TrackId(conn.last_insert_rowid()))
     }
 
+    /// Stores a replaced file's new data. Its old play error no longer applies, so it is cleared.
     fn update_file_on(
         conn: &Connection,
         id: TrackId,
@@ -284,7 +285,7 @@ impl TrackRepository {
             "UPDATE tracks SET size = ?1, file_modified_at = ?2, format = ?3, \
              duration_ms = ?4, bitrate = ?5, tag_title = ?6, tag_artist = ?7, \
              tag_album = ?8, has_cover = ?9, guessed_title = ?10, guessed_artist = ?11, \
-             fingerprint = ?12 WHERE id = ?13",
+             fingerprint = ?12, last_error = NULL WHERE id = ?13",
             params![
                 entry.size as i64,
                 entry.modified_at,
