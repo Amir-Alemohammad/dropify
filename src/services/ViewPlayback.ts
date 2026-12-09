@@ -1,9 +1,7 @@
 import { usePlayerStore } from "../state/usePlayerStore";
 import type { PlayContext } from "../types/generated/PlayContext";
 import type { TrackId } from "../types/generated/TrackId";
-
-/** A number in [0, 1); injected so tests choose the "random" row. */
-export type RandomSource = () => number;
+import type { RandomSource } from "../types/view";
 
 /** Starts playback from a view's frozen context (FR-006-2, FR-006-5). */
 export class ViewPlayback {

@@ -1,4 +1,4 @@
-import type { ViewRoute } from "../types/view";
+import type { TrackViewId, ViewRoute } from "../types/view";
 
 /** Above this many rows the track list renders only the visible window. */
 export const VIRTUALIZE_ABOVE = 2000;
@@ -17,3 +17,11 @@ export const VIEW_ROUTES: readonly ViewRoute[] = [
   "artist",
   "artists",
 ];
+
+/** The track view each unparameterised play context came from. */
+export const NAMED_CONTEXT_VIEWS: Record<"All" | "Recent" | "Liked" | "NeedsTags", TrackViewId> = {
+  All: "all",
+  Recent: "recent",
+  Liked: "liked",
+  NeedsTags: "needsTags",
+};

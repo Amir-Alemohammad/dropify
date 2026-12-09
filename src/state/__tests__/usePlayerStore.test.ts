@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../../services/PlayerService", () => ({
   PlayerService: {
     setVolume: vi.fn(),
+    playContext: vi.fn(),
     next: vi.fn(),
     jumpTo: vi.fn(),
     removeUpNext: vi.fn(),
@@ -17,6 +18,7 @@ vi.mock("../../services/PlayerService", () => ({
 
 import { IDLE_PLAYER_STATE } from "../../constants/player";
 import { PlayerService } from "../../services/PlayerService";
+import type { PlayContext } from "../../types/generated/PlayContext";
 import type { PlayerState } from "../../types/generated/PlayerState";
 import type { QueueSnapshot } from "../../types/generated/QueueSnapshot";
 import { useUiStore } from "../useUiStore";
@@ -43,7 +45,12 @@ function captureSubscriptions() {
 describe("usePlayerStore", () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    usePlayerStore.setState({ player: IDLE_PLAYER_STATE, queue: null, pendingVolume: null });
+    usePlayerStore.setState({
+      player: IDLE_PLAYER_STATE,
+      queue: null,
+      source: null,
+      pendingVolume: null,
+    });
     useUiStore.setState({ toast: null });
   });
 
@@ -224,6 +231,28 @@ describe("usePlayerStore", () => {
       service.setVolume.mockRejectedValue(new Error("no device"));
       await usePlayerStore.getState().setVolume(55);
       expect(usePlayerStore.getState().pendingVolume).toBeNull();
+    });
+  });
+
+  describe("remembered play source", () => {
+    const context: PlayContext = { kind: "Liked", label: "Liked", track_ids: [1] };
+
+    it("is set once the core accepted the context", async () => {
+      service.playContext.mockResolvedValue(playing);
+
+      await usePlayerStore.getState().playContext(context, 1);
+
+      expect(usePlayerStore.getState().source).toBe("Liked");
+    });
+
+    it("keeps the old source when the play fails", async () => {
+      service.playContext.mockRejectedValue(new Error("boom"));
+      usePlayerStore.setState({ source: "Recent" });
+
+      await usePlayerStore.getState().playContext(context, 1);
+
+      expect(usePlayerStore.getState().source).toBe("Recent");
+      expect(useUiStore.getState().toast).not.toBeNull();
     });
   });
 });

@@ -1,16 +1,9 @@
+import { NAMED_CONTEXT_VIEWS } from "../../constants/views";
 import { useUiStore } from "../../state/useUiStore";
 import type { ContextKind } from "../../types/generated/ContextKind";
 import type { Track } from "../../types/generated/Track";
 import type { TrackId } from "../../types/generated/TrackId";
 import type { UiState } from "../../types/layout";
-import type { TrackViewId } from "../../types/view";
-
-const NAMED_VIEWS: Record<"All" | "Recent" | "Liked" | "NeedsTags", TrackViewId> = {
-  All: "all",
-  Recent: "recent",
-  Liked: "liked",
-  NeedsTags: "needsTags",
-};
 
 /** Player bar navigation (ruling R70): the playing track's source view, or its artist's view. */
 export class PlayingSourceNavigator {
@@ -37,7 +30,7 @@ export class PlayingSourceNavigator {
   /** False when there is no view for this source yet. */
   private static show(ui: UiState, source: ContextKind | null): boolean {
     if (source === null || typeof source === "string") {
-      ui.showView(NAMED_VIEWS[source ?? "All"]);
+      ui.showView(NAMED_CONTEXT_VIEWS[source ?? "All"]);
     } else if ("Artist" in source) {
       ui.openArtist(source.Artist.name);
     } else if ("Search" in source) {

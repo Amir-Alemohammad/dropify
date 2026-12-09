@@ -29,8 +29,8 @@ export class TagEditBuilder {
       title: TagEditBuilder.field(fields.title, initial.title, details.override_title),
       artist: TagEditBuilder.field(fields.artist, initial.artist, details.override_artist),
       write_to_file: writeToFile,
-      file_title: TagEditBuilder.blankToNull(fields.title),
-      file_artist: TagEditBuilder.blankToNull(fields.artist),
+      file_title: writeToFile ? TagEditBuilder.blankToNull(fields.title) : null,
+      file_artist: writeToFile ? TagEditBuilder.blankToNull(fields.artist) : null,
     };
   }
 

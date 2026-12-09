@@ -38,12 +38,17 @@ export function VirtualRows({
     }
   }, [virtualizer, scrollTarget]);
 
+  const frame = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(frame.current), []);
+
   // On first mount the virtualizer attaches to the scroll element after this effect; waiting a
   // frame keeps its first (top) position from overwriting the reveal. The request is already
-  // cleared by then, so the frame is not cancelled when the component re-renders.
+  // cleared by then, so the frame is cancelled only when the component unmounts.
   useEffect(() => {
     if (revealIndex !== null) {
-      requestAnimationFrame(() => virtualizer.scrollToIndex(revealIndex, { align: "center" }));
+      frame.current = requestAnimationFrame(() =>
+        virtualizer.scrollToIndex(revealIndex, { align: "center" }),
+      );
     }
   }, [virtualizer, revealIndex]);
 

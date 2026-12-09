@@ -45,3 +45,9 @@ export interface NavItem {
   label: string;
   icon: IconName;
 }
+
+export interface NowPlayingLinkProps {
+  text: string;
+  className: string;
+  onOpen: () => void;
+}

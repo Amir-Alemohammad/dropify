@@ -17,17 +17,23 @@ export const usePlayerStore = create<PlayerStoreState>((set, get) => {
   const events = new EventSequence();
   const volumeSender = new LatestValueSender<number>(sendVolume);
 
-  /** Applies a command's answer unless a newer event overtook it; a failed command shows its message as a toast. */
-  async function run(command: () => Promise<PlayerState>): Promise<void> {
+  /** Applies a command's answer unless a newer event overtook it; a failed command shows its message as a toast and returns false. */
+  async function attempt(command: () => Promise<PlayerState>): Promise<boolean> {
     const mark = events.mark("state");
     try {
       const player = await command();
       if (events.isCurrent("state", mark)) {
         confirm(player);
       }
+      return true;
     } catch (failure) {
       useUiStore.getState().showToast(errorMessage(failure));
+      return false;
     }
+  }
+
+  async function run(command: () => Promise<PlayerState>): Promise<void> {
+    await attempt(command);
   }
 
   /** Applies a queue command's answer the same way. */
@@ -111,8 +117,10 @@ export const usePlayerStore = create<PlayerStoreState>((set, get) => {
     },
 
     playContext: async (context, start) => {
-      set({ source: context.kind });
-      await run(() => PlayerService.playContext(context, start));
+      // Remembered only once the core accepted the context, so a failed play leaves the old source.
+      if (await attempt(() => PlayerService.playContext(context, start))) {
+        set({ source: context.kind });
+      }
     },
     togglePlay: () => run(() => PlayerService.togglePlay()),
     seek: (positionMs) => run(() => PlayerService.seek(positionMs)),

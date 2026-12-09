@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from "react";
 
-import { OverlayQuery } from "../services/OverlayQuery";
+import { ViewportQueries } from "../services/ViewportQueries";
 
 /** True while the window is narrow enough that the queue drawer overlays the list. */
 export function useOverlayMode(): boolean {
-  return useSyncExternalStore(OverlayQuery.subscribe, OverlayQuery.matches);
+  return useSyncExternalStore(ViewportQueries.overlay.subscribe, ViewportQueries.overlay.matches);
 }

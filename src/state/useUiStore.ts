@@ -1,6 +1,6 @@
 import { create } from "zustand";
 
-import { OverlayQuery } from "../services/OverlayQuery";
+import { ViewportQueries } from "../services/ViewportQueries";
 import { QueuePreference } from "../services/QueuePreference";
 import { DEFAULT_VIEW } from "../constants/views";
 import type { UiState } from "../types/layout";
@@ -8,7 +8,7 @@ import type { UiState } from "../types/layout";
 export const useUiStore = create<UiState>((set) => {
   /** Only a wide window remembers the choice; opening or closing the overlay leaves it alone. */
   function setQueueOpen(open: boolean): Partial<UiState> {
-    if (!OverlayQuery.matches()) {
+    if (!ViewportQueries.overlay.matches()) {
       QueuePreference.save(open);
     }
     return { queueOpen: open };
@@ -16,7 +16,7 @@ export const useUiStore = create<UiState>((set) => {
 
   return {
     // The overlay would cover the list at startup, so it starts closed.
-    queueOpen: QueuePreference.load() && !OverlayQuery.matches(),
+    queueOpen: QueuePreference.load() && !ViewportQueries.overlay.matches(),
     view: DEFAULT_VIEW,
     artist: null,
     query: "",

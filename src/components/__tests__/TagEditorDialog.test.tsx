@@ -92,8 +92,8 @@ describe("TagEditorDialog", () => {
       title: "New",
       artist: null,
       write_to_file: false,
-      file_title: "New",
-      file_artist: "Mehdi",
+      file_title: null,
+      file_artist: null,
     });
   });
 
@@ -287,7 +287,7 @@ describe("TagEditorDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
     expect((await screen.findByRole("alert")).textContent).toBe(
-      "There is nothing to save into the file. Change the title or artist first.",
+      "There is nothing to save into the file. Type a title or artist first.",
     );
     expect(onClose).not.toHaveBeenCalled();
     expect(TagService.save).not.toHaveBeenCalled();

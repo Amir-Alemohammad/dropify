@@ -54,3 +54,6 @@ export type NavViewId = Exclude<ViewRoute, "artist">;
 
 /** The count shown beside each sidebar view. */
 export type NavCountTable = Record<NavViewId, number>;
+
+/** A number in [0, 1); injected so tests choose the "random" row. */
+export type RandomSource = () => number;

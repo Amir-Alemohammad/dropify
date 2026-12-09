@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../services/LibraryService", () => ({ LibraryService: { rescan: vi.fn() } }));
 
+import { NARROW_WINDOW_QUERY } from "../../constants/layout";
 import { LibraryService } from "../../services/LibraryService";
 import { useLibraryStore } from "../../state/useLibraryStore";
 import { useUiStore } from "../../state/useUiStore";
@@ -21,7 +22,7 @@ const report = (added: number): ScanReport => ({
 /** Pretends the window is (or is not) 760 px wide or narrower. */
 function setNarrow(narrow: boolean) {
   vi.stubGlobal("matchMedia", (query: string) => ({
-    matches: narrow && query === "(max-width: 760px)",
+    matches: narrow && query === NARROW_WINDOW_QUERY,
     addEventListener: () => {},
     removeEventListener: () => {},
   }));
