@@ -6,6 +6,7 @@ use super::{AppState, Logger, LoggerSlot};
 use crate::commands;
 use crate::constants::db::DB_FILE_NAME;
 use crate::db::Database;
+use crate::desktop::TitleSyncSink;
 use crate::errors::AppError;
 use crate::events::EventEmitter;
 use crate::metadata::TagBackupOrphans;
@@ -24,8 +25,15 @@ impl AppBuilder {
     pub fn build(self, builder: Builder<Wry>) -> Builder<Wry> {
         builder
             .setup(|app| {
-                let state = Self::create_state(app)?;
+                let title_sink = Arc::new(TitleSyncSink::new(
+                    Arc::new(app.handle().clone()),
+                    Arc::new(app.handle().clone()),
+                ));
+                let state = Self::create_state(app, title_sink.clone())?;
                 let library = state.library.clone();
+                if let Ok(service) = library.service() {
+                    title_sink.bind(service.catalog());
+                }
                 app.manage(state);
                 if let Ok(service) = library.service() {
                     service.start();
@@ -86,14 +94,14 @@ impl AppBuilder {
         }
     }
 
-    /// Builds every service; each later spec adds its wiring here.
-    fn create_state(app: &App<Wry>) -> Result<AppState, AppError> {
+    /// Builds every service, sending events through `events_sink`; each later spec adds its wiring here.
+    fn create_state(app: &App<Wry>, events_sink: Arc<TitleSyncSink>) -> Result<AppState, AppError> {
         let paths = AppPaths::from_env()?;
         paths.ensure_dirs()?;
         app.manage(LoggerSlot::new(Logger::init(&paths)?));
         TagBackupOrphans::new(paths.tag_backup_dir()).log();
         let settings = SettingsStore::load(&paths);
-        let events = EventEmitter::new(Arc::new(app.handle().clone()));
+        let events = EventEmitter::new(events_sink);
         let database = Database::open(&paths.data_dir().join(DB_FILE_NAME));
         if let Err(error) = &database {
             tracing::error!("could not open the library database: {error}");
