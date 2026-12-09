@@ -1,53 +1,31 @@
 use dropify_lib::search::TextNormalizer;
+use serde::Deserialize;
 
-#[test]
-fn arabic_yeh_equals_persian_yeh() {
-    assert_eq!(
-        TextNormalizer::normalize("علي"),
-        TextNormalizer::normalize("علی")
-    );
+const CASES_PATH: &str = "../docs/design/normalization-cases.json";
+
+#[derive(Deserialize)]
+struct NormalizationCase {
+    name: String,
+    input: String,
+    expected: String,
+}
+
+fn load_cases() -> Vec<NormalizationCase> {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(CASES_PATH);
+    let json = std::fs::read_to_string(&path).expect("read normalization-cases.json");
+    serde_json::from_str(&json).expect("parse normalization-cases.json")
 }
 
 #[test]
-fn arabic_kaf_equals_persian_kaf() {
-    assert_eq!(
-        TextNormalizer::normalize("كار"),
-        TextNormalizer::normalize("کار")
-    );
-}
-
-#[test]
-fn persian_and_arabic_indic_digits_become_ascii() {
-    assert_eq!(TextNormalizer::normalize("۱۲۳"), "123");
-    assert_eq!(TextNormalizer::normalize("١٢٣"), "123");
-}
-
-#[test]
-fn zwnj_equals_space() {
-    assert_eq!(
-        TextNormalizer::normalize("می\u{200C}رسم"),
-        TextNormalizer::normalize("می رسم")
-    );
-}
-
-#[test]
-fn underscores_and_case_are_ignored() {
-    assert_eq!(
-        TextNormalizer::normalize("Example"),
-        TextNormalizer::normalize("Example")
-    );
-}
-
-#[test]
-fn hyphen_becomes_space_and_spaces_collapse() {
-    assert_eq!(TextNormalizer::normalize("  Jay-Z   Song "), "jay z song");
-}
-
-#[test]
-fn persian_diacritics_and_tatweel_are_stripped() {
-    assert_eq!(
-        TextNormalizer::normalize("مَحمّد"),
-        TextNormalizer::normalize("محمد")
-    );
-    assert_eq!(TextNormalizer::normalize("سلـــام"), "سلام");
+fn every_shared_case_normalizes_as_expected() {
+    let cases = load_cases();
+    assert!(!cases.is_empty());
+    for case in cases {
+        assert_eq!(
+            TextNormalizer::normalize(&case.input),
+            case.expected,
+            "case: {}",
+            case.name
+        );
+    }
 }

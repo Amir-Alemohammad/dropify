@@ -1,24 +1,36 @@
+use unicode_normalization::char::is_combining_mark;
+use unicode_normalization::UnicodeNormalization;
+
 use crate::constants::text_normalization::{
-    ARABIC_INDIC_ZERO, ARABIC_KAF, ARABIC_YEH, DIGIT_COUNT, HARAKAT, PERSIAN_KAF, PERSIAN_YEH,
-    PERSIAN_ZERO, SEPARATOR_CHARS, SUPERSCRIPT_ALEF, TATWEEL,
+    ALEF_MAKSURA, ARABIC_INDIC_ZERO, ARABIC_KAF, ARABIC_YEH, DIGIT_COUNT, PERSIAN_KAF, PERSIAN_YEH,
+    PERSIAN_ZERO, SEPARATOR_CHARS, TATWEEL,
 };
 
-/// Folds text so that spelling variants compare equal (spec 003 AC-003-1).
+/// Folds text so that spelling variants compare equal (FR-006-10).
 ///
-/// Persian marks are stripped directly, so no Unicode decomposition is needed.
+/// The rules and their order match the TypeScript twin
+/// (`src/services/library/TextNormalizer.ts`); both read
+/// `docs/design/normalization-cases.json` in their tests.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct TextNormalizer;
 
 impl TextNormalizer {
-    /// Lower-cases, unifies Arabic/Persian letters and digits, turns `_`, `-`
-    /// and ZWNJ into spaces, drops diacritics and tatweel, collapses spaces.
+    /// NFKD without combining marks (diacritics, harakat) and tatweel; maps
+    /// Arabic letters and digits to Persian/ASCII; `_`, `-` and ZWNJ become
+    /// spaces; lower-cases, collapses spaces and trims.
     pub fn normalize(text: &str) -> String {
-        let mut out = String::with_capacity(text.len());
+        let folded = text
+            .nfkd()
+            .filter(|ch| !is_combining_mark(*ch) && *ch != TATWEEL)
+            .map(Self::fold)
+            .flat_map(char::to_lowercase);
+        Self::collapse_spaces(folded)
+    }
+
+    fn collapse_spaces(chars: impl Iterator<Item = char>) -> String {
+        let mut out = String::new();
         let mut pending_space = false;
-        for ch in text.chars().flat_map(char::to_lowercase) {
-            if Self::is_stripped(ch) {
-                continue;
-            }
+        for ch in chars {
             if ch.is_whitespace() || SEPARATOR_CHARS.contains(&ch) {
                 pending_space = !out.is_empty();
                 continue;
@@ -27,18 +39,14 @@ impl TextNormalizer {
                 out.push(' ');
                 pending_space = false;
             }
-            out.push(Self::fold(ch));
+            out.push(ch);
         }
         out
     }
 
-    fn is_stripped(ch: char) -> bool {
-        ch == TATWEEL || ch == SUPERSCRIPT_ALEF || HARAKAT.contains(&ch)
-    }
-
     fn fold(ch: char) -> char {
         match ch {
-            ARABIC_YEH => PERSIAN_YEH,
+            ARABIC_YEH | ALEF_MAKSURA => PERSIAN_YEH,
             ARABIC_KAF => PERSIAN_KAF,
             _ => Self::ascii_digit(ch).unwrap_or(ch),
         }

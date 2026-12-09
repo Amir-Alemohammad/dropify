@@ -33,6 +33,7 @@ symphonia = { version = "=0.6.1", default-features = false, features = ["mp3", "
 rodio = { version = "=0.23.0", default-features = false, features = ["playback"] }
 rand = { version = "=0.10.2", default-features = false, features = ["std", "std_rng"] }
 crossbeam-channel = "=0.5.17"
+unicode-normalization = "=0.1.26"
 
 [dev-dependencies]
 tempfile = "=3.27.0"
