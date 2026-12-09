@@ -317,6 +317,10 @@ fn cancelling_a_queued_preload_finishes_instead() {
     assert!(started_paths(&events).is_empty(), "{events:?}");
 }
 
+/// Bytes of `tone.flac` left intact when the rest is overwritten with junk: the 8 KiB header
+/// and about 1.5 s of audio, so the file still opens and the seek target lies in the junk.
+const DAMAGE_AFTER_BYTES: usize = 26 * 1024;
+const DAMAGED_SEEK_MS: u64 = 2_000;
 /// Audio of the next track already heard when a command arrives between ticks.
 const INTO_NEXT: Duration = Duration::from_millis(100);
 
@@ -382,6 +386,70 @@ fn a_device_loss_after_an_unseen_hand_over_resumes_the_new_track() {
     );
     assert!(position < 1_000, "resumed at {position}");
     engine.assert_plays_out_alone(position);
+}
+
+#[test]
+fn a_pause_after_an_unseen_hand_over_resumes_the_new_track_after_idle_release() {
+    let engine = Harness::new();
+    engine.hand_over_between_ticks();
+    engine.send(EngineCommand::Pause);
+    engine.expect_started(&fixture("tone.wav"));
+    for _ in 0..=OUTPUT_IDLE_RELEASE_TICKS {
+        engine.device.tick();
+    }
+    assert!(!engine.device.is_open());
+    engine.send(EngineCommand::Play);
+    let position = engine.tick_position();
+    assert_eq!(position, INTO_NEXT.as_millis() as u64 + INTERVAL_MS);
+    engine.assert_plays_out_alone(position);
+}
+
+/// Loads a copy of `name` from a temp dir, plays one tick, then lets `spoil` change the file
+/// before the engine reopens it to seek to `target_ms`.
+fn seek_after_spoiling(name: &str, target_ms: u64, spoil: impl FnOnce(&Path)) -> EngineEvent {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let copy = dir.path().join(name);
+    std::fs::copy(fixture(name), &copy).expect("copy fixture");
+    let engine = Harness::new();
+    engine.load_path_and_play(copy.clone());
+    engine.tick_position();
+    spoil(&copy);
+    engine.send(EngineCommand::Seek(target_ms));
+    engine.next_event()
+}
+
+fn error_code(event: EngineEvent) -> &'static str {
+    match event {
+        EngineEvent::Error(error) => error.code(),
+        other => panic!("expected an error, got {other:?}"),
+    }
+}
+
+#[test]
+fn a_seek_in_a_file_deleted_since_loading_is_an_io_error() {
+    let event = seek_after_spoiling("tone.flac", 1_000, |path| {
+        std::fs::remove_file(path).expect("delete");
+    });
+    assert_eq!(error_code(event), "io");
+}
+
+#[test]
+fn a_seek_in_a_file_damaged_since_loading_is_a_decode_error() {
+    let event = seek_after_spoiling("tone.flac", 1_000, |path| {
+        std::fs::write(path, vec![0x5A; 64 * 1024]).expect("overwrite");
+    });
+    assert_eq!(error_code(event), "decode_failed");
+}
+
+#[test]
+fn a_seek_into_audio_unreadable_to_the_end_finishes() {
+    let event = seek_after_spoiling("tone.flac", DAMAGED_SEEK_MS, |path| {
+        let mut bytes = std::fs::read(path).expect("read");
+        let damaged_from = DAMAGE_AFTER_BYTES.min(bytes.len());
+        bytes[damaged_from..].fill(0x5A);
+        std::fs::write(path, bytes).expect("overwrite");
+    });
+    assert!(matches!(event, EngineEvent::Finished), "{event:?}");
 }
 
 #[test]

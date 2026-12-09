@@ -14,6 +14,7 @@ use symphonia::core::units::{Time, Timestamp};
 
 use super::decode_error::DecodeError;
 use super::decode_failure_slot::DecodeFailureSlot;
+use super::seek_failure::SeekFailure;
 use super::skip_seeker::SkipSeeker;
 use super::stream_position::StreamPosition;
 use super::time_math::TimeMath;
@@ -114,6 +115,20 @@ impl TrackDecoder {
     /// will yield next. Seeks to the packet before the target, then drops the samples in front
     /// of it.
     pub fn seek(&mut self, position_ms: u64) -> Result<u64, AppError> {
+        self.seek_to(position_ms).map_err(SeekFailure::into_error)
+    }
+
+    /// Like [`Self::seek`], but `Ok(None)` when there is no audio at `position_ms`: it is past
+    /// the end the file really has, whatever length it states. Reading failures stay errors.
+    pub(super) fn seek_or_end(&mut self, position_ms: u64) -> Result<Option<u64>, AppError> {
+        match self.seek_to(position_ms) {
+            Ok(landed_ms) => Ok(Some(landed_ms)),
+            Err(SeekFailure::PastEnd) => Ok(None),
+            Err(SeekFailure::Failed(error)) => Err(error),
+        }
+    }
+
+    fn seek_to(&mut self, position_ms: u64) -> Result<u64, SeekFailure> {
         let target_ns = TimeMath::millis_to_nanos(position_ms);
         let landed_ts = self.reposition(position_ms)?;
         self.decoder.reset();
@@ -131,8 +146,8 @@ impl TrackDecoder {
     }
 
     /// Positions the reader at or before `position_ms` and returns where it landed.
-    fn reposition(&mut self, position_ms: u64) -> Result<Timestamp, AppError> {
-        let time = Self::time_from_millis(position_ms)?;
+    fn reposition(&mut self, position_ms: u64) -> Result<Timestamp, SeekFailure> {
+        let time = Self::time_from_millis(position_ms).ok_or(SeekFailure::PastEnd)?;
         let seek = self.container.format.seek(
             SeekMode::Accurate,
             SeekTo::Time {
@@ -150,7 +165,7 @@ impl TrackDecoder {
             {
                 self.seek_by_skipping(time)
             }
-            Err(error) => Err(DecodeError::stream(error)),
+            Err(error) => Err(SeekFailure::from_reader(error)),
         }
     }
 
@@ -160,13 +175,14 @@ impl TrackDecoder {
             && self.length.millis().is_some_and(|ms| position_ms < ms)
     }
 
-    fn seek_by_skipping(&mut self, time: Time) -> Result<Timestamp, AppError> {
+    fn seek_by_skipping(&mut self, time: Time) -> Result<Timestamp, SeekFailure> {
         let target = self
             .container
             .time_base
             .and_then(|time_base| time_base.calc_timestamp(time))
-            .ok_or_else(|| DecodeError::failed("the seek position is out of range"))?;
-        self.pending = SkipSeeker::seek(&mut self.container, target)?;
+            .ok_or(SeekFailure::PastEnd)?;
+        self.pending =
+            SkipSeeker::seek(&mut self.container, target)?.ok_or(SeekFailure::PastEnd)?;
         Ok(self.pending.front().map_or(target, |packet| packet.pts))
     }
 
@@ -179,15 +195,32 @@ impl TrackDecoder {
         }
     }
 
-    /// Reads ahead after a seek. No more audio past the target is just the end of the track.
-    fn read_after_seek(&mut self) -> Result<(), AppError> {
-        self.finished = !self.fill_buffer()?;
-        Ok(())
+    /// Reads ahead after a seek. No audio past the target means the target is past the end.
+    fn read_after_seek(&mut self) -> Result<(), SeekFailure> {
+        if self.decode_next(SeekFailure::from_reader)? {
+            Ok(())
+        } else {
+            Err(SeekFailure::PastEnd)
+        }
     }
 
-    /// Decodes packets until one yields samples. `Ok(false)` is a clean end of stream.
+    /// Decodes packets until one yields samples. `Ok(false)` is a clean end of stream, checked
+    /// for a file cut short.
     fn fill_buffer(&mut self) -> Result<bool, AppError> {
-        while let Some(packet) = self.next_audio_packet()? {
+        if self.decode_next(DecodeError::stream)? {
+            return Ok(true);
+        }
+        self.check_not_cut_short()?;
+        Ok(false)
+    }
+
+    /// Decodes packets until one yields samples. `Ok(false)` when the stream has no more.
+    /// `read_error` turns a failure to read the file into the caller's error.
+    fn decode_next<E: From<AppError>>(
+        &mut self,
+        read_error: fn(SymphoniaError) -> E,
+    ) -> Result<bool, E> {
+        while let Some(packet) = self.next_audio_packet().map_err(read_error)? {
             if self.decode_into_buffer(&packet)? {
                 self.position
                     .add_frames((self.buffer.len() / usize::from(self.channels.get())) as u64);
@@ -199,14 +232,13 @@ impl TrackDecoder {
                 self.account_lost_packet(&packet);
             }
         }
-        self.check_not_cut_short()?;
         Ok(false)
     }
 
-    fn next_audio_packet(&mut self) -> Result<Option<Packet>, AppError> {
+    fn next_audio_packet(&mut self) -> Result<Option<Packet>, SymphoniaError> {
         let packet = match self.pending.pop_front() {
             Some(packet) => Some(packet),
-            None => self.container.next_packet().map_err(DecodeError::stream)?,
+            None => self.container.next_packet()?,
         };
         Ok(packet.map(|packet| self.without_estimated_trim(packet)))
     }
@@ -286,9 +318,8 @@ impl TrackDecoder {
         Ok(u128::try_from(time.as_nanos()).unwrap_or(0))
     }
 
-    fn time_from_millis(millis: u64) -> Result<Time, AppError> {
+    fn time_from_millis(millis: u64) -> Option<Time> {
         Time::try_from_nanos_u128(TimeMath::millis_to_nanos(millis))
-            .ok_or_else(|| DecodeError::failed("the seek position is out of range"))
     }
 }
 

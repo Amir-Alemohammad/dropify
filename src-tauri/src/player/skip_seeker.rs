@@ -15,11 +15,12 @@ pub(super) struct SkipSeeker;
 
 impl SkipSeeker {
     /// Rewinds `container` and reads up to the packet that holds `target`. Returns that packet
-    /// preceded by a few reference packets, oldest first, ready to be decoded again.
+    /// preceded by a few reference packets, oldest first, ready to be decoded again; `None`
+    /// when the stream ends before `target`.
     pub(super) fn seek(
         container: &mut AudioContainer,
         target: Timestamp,
-    ) -> Result<VecDeque<Packet>, AppError> {
+    ) -> Result<Option<VecDeque<Packet>>, AppError> {
         let track_id = container.track_id;
         container
             .format
@@ -36,13 +37,13 @@ impl SkipSeeker {
             let reached = Self::covers(&packet, target);
             kept.push_back(packet);
             if reached {
-                return Ok(kept);
+                return Ok(Some(kept));
             }
             if kept.len() > SEEK_REFERENCE_PACKETS {
                 kept.pop_front();
             }
         }
-        Err(DecodeError::failed("the seek position is past the end"))
+        Ok(None)
     }
 
     fn covers(packet: &Packet, target: Timestamp) -> bool {

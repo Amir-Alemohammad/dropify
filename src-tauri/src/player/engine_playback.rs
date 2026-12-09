@@ -104,7 +104,10 @@ impl EnginePlayback {
         self.preload_if_due();
     }
 
+    /// Pauses the track really playing: a hand-over made since the last tick is taken first,
+    /// so a later idle release keeps that track.
     fn pause(&mut self) {
+        self.sync_with_stream();
         self.device.pause();
         self.playing = false;
     }

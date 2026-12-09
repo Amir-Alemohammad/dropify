@@ -3,6 +3,11 @@ use std::path::PathBuf;
 use crate::errors::AppError;
 
 /// What the player asks of the audio engine thread.
+///
+/// The output can move on to the preloaded track up to one position interval before the
+/// engine notices. A command arriving in that window first gets `NextStarted` for the new
+/// track and then acts on it: a `Seek` lands in the new track at that offset. The player must
+/// not apply such a seek again after `NextStarted`.
 #[derive(Debug, Clone, PartialEq)]
 pub enum EngineCommand {
     /// Replaces whatever plays with `path`, held paused at `start_ms`.
