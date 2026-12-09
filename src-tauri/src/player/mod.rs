@@ -14,6 +14,7 @@ mod engine_playback;
 mod engine_sync;
 mod engine_track;
 mod error_mark_writer;
+mod external_path_check;
 mod failure_counter;
 mod listen_meter;
 mod mp3_cut_frame;

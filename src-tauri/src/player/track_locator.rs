@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use super::external_path_check::ExternalPathCheck;
 use super::TrackDecoder;
 use crate::errors::AppError;
 use crate::library::{TrackMapper, TrackRepository, TrackRow};
@@ -30,9 +31,11 @@ impl TrackLocator {
         Ok(present.then(|| Self::located(&row, path)))
     }
 
-    /// A file outside the library: named after the file, never stored. Fails when the file
-    /// cannot be opened as audio.
+    /// A file outside the library: named after the file, never stored. Fails with
+    /// `InvalidInput` when the path is not an absolute audio file, and when it cannot be opened
+    /// as audio.
     pub(super) fn external(path: &Path) -> Result<LocatedTrack, AppError> {
+        ExternalPathCheck::validate(path)?;
         let info = TrackDecoder::probe(path)?;
         let title = path
             .file_stem()

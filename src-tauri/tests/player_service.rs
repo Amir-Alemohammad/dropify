@@ -554,6 +554,29 @@ fn next_with_nothing_held_starts_the_first_up_next_track() {
 }
 
 #[test]
+fn an_external_path_that_is_not_an_absolute_audio_file_is_invalid_input() {
+    let h = Harness::new();
+    let not_audio = h.music.path().join("notes.txt");
+    std::fs::write(&not_audio, b"text").unwrap();
+    let paths = [
+        PathBuf::from("tone.wav"),
+        h.music.path().to_path_buf(),
+        h.music.path().join("missing.wav"),
+        not_audio,
+    ];
+
+    for path in paths {
+        let result = h.player.play_external(&path);
+        assert!(
+            matches!(result, Err(AppError::InvalidInput(_))),
+            "{}: {result:?}",
+            path.display()
+        );
+    }
+    assert!(!h.player.get_player_state().unwrap().playing);
+}
+
+#[test]
 fn queue_commands_return_and_emit_the_queue() {
     let h = Harness::new();
     let a = h.add("tone.wav", "A");
