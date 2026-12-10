@@ -38,7 +38,7 @@ Run from top to bottom for every release (spec 010, FR-010-7). Tests run one fil
 ## 6. Memory (P4)
 
 - [ ] Play the owner's library with the window open for 10 minutes, then `scripts/measure-memory.sh window-open`: under 300 MB PSS (total of Dropify and its WebKit child processes)
-- [ ] Close the window, keep playing for 10 minutes, then `scripts/measure-memory.sh window-closed`: under 80 MB PSS (AC-005-9)
+- [ ] Close the window, keep playing for 10 minutes, then `scripts/measure-memory.sh window-closed`: under 140 MB PSS (AC-005-9; P4 target raised 2026-12-10)
 - [ ] Each run appends a line to `docs/memory-log.md`; copy both numbers into the `Memory:` line of the version's section of `CHANGELOG.md`
 
 ## 6a. Spec 009 desktop checks on the installed build

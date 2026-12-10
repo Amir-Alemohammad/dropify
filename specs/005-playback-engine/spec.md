@@ -45,7 +45,7 @@ First release.
 - AC-005-6: Seeking to 2:00 in a variable-bitrate test MP3 shows and plays 2:00 within 0.5 seconds.
 - AC-005-7: A test FLAC, OGG Vorbis and WAV file each play, and all 12 `.m4a` files from the owner's folder play on this machine without installing any codec package.
 - AC-005-8: A damaged test file (truncated to 10 KB) shows the error message and the next track starts.
-- AC-005-9: Closing the window keeps the music playing; the app's memory is then under 80 MB PSS (P4), measured with `scripts/measure-memory.sh` (spec 010).
+- AC-005-9: Closing the window keeps the music playing; the app's memory is then under 140 MB PSS (P4; raised from 80 MB by the owner on 2026-12-10), measured with `scripts/measure-memory.sh` (spec 010).
 - AC-005-10: Quitting at 1:23 in a track and restarting shows that track at 1:23, paused, with the same queue.
 - AC-005-11: Unplugging headphones pauses playback.
 

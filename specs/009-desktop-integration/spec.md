@@ -35,7 +35,7 @@ First release.
 - AC-009-1: `playerctl -p dropify metadata` shows the current title, artist and length; `playerctl -p dropify play-pause` toggles playback.
 - AC-009-2: The keyboard's Play/Pause, Next and Previous keys control Dropify while another app has focus.
 - AC-009-3: The GNOME sound menu and lock screen show Dropify's cover, title, artist and working buttons.
-- AC-009-4: Closing the window while music plays keeps it playing; the dock icon reopens the window on the same view. Memory while hidden is under 80 MB PSS (P4).
+- AC-009-4: Closing the window while music plays keeps it playing; the dock icon reopens the window on the same view. Memory while hidden is under 140 MB PSS (P4, raised from 80 MB on 2026-12-10) (P4).
 - AC-009-5: Starting `dropify` a second time focuses the first window and starts no second process.
 - AC-009-6: The tray icon shows in the top bar; its Play/Pause, Next, Show and Quit items work, and turning the setting off removes the icon.
 - AC-009-7: The system does not suspend from inactivity while music plays, and does when paused.
