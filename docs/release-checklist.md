@@ -4,13 +4,14 @@ Run from top to bottom for every release (spec 010, FR-010-7). Tests run one fil
 
 ## 1. Version
 
-- [ ] `node scripts/set-version.mjs <version>`
-- [ ] `node scripts/set-version.mjs --check` exits 0
+- [ ] `pnpm version:set <version>`
+- [ ] `pnpm version:check` exits 0 (package.json, Cargo.toml, Cargo.lock and tauri.conf.json agree)
 - [ ] `CHANGELOG.md` has a section for the version listing changes by spec number
 
 ## 2. Lint
 
 - [ ] `pnpm lint`
+- [ ] `pnpm check:bundle` (bundle targets, dependencies, desktop entry, icon sizes)
 - [ ] `cargo fmt --check` (in `src-tauri/`)
 - [ ] `cargo clippy -- -D warnings` (in `src-tauri/`)
 
@@ -36,9 +37,22 @@ Run from top to bottom for every release (spec 010, FR-010-7). Tests run one fil
 
 ## 6. Memory (P4)
 
-- [ ] Play the owner's library with the window open for 10 minutes, then `scripts/measure-memory.sh window-open`: under 300 MB PSS
-- [ ] Close the window, keep playing for 10 minutes, then `scripts/measure-memory.sh window-closed`: under 80 MB PSS
-- [ ] Copy both numbers into the version's section of `CHANGELOG.md`
+- [ ] Play the owner's library with the window open for 10 minutes, then `scripts/measure-memory.sh window-open`: under 300 MB PSS (total of Dropify and its WebKit child processes)
+- [ ] Close the window, keep playing for 10 minutes, then `scripts/measure-memory.sh window-closed`: under 80 MB PSS (AC-005-9)
+- [ ] Each run appends a line to `docs/memory-log.md`; copy both numbers into the `Memory:` line of the version's section of `CHANGELOG.md`
+
+## 6a. Spec 009 desktop checks on the installed build
+
+Run on the installed `.deb` (R117), where the dock and desktop entry are real.
+
+- [ ] Close while playing, reopen from the dock (AC-009-4): music keeps playing with the window closed (`playerctl -p dropify status` prints `Playing`), then click the dock icon and the window returns with the same state
+- [ ] Hidden-window memory (AC-005-9): with the window closed, `scripts/measure-memory.sh window-closed` is under 80 MB PSS
+- [ ] Second launch (AC-009-5): start `dropify` again from the dock, then `pgrep -c -x dropify` prints `1` and the existing window comes to the front
+- [ ] Ctrl+Q in the window quits at once, and `pgrep -x dropify` prints nothing afterwards
+- [ ] Lock screen (AC-009-3): lock while playing, the lock screen shows the title and artist, and `playerctl -p dropify metadata` lists the same
+- [ ] New-download notification with the window closed (FR-004-7, FR-009-8): copy a song into the watched folder, a desktop notification appears and the song is marked New when the window opens
+- [ ] Suspend inhibit while playing (AC-009-7): `gdbus call --session --dest org.gnome.SessionManager --object-path /org/gnome/SessionManager --method org.gnome.SessionManager.IsInhibited 4` prints `(true,)` while playing and `(false,)` after pausing
+- [ ] Volume and mute persistence (R105, R106): set a volume, mute, reboot, and both are restored on launch
 
 ## 7. Upgrade and uninstall (when a previous version is installed)
 
