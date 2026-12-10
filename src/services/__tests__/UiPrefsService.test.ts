@@ -46,6 +46,10 @@ class FakeStorage implements UiPrefsStorage {
 
 const EMPTY: UiPrefs = { last_view: "", sort_by_view: {}, scroll_by_view: {} };
 
+function setVisibility(state: DocumentVisibilityState): void {
+  Object.defineProperty(document, "visibilityState", { value: state, configurable: true });
+}
+
 function setup(stored: UiPrefs = EMPTY) {
   const timer = new FakeTimer();
   const storage = new FakeStorage(stored);
@@ -144,7 +148,7 @@ describe("UiPrefsService", () => {
     expect(timer.pending.size).toBe(0);
   });
 
-  it("writes once, one second after the first change, with the latest values", async () => {
+  it("writes once, after the save interval from the first change, with the latest values", async () => {
     const { service, timer, storage } = setup();
     await service.start();
 
@@ -205,6 +209,27 @@ describe("UiPrefsService", () => {
 
     expect(storage.saved).toHaveLength(1);
     expect(timer.pending.size).toBe(0);
+  });
+
+  it("flushes a pending write when the page becomes hidden, not when it becomes visible", async () => {
+    const { service, timer, storage } = setup();
+    await service.start();
+    useUiStore.getState().setSort("all", "title");
+
+    setVisibility("visible");
+    document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
+    expect(storage.saved).toHaveLength(0);
+
+    setVisibility("hidden");
+    document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
+    setVisibility("visible");
+
+    expect(storage.saved).toHaveLength(1);
+    expect(timer.pending.size).toBe(0);
+  });
+
+  it("keeps the save window short enough for a change made just before closing", () => {
+    expect(UI_PREFS_SAVE_INTERVAL_MS).toBeLessThanOrEqual(300);
   });
 
   it("writes nothing on pagehide when nothing changed", async () => {

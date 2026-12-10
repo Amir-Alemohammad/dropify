@@ -1,6 +1,9 @@
 mod common;
 
-use std::sync::{Arc, Mutex};
+use std::sync::mpsc;
+use std::sync::{Arc, Condvar, Mutex};
+use std::thread;
+use std::time::{Duration, Instant};
 
 use common::TempHome;
 use dropify_lib::desktop::{CoreObserver, SuspendBackend, SuspendInhibitor, SuspendObserver};
@@ -15,6 +18,8 @@ struct FakeBackend {
     log: Mutex<Vec<String>>,
     next_cookie: Mutex<u32>,
     failing: bool,
+    /// While `true`, `inhibit` waits, like a D-Bus call that does not answer.
+    stalled: Arc<(Mutex<bool>, Condvar)>,
 }
 
 impl FakeBackend {
@@ -23,6 +28,22 @@ impl FakeBackend {
             failing: true,
             ..Self::default()
         }
+    }
+
+    fn stall(&self) {
+        *self.stalled.0.lock().unwrap() = true;
+    }
+
+    fn unstall(&self) {
+        *self.stalled.0.lock().unwrap() = false;
+        self.stalled.1.notify_all();
+    }
+
+    fn wait_while_stalled(&self) {
+        let (flag, wake) = &*self.stalled;
+        let _stalled = wake
+            .wait_while(flag.lock().unwrap(), |stalled| *stalled)
+            .unwrap();
     }
 
     fn log(&self) -> Vec<String> {
@@ -41,6 +62,7 @@ impl SuspendBackend for FakeBackend {
             self.log.lock().unwrap().push("failed".into());
             return Err(AppError::Internal("no session bus".into()));
         }
+        self.wait_while_stalled();
         let mut cookie = self.next_cookie.lock().unwrap();
         *cookie += 1;
         self.log.lock().unwrap().push(format!("inhibit {cookie}"));
@@ -199,4 +221,52 @@ fn a_failed_inhibition_is_not_retried_until_playback_starts_again() {
     setup.player(false);
     setup.player(true);
     assert_eq!(setup.backend.log(), ["failed", "failed"]);
+}
+
+#[test]
+fn shutting_down_does_not_wait_for_a_stalled_dbus_call() {
+    let setup = Setup::new(true);
+    setup.backend.stall();
+    let playing = {
+        let inhibitor = setup.inhibitor.clone();
+        thread::spawn(move || inhibitor.set_playing(true))
+    };
+    thread::sleep(Duration::from_millis(100));
+
+    let (done, finished) = mpsc::channel();
+    let inhibitor = setup.inhibitor.clone();
+    thread::spawn(move || {
+        inhibitor.shut_down();
+        let _ = done.send(());
+    });
+    let returned = finished.recv_timeout(Duration::from_secs(2));
+
+    setup.backend.unstall();
+    playing.join().unwrap();
+    assert!(returned.is_ok(), "quit waited on the stalled D-Bus call");
+}
+
+#[test]
+fn a_stalled_inhibition_that_finishes_after_shut_down_is_released() {
+    let setup = Setup::new(true);
+    setup.backend.stall();
+    let playing = {
+        let inhibitor = setup.inhibitor.clone();
+        thread::spawn(move || inhibitor.set_playing(true))
+    };
+    thread::sleep(Duration::from_millis(100));
+    let shutting_down = {
+        let inhibitor = setup.inhibitor.clone();
+        thread::spawn(move || inhibitor.shut_down())
+    };
+    thread::sleep(Duration::from_millis(100));
+
+    setup.backend.unstall();
+    playing.join().unwrap();
+    shutting_down.join().unwrap();
+    let deadline = Instant::now() + Duration::from_secs(2);
+    while setup.backend.held() != 0 && Instant::now() < deadline {
+        thread::sleep(Duration::from_millis(10));
+    }
+    assert_eq!(setup.backend.log(), ["inhibit 1", "release 1"]);
 }

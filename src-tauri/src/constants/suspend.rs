@@ -23,3 +23,7 @@ pub const LOGIND_MODE: &str = "block";
 
 /// Why the computer stays awake, as the session shows it.
 pub const INHIBIT_REASON: &str = "Playing music";
+
+/// The longest quit waits for the inhibition to be given back. The session manager and logind
+/// drop it anyway when Dropify's connection and descriptors close with the process.
+pub const SHUT_DOWN_WAIT_MS: u64 = 500;
