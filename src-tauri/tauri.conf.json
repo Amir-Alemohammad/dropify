@@ -40,7 +40,7 @@
       "icons/512x512.png",
       "icons/icon.png"
     ],
-    "category": "Audio",
+    "category": "Music",
     "shortDescription": "Music player for songs downloaded from Telegram",
     "longDescription": "Dropify plays the music you download with Telegram Desktop, with a library, playlists and desktop integration.",
     "copyright": "Copyright (c) 2026 Dropify",
