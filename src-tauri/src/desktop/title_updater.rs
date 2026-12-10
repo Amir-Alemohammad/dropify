@@ -3,10 +3,11 @@ use std::sync::{Arc, Mutex};
 use tracing::warn;
 
 use super::{TitleTarget, TrackLookup, WindowTitle};
-use crate::types::{LibraryChanged, PlayerState};
+use crate::types::PlayerState;
 
 /// Turns a player state into the window title and shows it. It remembers the last state, so
-/// a tag edit of the playing track can refresh the title without a new player event.
+/// a tag edit of the playing track or a new window can refresh the title without a new
+/// player event.
 pub struct TitleUpdater {
     tracks: Arc<dyn TrackLookup>,
     target: Arc<dyn TitleTarget>,
@@ -22,24 +23,20 @@ impl TitleUpdater {
         }
     }
 
+    /// The lock is held while the title is shown, so a refresh from another thread can never
+    /// show an older title after a newer one.
     pub fn apply(&self, state: &PlayerState) {
-        *self.last.lock().unwrap_or_else(|p| p.into_inner()) = Some(state.clone());
+        let mut last = self.last.lock().unwrap_or_else(|p| p.into_inner());
+        *last = Some(state.clone());
         self.show(state);
     }
 
-    /// Shows the title again when the change touches the track that is loaded.
-    pub fn library_changed(&self, change: &LibraryChanged) {
-        let last = self.last.lock().unwrap_or_else(|p| p.into_inner()).clone();
-        let Some(state) = last else {
-            return;
-        };
-        let Some(current) = state.current else {
-            return;
-        };
-        let touched = change.changed.iter().any(|track| track.id == current)
-            || change.removed.contains(&current);
-        if touched {
-            self.show(&state);
+    /// Shows the title of the last state again (a new window, or a tag edit of the loaded
+    /// track); nothing before the first state.
+    pub fn refresh(&self) {
+        let last = self.last.lock().unwrap_or_else(|p| p.into_inner());
+        if let Some(state) = last.as_ref() {
+            self.show(state);
         }
     }
 

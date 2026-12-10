@@ -20,10 +20,10 @@ describe("AppShell layout", () => {
     expect(screen.getByRole("contentinfo")).toBeTruthy();
   });
 
-  it("shows the brand mark D and the word Dropify", () => {
+  it("shows the brand mark and the word Dropify", () => {
     render(<AppShell />);
 
-    expect(screen.getByText("D").className).toContain("brand-mark");
+    expect(screen.getByTestId("brand-mark").className).toContain("brand-mark");
     expect(screen.getByText("Dropify").className).toContain("brand-name");
   });
 

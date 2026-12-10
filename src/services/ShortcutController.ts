@@ -3,7 +3,9 @@ import { SHORTCUT_BINDINGS } from "../constants/shortcuts";
 import type {
   LibraryShortcuts,
   ShortcutActionName,
+  ShortcutApp,
   ShortcutBinding,
+  ShortcutNavigation,
   ShortcutPlayer,
 } from "../types/shortcuts";
 import { FocusTarget } from "../utils/FocusTarget";
@@ -14,16 +16,15 @@ export class ShortcutController {
   constructor(
     private readonly player: ShortcutPlayer,
     private readonly library: LibraryShortcuts,
+    private readonly navigation: ShortcutNavigation,
+    private readonly app: ShortcutApp,
     private readonly bindings: readonly ShortcutBinding[] = SHORTCUT_BINDINGS,
   ) {}
 
   /** Returns true when the key was a shortcut and was acted on. */
   handle(event: KeyboardEvent, focusInTextField: boolean): boolean {
-    if (focusInTextField) {
-      return false;
-    }
     const binding = this.bindings.find((candidate) => this.matches(candidate, event));
-    if (!binding || this.ignores(binding, event)) {
+    if (!binding || this.ignores(binding, event, focusInTextField)) {
       return false;
     }
     return this.perform(binding.action);
@@ -44,11 +45,16 @@ export class ShortcutController {
     return binding.code === undefined ? binding.key === event.key : binding.code === event.code;
   }
 
-  private ignores(binding: ShortcutBinding, event: KeyboardEvent): boolean {
+  private ignores(
+    binding: ShortcutBinding,
+    event: KeyboardEvent,
+    focusInTextField: boolean,
+  ): boolean {
+    const keptByTextField = focusInTextField && binding.anywhere !== true;
     const repeatedHold = event.repeat && binding.repeatable !== true;
     const keptByControl =
       binding.yieldsToInteractive === true && FocusTarget.keepsSpace(event.target);
-    return repeatedHold || keptByControl;
+    return keptByTextField || repeatedHold || keptByControl;
   }
 
   /** Returns true when the action did something. */
@@ -72,6 +78,10 @@ export class ShortcutController {
         return this.library.openRowMenu();
       case "dismiss":
         return this.library.dismiss();
+      case "openSettings":
+        return this.done(() => this.navigation.openSettings());
+      case "quit":
+        return this.done(() => this.app.quit());
     }
   }
 

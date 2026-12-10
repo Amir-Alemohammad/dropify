@@ -82,3 +82,21 @@ describe("Sidebar views", () => {
     expect(navButton("Artists").getAttribute("aria-current")).toBe("page");
   });
 });
+
+describe("Sidebar settings button", () => {
+  beforeEach(() => useUiStore.setState({ view: "all", artist: null, query: "" }));
+  afterEach(cleanup);
+
+  it("opens the settings view and marks it as the current page", () => {
+    render(<Sidebar />);
+
+    const gear = screen.getByRole("button", { name: "Settings" });
+    expect(gear.getAttribute("aria-current")).toBeNull();
+    fireEvent.click(gear);
+
+    expect(useUiStore.getState().view).toBe("settings");
+    expect(screen.getByRole("button", { name: "Settings" }).getAttribute("aria-current")).toBe(
+      "page",
+    );
+  });
+});

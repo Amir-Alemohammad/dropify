@@ -3,7 +3,7 @@ use tauri::State;
 use crate::app::AppState;
 use crate::constants::events::SETTINGS_CHANGED;
 use crate::errors::AppError;
-use crate::types::{Settings, UiPrefs};
+use crate::types::{Settings, SettingsPatch, UiPrefs};
 
 #[tauri::command(rename_all = "snake_case")]
 pub fn get_settings(state: State<'_, AppState>) -> Result<Settings, AppError> {
@@ -25,6 +25,17 @@ pub fn update_settings(
 #[tauri::command(rename_all = "snake_case")]
 pub fn update_ui_prefs(state: State<'_, AppState>, ui: UiPrefs) -> Result<Settings, AppError> {
     let saved = state.settings.update_ui(ui)?;
+    state.events.emit(SETTINGS_CHANGED, &saved);
+    Ok(saved)
+}
+
+/// Applies a change to the toggles and theme on top of the latest settings (no lost updates).
+#[tauri::command(rename_all = "snake_case")]
+pub fn update_settings_patch(
+    state: State<'_, AppState>,
+    patch: SettingsPatch,
+) -> Result<Settings, AppError> {
+    let saved = state.settings.update_patch(&patch)?;
     state.events.emit(SETTINGS_CHANGED, &saved);
     Ok(saved)
 }

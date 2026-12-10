@@ -14,3 +14,15 @@ pub const WINDOW_TITLE_THREAD_NAME: &str = "dropify-window-title";
 pub const FOLDER_WATCHER_THREAD_NAME: &str = "folder-watcher";
 /// The thread that starts the folder watcher and then the library.
 pub const STARTUP_THREAD_NAME: &str = "dropify-startup";
+/// The thread that tells the MPRIS clients (sound menu, media keys) of player changes.
+pub const MPRIS_THREAD_NAME: &str = "dropify-mpris";
+/// The thread that keeps the tray menu's Play/Pause label in step with the player.
+pub const TRAY_THREAD_NAME: &str = "dropify-tray";
+/// The thread that runs the tray's Play/Pause and Next requests.
+pub const TRAY_PLAYBACK_THREAD_NAME: &str = "dropify-tray-playback";
+/// The thread that hands notifications to the desktop's notification service.
+pub const NOTIFICATIONS_THREAD_NAME: &str = "dropify-notifications";
+/// The thread that announces the track that starts playing.
+pub const NOW_PLAYING_THREAD_NAME: &str = "dropify-now-playing";
+/// The thread that keeps the computer awake while music plays.
+pub const SUSPEND_THREAD_NAME: &str = "dropify-suspend";

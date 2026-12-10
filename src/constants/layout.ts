@@ -16,7 +16,6 @@ export const NEEDS_TAGS_NAV_ID = "needsTags";
 export const NAV_ID_OF_VIEW: Partial<Record<ViewRoute, ViewRoute>> = { artist: "artists" };
 
 export const PLAYLISTS_HEADING = "Playlists";
-export const BRAND_MARK = "D";
 export const BRAND_NAME = "Dropify";
 export const QUEUE_DRAWER_ID = "queue-drawer";
 

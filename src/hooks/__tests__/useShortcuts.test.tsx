@@ -4,8 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../../services/PlayerService", () => ({
   PlayerService: { next: vi.fn(), togglePlay: vi.fn(), setVolume: vi.fn() },
 }));
+vi.mock("../../services/AppService", () => ({
+  AppService: { quit: vi.fn() },
+}));
 
 import { IDLE_PLAYER_STATE } from "../../constants/player";
+import { AppService } from "../../services/AppService";
 import { PlayerService } from "../../services/PlayerService";
 import { Selection } from "../../services/library/Selection";
 import { useSelectionStore } from "../../state/useSelectionStore";
@@ -14,6 +18,7 @@ import { usePlayerStore } from "../../state/usePlayerStore";
 import { useShortcuts } from "../useShortcuts";
 
 const service = vi.mocked(PlayerService);
+const appService = vi.mocked(AppService);
 
 function Probe() {
   useShortcuts();
@@ -132,5 +137,14 @@ describe("useShortcuts", () => {
 
     expect(press({ key: "Enter" }).defaultPrevented).toBe(false);
     expect(press({ key: "Escape" }).defaultPrevented).toBe(false);
+  });
+
+  it("Ctrl+Q asks the core to quit", () => {
+    appService.quit.mockResolvedValue(undefined);
+    render(<Probe />);
+
+    expect(press({ key: "q", code: "KeyQ", ctrlKey: true }).defaultPrevented).toBe(true);
+
+    expect(appService.quit).toHaveBeenCalledTimes(1);
   });
 });

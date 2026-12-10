@@ -5,7 +5,7 @@ import type { Track } from "./generated/Track";
 import type { MenuOrigin } from "./menu";
 import type { RowHandleProps, RowProps } from "./queue";
 import type { ClickModifiers } from "./selection";
-import type { ArtistEntry, SortKey, ViewRoute } from "./view";
+import type { ArtistEntry, ListRoute, SortKey, ViewRoute } from "./view";
 
 export interface TrackActions {
   onPlay: (track: Track) => void;
@@ -89,7 +89,7 @@ export interface ViewHeaderProps {
 }
 
 export interface EmptyStateProps {
-  route: ViewRoute;
+  route: ListRoute;
   query: string;
 }
 

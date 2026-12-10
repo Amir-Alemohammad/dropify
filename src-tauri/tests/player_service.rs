@@ -676,6 +676,18 @@ fn shuffle_and_repeat_update_the_state() {
 }
 
 #[test]
+fn set_repeat_sets_the_mode_in_one_state_event() {
+    use dropify_lib::types::RepeatMode::{Off, One};
+    let h = Harness::new();
+    let before = h.sink.count(PLAYER_STATE);
+
+    assert_eq!(h.player.set_repeat(One).unwrap().repeat, One);
+
+    assert_eq!(h.sink.count(PLAYER_STATE), before + 1);
+    assert_eq!(h.player.set_repeat(Off).unwrap().repeat, Off);
+}
+
+#[test]
 fn a_state_without_a_database_gives_the_stored_error_from_player_commands() {
     let home = TempDir::new().unwrap();
     let paths = AppPaths::with_root(home.path());

@@ -16,6 +16,10 @@ const library = {
   dismiss: vi.fn(),
 };
 
+const navigation = { openSettings: vi.fn() };
+
+const app = { quit: vi.fn() };
+
 const press = (key: string, init: KeyboardEventInit = {}, target?: HTMLElement) => {
   const event = new KeyboardEvent("keydown", { key, ...init });
   if (target) {
@@ -34,7 +38,7 @@ describe("ShortcutController", () => {
     library.playFocusedRow.mockReturnValue(true);
     library.openRowMenu.mockReturnValue(true);
     library.dismiss.mockReturnValue(true);
-    controller = new ShortcutController(player, library);
+    controller = new ShortcutController(player, library, navigation, app);
   });
 
   it("Ctrl+Right is next and Ctrl+Left is previous", () => {
@@ -187,5 +191,35 @@ describe("ShortcutController", () => {
       expect(library.playFocusedRow).not.toHaveBeenCalled();
       expect(library.dismiss).not.toHaveBeenCalled();
     });
+  });
+
+  it("Ctrl+Comma opens settings by physical key, so the Persian layout works too", () => {
+    expect(controller.handle(press("،", { code: "Comma", ctrlKey: true }), false)).toBe(true);
+    expect(controller.handle(press(",", { code: "Comma", ctrlKey: true }), false)).toBe(true);
+    expect(navigation.openSettings).toHaveBeenCalledTimes(2);
+  });
+
+  it("a plain comma does not open settings", () => {
+    expect(controller.handle(press(",", { code: "Comma" }), false)).toBe(false);
+    expect(navigation.openSettings).not.toHaveBeenCalled();
+  });
+
+  it("Ctrl+Q quits by physical key, so the Persian layout works too", () => {
+    expect(controller.handle(press("ض", { code: "KeyQ", ctrlKey: true }), false)).toBe(true);
+    expect(controller.handle(press("q", { code: "KeyQ", ctrlKey: true }), false)).toBe(true);
+    expect(app.quit).toHaveBeenCalledTimes(2);
+  });
+
+  it("Ctrl+Q quits even while focus is in a text field", () => {
+    expect(controller.handle(press("q", { code: "KeyQ", ctrlKey: true }), true)).toBe(true);
+    expect(app.quit).toHaveBeenCalledTimes(1);
+  });
+
+  it("a plain Q or Ctrl+Shift+Q does not quit", () => {
+    expect(controller.handle(press("q", { code: "KeyQ" }), false)).toBe(false);
+    expect(
+      controller.handle(press("Q", { code: "KeyQ", ctrlKey: true, shiftKey: true }), false),
+    ).toBe(false);
+    expect(app.quit).not.toHaveBeenCalled();
   });
 });

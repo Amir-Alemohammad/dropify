@@ -1,5 +1,5 @@
 import { EMPTY_LABELS } from "../constants/labels";
-import type { ViewRoute } from "../types/view";
+import type { ListRoute } from "../types/view";
 
 export interface EmptyText {
   title: string;
@@ -8,7 +8,7 @@ export interface EmptyText {
 
 /** Picks the empty-state text: the search message while searching, else the view's own. */
 export class EmptyCopy {
-  static for(route: ViewRoute, query: string): EmptyText {
+  static for(route: ListRoute, query: string): EmptyText {
     if (query.trim() === "") {
       return EMPTY_LABELS[route];
     }

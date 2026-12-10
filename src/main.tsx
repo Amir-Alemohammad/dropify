@@ -25,6 +25,7 @@ import "./styles/player-bar.css";
 import "./styles/queue-drawer.css";
 import "./styles/seek-bar.css";
 import "./styles/folder-box.css";
+import "./styles/settings.css";
 import "./styles/dialog.css";
 import "./styles/context-menu.css";
 

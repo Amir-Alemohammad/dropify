@@ -2,6 +2,7 @@ mod common;
 
 use common::TempHome;
 use dropify_lib::paths::AppPaths;
+use dropify_lib::types::AppLocations;
 
 #[test]
 fn xdg_variables_decide_the_four_folders() {
@@ -73,4 +74,16 @@ fn from_env_fails_when_home_is_unset_and_no_xdg_variable_applies() {
     assert_eq!(error.code(), "folder");
     assert!(error.to_string().contains("HOME"), "{error}");
     drop(home);
+}
+
+#[test]
+fn locations_name_the_config_data_and_cache_folders() {
+    let home = TempHome::new();
+    let paths = AppPaths::with_root(home.path());
+
+    let locations = AppLocations::from(&paths);
+
+    assert_eq!(locations.config, paths.config_dir().to_string_lossy());
+    assert_eq!(locations.data, paths.data_dir().to_string_lossy());
+    assert_eq!(locations.cache, paths.cache_dir().to_string_lossy());
 }

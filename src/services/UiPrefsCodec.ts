@@ -28,9 +28,12 @@ export class UiPrefsCodec {
     };
   }
 
-  /** The Artist view is saved as Artists, and a Playlist view as All tracks (no id is kept). */
+  /** The Artist view is saved as Artists; a Playlist or Settings view as All tracks (nothing to reopen). */
   private static encodeView(view: ViewRoute): ViewRoute {
-    return view === "artist" ? "artists" : view === "playlist" ? DEFAULT_VIEW : view;
+    if (view === "artist") {
+      return "artists";
+    }
+    return view === "playlist" || view === "settings" ? DEFAULT_VIEW : view;
   }
 
   /** A stored view with no artist or playlist to show opens the view `encode` would have written. */

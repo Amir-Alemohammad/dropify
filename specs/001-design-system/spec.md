@@ -45,7 +45,7 @@ First release.
 - FR-001-9: Track covers: the embedded cover art from the file's tags when present (spec 003); otherwise a gradient square with the artist's (or title's) initials, colored from a hash of the name, as in the prototype.
 - FR-001-10: Focus is always visible (2 px accent outline). Every control is reachable by keyboard, and icon-only buttons have an accessible name.
 - FR-001-11: Animations (equalizer bars on the playing row, the watching-folder pulse) stop when the system's reduced-motion setting is on.
-- FR-001-12: The logo mark is a rounded square in the accent color with the letter "D", next to the word "Dropify" in the display font (ADR-0007). The same mark is used for the app icon at 32, 64, 128, 256 and 512 px (spec 010).
+- FR-001-12: The logo mark is a rounded square in the accent color with the drawn "Drop Note" glyph (a falling drop that is also a music note; owner choice, 2026-12-10, replacing the letter D), next to the word "Dropify" in the display font (ADR-0007). The same mark is used for the app icon at 32, 64, 128, 256 and 512 px (spec 010).
 
 ## Acceptance criteria
 
@@ -59,4 +59,4 @@ First release.
 
 ## Open questions
 
-- Should the logo get a proper drawn mark later instead of the letter D?
+- Resolved 2026-12-10: the owner chose the drawn "Drop Note" mark (docs/design/logo/) instead of the letter D.

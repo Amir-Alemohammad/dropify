@@ -24,7 +24,7 @@
 ## Carry-forward from spec 005 and 008
 
 - AC-005-9 (ruling R77): today closing the window quits the app. Task 4 (WindowLifecycle) must keep playback running with the window closed; then measure PSS with the window closed while playing (target under 80 MB, P4), summing `/proc/<pid>/smaps_rollup` over the app's process tree, and record it in spec 005's tasks.md Notes.
-- The window title is set by the core (`TitleSyncSink`, src-tauri/src/desktop/), so it keeps following the track while the WebView is destroyed; recheck it when the window is re-created.
+- The window title is set by the core (`TitleObserver`, src-tauri/src/desktop/), so it keeps following the track while the WebView is destroyed; recheck it when the window is re-created.
 - Owner reminder (2026-12-09): the tray icon must show in the Ubuntu top bar (FR-009-7, AC-009-6). This machine has the `ubuntu-appindicators@ubuntu.com` extension enabled and `libayatana-appindicator3-1` installed; verify the icon in the owner check session, with its Play/Pause, Next, Show and Quit items.
 - Headphone unplug pausing playback was confirmed by the owner on 2026-12-09 (AC-005-11), so the R63 PipeWire default-sink listener is not needed.
 

@@ -1,12 +1,9 @@
 import { AboutLine } from "../components/AboutLine";
+import { BrandMark } from "../components/BrandMark";
 import { Icon } from "../components/Icon";
-import {
-  BRAND_MARK,
-  BRAND_NAME,
-  NAV_ID_OF_VIEW,
-  NAV_ITEMS,
-  NEEDS_TAGS_NAV_ID,
-} from "../constants/layout";
+import { IconButton } from "../components/IconButton";
+import { BRAND_NAME, NAV_ID_OF_VIEW, NAV_ITEMS, NEEDS_TAGS_NAV_ID } from "../constants/layout";
+import { SETTINGS_LABELS } from "../constants/labels";
 import { useNavCounts } from "../hooks/useNavCounts";
 import { useUiStore } from "../state/useUiStore";
 
@@ -22,9 +19,7 @@ export function Sidebar() {
   return (
     <nav className="side" aria-label="Sidebar">
       <div className="brand">
-        <span className="brand-mark" aria-hidden="true">
-          {BRAND_MARK}
-        </span>
+        <BrandMark />
         <span className="brand-name">{BRAND_NAME}</span>
       </div>
       <ul className="nav">
@@ -48,7 +43,16 @@ export function Sidebar() {
       </ul>
       <SidebarPlaylists />
       <FolderBox />
-      <AboutLine />
+      <div className="side-foot">
+        <AboutLine />
+        <IconButton
+          icon="settings"
+          label={SETTINGS_LABELS.open}
+          active={view === "settings"}
+          aria-current={view === "settings" ? "page" : undefined}
+          onClick={() => showView("settings")}
+        />
+      </div>
     </nav>
   );
 }

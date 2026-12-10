@@ -102,6 +102,7 @@ export const VIEW_LABELS = {
   needsTags: { eyebrow: "Library", title: "Needs tags" },
   artist: { eyebrow: "Artist", title: "Artist" },
   playlist: { eyebrow: "Playlist", title: "Playlist" },
+  settings: { eyebrow: "Dropify", title: "Settings" },
 } as const;
 
 export const VIEW_HEADER_LABELS = {
@@ -267,4 +268,31 @@ export const AUDIO_FORMAT_LABELS = {
   Flac: "FLAC",
   OggVorbis: "Ogg Vorbis",
   Wav: "WAV",
+} as const;
+
+export const SETTINGS_LABELS = {
+  open: "Settings",
+  heading: "Settings",
+  sections: {
+    folder: "Music folder",
+    appearance: "Appearance",
+    playback: "Playback",
+    notifications: "Notifications",
+    topBar: "Top bar",
+    about: "About",
+  },
+  chooseFolder: "Choose folder…",
+  scanning: SCAN_LABELS.scanning,
+  theme: "Theme",
+  themes: { System: "System", Light: "Light", Dark: "Dark" },
+  keepPlaying: "Keep playing when the window is closed",
+  inhibitSuspend: "Prevent sleep while playing",
+  notifyNewDownloads: "New downloads from Telegram",
+  notifyNowPlaying: "Now playing on track change",
+  showTray: "Show tray icon",
+  appName: (version: string) => `Dropify ${version}`,
+  locations: { config: "Settings folder", data: "Library folder", cache: "Cache folder" },
+  licensesHeading: "Open-source licenses",
+  licensesNote: "The list of licenses arrives with the packaged release.",
+  saveFailed: (reason: string) => `Could not save the setting: ${reason}`,
 } as const;
