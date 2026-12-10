@@ -40,8 +40,8 @@ describe("Sidebar needs-tags count", () => {
 describe("Sidebar views", () => {
   beforeEach(() => {
     loadLibrary([
-      track(1, { artist: "Example", liked: true }),
-      track(2, { artist: "Example" }),
+      track(1, { artist: "Namdar", liked: true }),
+      track(2, { artist: "namdar" }),
       track(3, { artist: "Hichkas", needs_tags: true }),
     ]);
     useUiStore.setState({ view: "all", artist: null, query: "" });
@@ -76,7 +76,7 @@ describe("Sidebar views", () => {
   });
 
   it("keeps Artists marked while one artist is open", () => {
-    useUiStore.setState({ view: "artist", artist: "Example" });
+    useUiStore.setState({ view: "artist", artist: "Namdar" });
     render(<Sidebar />);
 
     expect(navButton("Artists").getAttribute("aria-current")).toBe("page");

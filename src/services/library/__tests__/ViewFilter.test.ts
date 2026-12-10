@@ -31,7 +31,7 @@ describe("ViewFilter", () => {
   });
 
   it("artist matches spelling variants after normalization", () => {
-    expect(ids(filter.apply(tracks, { id: "artist", artist: "Example" }))).toEqual([
+    expect(ids(filter.apply(tracks, { id: "artist", artist: "Sara  VAHDAT" }))).toEqual([
       1, 2, 3, 4, 5,
     ]);
   });

@@ -415,7 +415,7 @@ fn scan_refreshes_known_artists_from_the_present_tracks() {
 fn a_file_scanned_before_its_artist_was_known_gets_the_split_in_the_same_scan() {
     let h = Harness::build(|known| Arc::new(TagReader::new(known)), Arc::default());
     h.add("tagged.mp3", "tagged.mp3");
-    h.add("tone-cbr.mp3", "Example");
+    h.add("tone-cbr.mp3", "Sara Vahdat Nightfall.mp3");
 
     h.service.rescan().unwrap();
 
@@ -424,9 +424,9 @@ fn a_file_scanned_before_its_artist_was_known_gets_the_split_in_the_same_scan() 
         .list_tracks()
         .unwrap()
         .into_iter()
-        .find(|track| track.file_name == "Example")
+        .find(|track| track.file_name == "Sara Vahdat Nightfall.mp3")
         .unwrap();
-    assert_eq!(guessed.artist.as_deref(), Some("Example"));
+    assert_eq!(guessed.artist.as_deref(), Some("Sara Vahdat"));
     assert_eq!(guessed.artist_source, NameSource::Guess);
     let published: Vec<LibraryChanged> = h
         .sink

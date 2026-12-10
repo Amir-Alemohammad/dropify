@@ -69,7 +69,7 @@
 
 - [ ] **Step 1:** Write tests: every `IconName` renders a path; `label` sets `role="img"` and `aria-label`; `BidiText` always sets `dir="auto"`.
 - [ ] **Step 2:** Run each test file alone: FAIL. Implement. Run each: PASS.
-- [ ] **Step 3:** Temporary dev check: render `Example` and `Example - قسم` in two `BidiText` rows; the Persian row is right-aligned and joined (AC-001-4). Remove the dev check.
+- [ ] **Step 3:** Temporary dev check: render `Sara Vahdat - Nightfall` and `سارا وحدت - شبانه` in two `BidiText` rows; the Persian row is right-aligned and joined (AC-001-4). Remove the dev check.
 - [ ] **Step 4:** Commit `feat(ui): icon set and bidirectional text component`.
 
 ### Task 4: App shell layout and narrow windows
@@ -96,7 +96,7 @@
 - Consumes: `Track.cover_path`, `Track.artist`, `Track.title` (types from spec 002/003 once generated; the component takes plain props `coverPath?`, `label`).
 - Produces: `initials(label): string` (first letters of the first two words, letters and digits only, upper-cased; `?` for empty); `coverGradient(label): { from, to }` (stable hue from a string hash, same formula as the prototype); `<Cover coverPath? label size>` shows the image through `convertFileSrc`, or the gradient with initials, and falls back to the gradient if the image fails to load (FR-001-9).
 
-- [ ] **Step 1:** Write the three test files: `initials("Example") === "AT"`, `initials("Example") === "0"`, Persian input gives its first letters; `coverGradient` is stable for the same input and differs for different inputs; `Cover` renders `<img>` with a path and the gradient without one, and switches to the gradient on image error.
+- [ ] **Step 1:** Write the three test files: `initials("Sara Vahdat") === "AT"`, `initials("044K") === "0"`, Persian input gives its first letters; `coverGradient` is stable for the same input and differs for different inputs; `Cover` renders `<img>` with a path and the gradient without one, and switches to the gradient on image error.
 - [ ] **Step 2:** Run each alone: FAIL. Implement. Run each: PASS.
 - [ ] **Step 3:** AC-001-7 is checked in the app after spec 003 Task 5 fills the cover cache (`fixtures/audio/cover.m4a` shows its cover; `tone.mp3` shows initials).
 - [ ] **Step 4:** Commit `feat(ui): cover component with generated fallback`.

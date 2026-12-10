@@ -10,9 +10,9 @@ First release.
 
 ## Users and scenarios
 
-- **Find a song fast:** the owner types "Example" and sees every Example track, including ones where the name came only from the file name.
+- **Find a song fast:** the owner types "namdar" and sees every Rad Namdar track, including ones where the name came only from the file name.
 - **Persian search:** the owner types a Persian word with an Arabic "ي" and still finds the title written with a Persian "ی".
-- **Browse an artist:** the owner opens Artists, picks Example and plays all of his tracks.
+- **Browse an artist:** the owner opens Artists, picks Sara Vahdat and plays all of his tracks.
 - **Clean up:** the owner opens "Needs tags" and fixes names one by one (spec 003).
 
 ## Functional requirements
@@ -39,7 +39,7 @@ First release.
 ## Acceptance criteria
 
 - AC-006-1: The sidebar counts match the database: All tracks 68 on the owner's folder, and Needs tags equals the number of tracks with no display title or artist.
-- AC-006-2: Searching `Example` lists every track whose display artist or raw file name contains "Example".
+- AC-006-2: Searching `namdar` lists every track whose display artist or raw file name contains "Namdar".
 - AC-006-3: A test track titled with Persian `ی` is found by a query typed with Arabic `ي`, and a title with a zero-width non-joiner is found by a query with a plain space.
 - AC-006-4: Each sort option orders the list as named, and the choice is kept after switching views and back.
 - AC-006-5: Clicking an artist name in a row opens that artist's view; Play there plays only that artist's tracks.
@@ -49,5 +49,5 @@ First release.
 
 ## Open questions
 
-- Should featured artists ("feat. Sina Sae") also appear under that artist? (proposed: later)
+- Should featured artists ("feat. Nima Roo") also appear under that artist? (proposed: later)
 - Is 30 days right for "Recently added"?

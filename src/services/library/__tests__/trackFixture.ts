@@ -28,7 +28,7 @@ export function makeTrack(id: number, overrides: Partial<Track> = {}): Track {
   };
 }
 
-/** 20 tracks: 8 recent, 12 old; 4 need tags; 3 liked; 5 by "Example" spelled three ways. */
+/** 20 tracks: 8 recent, 12 old; 4 need tags; 3 liked; 5 by "Sara Vahdat" spelled three ways. */
 export function twentyTracks(): Track[] {
   return Array.from({ length: 20 }, (_, index) => {
     const id = index + 1;
@@ -43,19 +43,19 @@ export function twentyTracks(): Track[] {
 }
 
 const ARTISTS: (string | null)[] = [
-  "Example",
-  "Example",
-  "Example",
-  "Example",
-  "Example",
+  "Sara Vahdat",
+  "sara  vahdat",
+  "Sara Vahdat",
+  "Sara Vahdat",
+  "SARA VAHDAT",
   "Shadmehr",
   "Shadmehr",
   null,
   "Googoosh",
   "Googoosh",
-  "Ebi",
-  "Ebi",
-  "Ebi",
+  "Ario",
+  "Ario",
+  "Ario",
   null,
   "Hayedeh",
   "Hayedeh",

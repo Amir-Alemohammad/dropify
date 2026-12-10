@@ -18,7 +18,7 @@ const FIXTURES: &[(&str, u64)] = &[
     ("junk-title.mp3", DEFAULT_LIMIT),
     ("cover.m4a", DEFAULT_LIMIT),
     ("truncated.mp3", DEFAULT_LIMIT),
-    ("named/Example.mp3", DEFAULT_LIMIT),
+    ("named/1779036482_Kavian - Lantern.mp3", DEFAULT_LIMIT),
 ];
 
 fn fixture_size(relative: &str) -> u64 {

@@ -9,26 +9,26 @@ import { Cover } from "../Cover";
 
 describe("Cover", () => {
   it("shows the image through the asset url when a path is given", () => {
-    const { container } = render(<Cover coverPath="/c/a.jpg" label="Example" size="md" />);
+    const { container } = render(<Cover coverPath="/c/a.jpg" label="Sara Vahdat" size="md" />);
     const img = container.querySelector("img");
     expect(img).not.toBeNull();
     expect(img?.getAttribute("src")).toBe("asset://localhost/%2Fc%2Fa.jpg");
     expect(img?.getAttribute("alt")).toBe("");
-    expect(screen.queryByText("AT")).toBeNull();
+    expect(screen.queryByText("SV")).toBeNull();
   });
 
   it("shows the gradient with initials when there is no path", () => {
-    const { container } = render(<Cover label="Example" size="md" />);
+    const { container } = render(<Cover label="Sara Vahdat" size="md" />);
     expect(container.querySelector("img")).toBeNull();
-    expect(screen.getByText("AT")).toBeTruthy();
+    expect(screen.getByText("SV")).toBeTruthy();
     const root = container.firstElementChild as HTMLElement;
     expect(root.style.background).toContain("linear-gradient(135deg");
     expect(root.getAttribute("aria-hidden")).toBe("true");
   });
 
   it("marks the initials as auto direction text", () => {
-    render(<Cover label="Example" size="md" />);
-    expect(screen.getByText("ات").getAttribute("dir")).toBe("auto");
+    render(<Cover label="سارا وحدت" size="md" />);
+    expect(screen.getByText("سو").getAttribute("dir")).toBe("auto");
   });
 
   it("falls back to the gradient when the image fails to load", () => {

@@ -12,12 +12,12 @@ const TRACK_COUNT = 2000;
 const QUERIES = [
   "midnight",
   "river",
-  "Example",
+  "namdar",
   "golden",
   "echo",
   "summer",
   "city",
-  "Example",
+  "sorkh",
   "dream",
   "wolf",
   "پیشرو",
@@ -28,11 +28,11 @@ const QUERIES = [
   "تهران",
   "کوچه",
   "باران",
-  "Example",
+  "namdar sorkh",
   "ستاره خانه",
 ];
 
-const VIEW: ViewSpec = { id: "artist", artist: "Example" };
+const VIEW: ViewSpec = { id: "artist", artist: "Namdar" };
 const SORTS: readonly SortKey[] = ["title", "artist"];
 
 interface Timing {

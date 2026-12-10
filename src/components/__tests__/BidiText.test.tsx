@@ -6,12 +6,12 @@ describe("BidiText", () => {
   it("sets dir=auto on English and Persian rows (AC-001-4)", () => {
     const { getByText } = render(
       <>
-        <BidiText text="Example" />
-        <BidiText text="Example - قسم" />
+        <BidiText text="Sara Vahdat - Nightfall" />
+        <BidiText text="سارا وحدت - شبانه" />
       </>,
     );
-    expect(getByText("Example").getAttribute("dir")).toBe("auto");
-    expect(getByText("Example - قسم").getAttribute("dir")).toBe("auto");
+    expect(getByText("Sara Vahdat - Nightfall").getAttribute("dir")).toBe("auto");
+    expect(getByText("سارا وحدت - شبانه").getAttribute("dir")).toBe("auto");
   });
 
   it("renders a span by default and honours `as`", () => {

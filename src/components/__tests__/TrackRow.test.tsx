@@ -91,11 +91,11 @@ describe("TrackRow", () => {
   });
 
   it("opens the artist without playing the row", () => {
-    const { onPlay, onOpenArtist } = renderRow(makeTrack(7, { artist: "Example" }));
+    const { onPlay, onOpenArtist } = renderRow(makeTrack(7, { artist: "Namdar" }));
 
-    fireEvent.click(screen.getByRole("button", { name: "Example" }));
+    fireEvent.click(screen.getByRole("button", { name: "Namdar" }));
 
-    expect(onOpenArtist).toHaveBeenCalledWith("Example");
+    expect(onOpenArtist).toHaveBeenCalledWith("Namdar");
     expect(onPlay).not.toHaveBeenCalled();
   });
 
@@ -289,9 +289,9 @@ describe("TrackRow", () => {
     });
 
     it("keeps the artist and more buttons out of the Tab order", () => {
-      renderRow(makeTrack(7, { artist: "Example" }));
+      renderRow(makeTrack(7, { artist: "Namdar" }));
 
-      expect(screen.getByRole("button", { name: "Example" }).getAttribute("tabindex")).toBe("-1");
+      expect(screen.getByRole("button", { name: "Namdar" }).getAttribute("tabindex")).toBe("-1");
       expect(
         screen.getByRole("button", { name: TRACK_ROW_LABELS.more }).getAttribute("tabindex"),
       ).toBe("-1");

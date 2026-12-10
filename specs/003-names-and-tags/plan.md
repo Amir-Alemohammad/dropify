@@ -41,18 +41,18 @@
 **Interfaces:**
 - Produces: `TextNormalizer::normalize(&str) -> String` (lower case; Arabic `ي`/`ك` to Persian `ی`/`ک`; Arabic-Indic and Persian digits to 0-9; ZWNJ, `_` and `-` to space; strip diacritics and tatweel; collapse spaces). `KnownArtists::new(names)`, `replace(names)`, `match_prefix(&str) -> Option<String>` (longest known artist that the normalized name starts with, followed by a space). `GuessedName { title: Option<String>, artist: Option<String> }`. `NameParser::new(Arc<KnownArtists>)`, `parse(file_name) -> GuessedName` following FR-003-3 steps 1-8 and FR-003-4.
 
-- [ ] **Step 1:** Write `tests/name_parser.rs` with one test per row of the spec's examples table, using a `KnownArtists` that contains "Example":
-  - `Example.mp3` → Example / Terror
-  - `Example` → Example / Ta
-  - `Example.m4a` → Example / Example (feat. Example)
-  - `Example.mp3` → Example / Estesnaei (feat. Sina Sae)
-  - `Example` → Example / Example
-  - `Example.m4a` → Example / Example
-  - `Example` → none / Example
-  - `Example` → none / none
+- [ ] **Step 1:** Write `tests/name_parser.rs` with one test per row of the spec's examples table, using a `KnownArtists` that contains "Rad Namdar":
+  - `1779036482_Kavian - Lantern.mp3` → Kavian / Lantern
+  - `Rad_Namdar_-_Mah [Qw8rT5nBc2e].mp3` → Rad Namdar / Mah
+  - `01. Old Harbor, Kavian - SIREN11 (feat. Kavian).m4a` → Old Harbor, Kavian / SIREN11 (feat. Kavian)
+  - `1671830492_Darya - Darya - Sepideh (feat. Nima Roo).mp3` → Darya / Sepideh (feat. Nima Roo)
+  - `Rad_Namdar_Gole_Sorkh_｜_OFFICIAL_TRACK_راد_نامدار_گل_سرخ_kP4zWq8Ye.m4a` → Rad Namdar / Gole Sorkh
+  - `Darya - Parvaz I Official Audio [mXk3J9aL-d7].m4a` → Darya / Parvaz
+  - `Shabe Barooni-1473829015.mp3` → none / Shabe Barooni
+  - `3095571846.mp3` → none / none
 
-  Plus: `Example` → Example / Example; `Example.mp3` → none / Ranandegi Dar Masti; `Example` → Example / none; `Example.mp3` → Example / Example; `Example` → none / none.
-- [ ] **Step 2:** Write `tests/text_normalizer.rs`: `ي`/`ی`, `ك`/`ک`, `۱۲۳`/`123`, ZWNJ/space and `Example`/`Example` normalize equal.
+  Plus: `@NewTracks - Rooya - Quiet Storm.mp3` → Rooya / Quiet Storm; `Pedalzani Dar Baran (320).mp3` → none / Pedalzani Dar Baran; `Rad_Namdar_ft._ [Hv2pRz6QyUo].mp3` → Rad Namdar / none; `Hinata - 044K -.mp3` → Hinata / 044K; `20481_1760224581337.mp3` → none / none.
+- [ ] **Step 2:** Write `tests/text_normalizer.rs`: `ي`/`ی`, `ك`/`ک`, `۱۲۳`/`123`, ZWNJ/space and `Rad_Namdar`/`rad namdar` normalize equal.
 - [ ] **Step 3:** Run each alone: FAIL. Implement. Run each: PASS (AC-003-1).
 - [ ] **Step 4:** Commit `feat(metadata): name parser and text normalizer`.
 
@@ -64,7 +64,7 @@
 **Interfaces:**
 - Produces: `JunkTagFilter::clean_title(value, file_stem) -> Option<String>` and `clean_artist(value) -> Option<String>`: `None` for empty or whitespace, title equal to the file stem (normalized), digits only, URLs, Telegram handles (`@name`), and the defaults list (`Unknown`, `Unknown Artist`, `Track 1`…`Track 99`, `<unknown>`) (FR-003-2).
 
-- [ ] **Step 1:** Tests for each rule, and that a real value such as "Example" passes through trimmed.
+- [ ] **Step 1:** Tests for each rule, and that a real value such as "Nightfall" passes through trimmed.
 - [ ] **Step 2:** Run alone: FAIL. Implement. Run: PASS.
 - [ ] **Step 3:** Commit `feat(metadata): junk tag filter`.
 
@@ -78,7 +78,7 @@
 - Consumes: `TrackMetadataSource` and `TrackMetadata` (spec 002).
 - Produces: `TagReader::new(Arc<KnownArtists>)` implementing `read(abs_path, file_name) -> Result<TrackMetadata, AppError>`: title, artist, album (album artist and track number read but only album stored in the first release), `has_cover`, bitrate, `duration_ms` from `lofty` properties or `DurationProbe` (symphonia) when zero (FR-003-1, FR-003-12), `guessed_title`/`guessed_artist` from `NameParser` always filled so the editor can show them.
 
-- [ ] **Step 1:** Write `tests/tag_reader.rs` on fixture copies: `tagged.mp3` gives Example / Example from tags even though the file name says "tagged" (AC-003-2); `junk-title.mp3` gives no tag title and the parser's guess is used by `TrackMapper` (AC-003-3); `named/Example.mp3` gives guessed Example / Terror; every format fixture has `duration_ms` within 100 ms of 3,000; `cover.m4a` has `has_cover == true`; `truncated.mp3` returns `AppError::Decode` or a zero duration without panicking.
+- [ ] **Step 1:** Write `tests/tag_reader.rs` on fixture copies: `tagged.mp3` gives Nightfall / Sara Vahdat from tags even though the file name says "tagged" (AC-003-2); `junk-title.mp3` gives no tag title and the parser's guess is used by `TrackMapper` (AC-003-3); `named/1779036482_Kavian - Lantern.mp3` gives guessed Kavian / Lantern; every format fixture has `duration_ms` within 100 ms of 3,000; `cover.m4a` has `has_cover == true`; `truncated.mp3` returns `AppError::Decode` or a zero duration without panicking.
 - [ ] **Step 2:** Run alone: FAIL. Implement. Run: PASS.
 - [ ] **Step 3:** Commit `feat(metadata): tag reader`.
 
@@ -139,7 +139,7 @@
 
 ### Task 8: In-app checks
 
-- [ ] **Step 1:** Point `watched_folder` at a temp copy of the fixtures. Edit `Example`-style untagged fixture copy (`named/…` or a copy named `Example`): it leaves "Needs tags", row and player bar update at once, and the change survives restart and Rescan (AC-003-4).
+- [ ] **Step 1:** Point `watched_folder` at a temp copy of the fixtures. Edit `3095571846`-style untagged fixture copy (`named/…` or a copy named `3095571846.mp3`): it leaves "Needs tags", row and player bar update at once, and the change survives restart and Rescan (AC-003-4).
 - [ ] **Step 2:** Save with "Also save into the file" on a copy of `tagged.mp3`; check with `ffprobe -show_format` that title and artist changed, the file plays in `mpv`, the name is unchanged and `~/.cache/dropify/tag-backup/` is empty (AC-003-5).
 - [ ] **Step 3:** `chmod a-w` a copy and save into the file: the message from AC-003-6 shows and the override stays (AC-003-6).
 - [ ] **Step 4:** "Reset to file" restores the tag or guessed name (AC-003-7). `cover.m4a` shows its cover in the list (AC-003-8; the player bar part after spec 008).

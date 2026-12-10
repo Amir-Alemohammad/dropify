@@ -19,7 +19,7 @@ function handlers() {
 
 describe("TrackMenuItems", () => {
   it("lists every item of FR-006-6 for one track, in order", () => {
-    const items = TrackMenuItems.build([7], handlers(), "Example", false);
+    const items = TrackMenuItems.build([7], handlers(), "Namdar", false);
 
     expect(items.map((item) => item.label)).toEqual([
       LABELS.playNext,
@@ -106,7 +106,7 @@ describe("TrackMenuItems", () => {
 
   it("hands the track to each single-track item", () => {
     const given = handlers();
-    for (const item of TrackMenuItems.build([7], given, "Example", false)) {
+    for (const item of TrackMenuItems.build([7], given, "Namdar", false)) {
       item.onSelect();
     }
 
@@ -115,13 +115,13 @@ describe("TrackMenuItems", () => {
     expect(given.edit).toHaveBeenCalledWith(7);
     expect(given.showInFolder).toHaveBeenCalledWith(7);
     expect(given.properties).toHaveBeenCalledWith(7);
-    expect(given.openArtist).toHaveBeenCalledWith("Example");
+    expect(given.openArtist).toHaveBeenCalledWith("Namdar");
     expect(given.toggleLike).toHaveBeenCalledWith(7);
   });
 
   it("for several tracks keeps only the items that apply to all of them", () => {
     const given = handlers();
-    const items = TrackMenuItems.build([3, 1, 2], given, "Example", null);
+    const items = TrackMenuItems.build([3, 1, 2], given, "Namdar", null);
 
     expect(items.map((item) => item.label)).toEqual([
       LABELS.playNext,

@@ -18,20 +18,17 @@ fn empty_and_whitespace_are_junk() {
 
 #[test]
 fn real_values_pass_through_trimmed() {
-    assert_eq!(artist("  Example "), Some("Example".to_owned()));
-    assert_eq!(title("Example"), Some("Example".to_owned()));
+    assert_eq!(artist("  Nightfall "), Some("Nightfall".to_owned()));
+    assert_eq!(title("سارا وحدت"), Some("سارا وحدت".to_owned()));
     assert_eq!(title("Track Record"), Some("Track Record".to_owned()));
 }
 
 #[test]
 fn title_equal_to_file_stem_is_junk() {
-    assert_eq!(
-        JunkTagFilter::clean_title("Example", "Example"),
-        None
-    );
+    assert_eq!(JunkTagFilter::clean_title("Rad_Namdar", "rad namdar"), None);
     assert_eq!(JunkTagFilter::clean_title(" Ta ", "Ta"), None);
     assert_eq!(
-        JunkTagFilter::clean_title("Ta", "Example - Ta"),
+        JunkTagFilter::clean_title("Ta", "Rad Namdar - Ta"),
         Some("Ta".to_owned())
     );
 }
@@ -68,7 +65,7 @@ fn urls_are_junk() {
 
 #[test]
 fn telegram_handles_are_junk_when_value_starts_with_one() {
-    for value in ["Example", "Example - Songs", " @chan "] {
+    for value in ["@NewTracks", "@NewTracks - Songs", " @chan "] {
         assert_eq!(artist(value), None, "{value}");
         assert_eq!(title(value), None, "{value}");
     }

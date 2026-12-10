@@ -36,8 +36,8 @@
   },
   {
     "name": "underscore becomes space",
-    "input": "Example",
-    "expected": "Example"
+    "input": "Rad_Namdar",
+    "expected": "rad namdar"
   },
   {
     "name": "hyphen becomes space",
@@ -76,8 +76,8 @@
   },
   {
     "name": "mixed case lowers",
-    "input": "Example",
-    "expected": "Example"
+    "input": "RaD NaMdAr",
+    "expected": "rad namdar"
   },
   {
     "name": "empty input",
@@ -91,8 +91,8 @@
   },
   {
     "name": "telegram name with underscores and track number",
-    "input": "Example",
-    "expected": "shayea gole yakh (128).mp3"
+    "input": "Darya_-_Gole_Barf_(128).mp3",
+    "expected": "darya gole barf (128).mp3"
   },
   {
     "name": "telegram persian name with arabic letters and digits",

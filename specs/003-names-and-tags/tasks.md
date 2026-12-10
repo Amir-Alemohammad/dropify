@@ -23,7 +23,7 @@ Build order with spec 002: spec 002 Tasks 1-5, then Tasks 1-4 here, then spec 00
 
 ## Notes
 
-- Needs tags count on the real folder (Task 8 Step 5, read-only first scan of `~/Downloads/Telegram Desktop`, isolated XDG dirs, 68 tracks): 2 need tags (3%). `Example` has no title or artist (title from the file name); `Example` has a guessed title but no artist.
+- Needs tags count on the real folder (Task 8 Step 5, read-only first scan of `~/Downloads/Telegram Desktop`, isolated XDG dirs, 68 tracks): 2 need tags (3%). `20481_1760224581337.mp3` has no title or artist (title from the file name); `hazy_in_shadow.mp3` has a guessed title but no artist.
 - Title sources: Tags 45, Guess 22, FileName 1. Artist sources: Tags 65, Guess 1, missing 2. No overrides.
 - Lofty bad-frame drop (R41, "tags unreadable" debug line): 0 files. Only lofty's own "Using bitrate to estimate duration" warnings (4) and "Frame header uses a reserved layer" debug lines appeared; they do not drop tags. Debug logging needed a temporary, reverted `with_max_level(DEBUG)` in the logger, because the logger ignores `RUST_LOG`.
 - Task 8 Steps 1-4 (GUI edits in the tag dialog) are deferred to spec 006 per R51; see its plan, "Carry-forward from spec 003".

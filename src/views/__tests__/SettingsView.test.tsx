@@ -25,7 +25,7 @@ import type { FolderPicker } from "../../types/library";
 import { SettingsView } from "../SettingsView";
 
 const settings: Settings = {
-  watched_folder: "Example",
+  watched_folder: "/home/user/Downloads/موسیقی",
   theme: "System",
   keep_playing_when_closed: true,
   notify_new_downloads: true,

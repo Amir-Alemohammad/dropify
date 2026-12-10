@@ -4,7 +4,7 @@
 Accepted (2026-12-02)
 
 ## Context
-Telegram file names are often unusable (`Example`) or mix artist and title (`Example`). Tags inside the files are the best source when present. The owner needs a way to fix names. Writing into the files changes files that Telegram downloaded (P2), and a bad write could damage a file.
+Telegram file names are often unusable (`3095571846.mp3`) or mix artist and title (`@NewTracks - Mahe Shab - Kaveh.mp3`). Tags inside the files are the best source when present. The owner needs a way to fix names. Writing into the files changes files that Telegram downloaded (P2), and a bad write could damage a file.
 
 ## Decision
 - Read tags with the `lofty` crate (ID3v1, ID3v2 and MP4 atoms; also FLAC and Vorbis comments).

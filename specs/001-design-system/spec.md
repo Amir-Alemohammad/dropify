@@ -52,7 +52,7 @@ First release.
 - AC-001-1: With Ubuntu set to dark style and the theme on System, the app shows the dark tokens; switching Ubuntu to light style while the app runs switches the app too.
 - AC-001-2: Choosing Light in settings keeps the app light even when Ubuntu is dark, and the choice survives a restart.
 - AC-001-3: With the network turned off, all three fonts render (no fallback font is visible in the logo, titles or durations).
-- AC-001-4: A list with `Example` and a Persian title such as `Example - قسم` shows the Persian one right-aligned and correctly joined, and the English one left-aligned.
+- AC-001-4: A list with `Sara Vahdat - Nightfall` and a Persian title such as `سارا وحدت - شبانه` shows the Persian one right-aligned and correctly joined, and the English one left-aligned.
 - AC-001-5: At 1280, 1000 and 600 px window widths, the layout matches FR-001-7 and FR-001-8 with no horizontal scroll.
 - AC-001-6: Pressing Tab moves through sidebar, search, sort, track rows and player controls with a visible focus ring.
 - AC-001-7: A track with embedded cover art shows it; a track without shows the initials gradient.

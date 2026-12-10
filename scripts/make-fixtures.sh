@@ -41,7 +41,7 @@ tone "$SHORT_SECONDS" "$OUT/tone.ogg" -c:a libvorbis -q:a 2
 tone "$SHORT_SECONDS" "$OUT/tone.wav" -c:a pcm_s16le -ar 8000 -ac 1
 tone "$SHORT_SECONDS" "$OUT/tone-opus.ogg" -c:a libopus -b:a 32k
 tone "$SHORT_SECONDS" "$OUT/tagged.mp3" -c:a libmp3lame -b:a 64k \
-  -id3v2_version 3 -metadata title="Example" -metadata artist="Example"
+  -id3v2_version 3 -metadata title="Nightfall" -metadata artist="Sara Vahdat"
 tone "$SHORT_SECONDS" "$OUT/junk-title.mp3" -c:a libmp3lame -b:a 64k \
   -id3v2_version 3 -metadata title="junk-title"
 
@@ -60,6 +60,6 @@ if [[ ! -e "$OUT/truncated.mp3" ]]; then
   head -c 10240 "$OUT/tone-cbr.mp3" > "$OUT/truncated.mp3"
 fi
 
-if [[ ! -e "$OUT/named/Example.mp3" ]]; then
-  cp "$OUT/tone-cbr.mp3" "$OUT/named/Example.mp3"
+if [[ ! -e "$OUT/named/1779036482_Kavian - Lantern.mp3" ]]; then
+  cp "$OUT/tone-cbr.mp3" "$OUT/named/1779036482_Kavian - Lantern.mp3"
 fi

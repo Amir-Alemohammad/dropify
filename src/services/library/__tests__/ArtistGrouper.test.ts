@@ -9,21 +9,21 @@ describe("ArtistGrouper", () => {
     const { artists, unknownCount } = grouper.group(twentyTracks());
     expect(unknownCount).toBe(2);
     expect(artists.map((a) => [a.name, a.count])).toEqual([
-      ["Example", 5],
+      ["Sara Vahdat", 5],
       ["Hayedeh", 4],
-      ["Ebi", 3],
+      ["Ario", 3],
       ["Googoosh", 2],
       ["Mohsen Yeganeh", 2],
       ["Shadmehr", 2],
     ]);
   });
 
-  it("merges Example and Example into one group", () => {
+  it("merges Sara Vahdat and sara  vahdat into one group", () => {
     const tracks = [
-      makeTrack(1, { artist: "Example" }),
-      makeTrack(2, { artist: "Example" }),
+      makeTrack(1, { artist: "Sara Vahdat" }),
+      makeTrack(2, { artist: "sara  vahdat" }),
     ];
-    expect(grouper.group(tracks).artists).toEqual([{ name: "Example", count: 2 }]);
+    expect(grouper.group(tracks).artists).toEqual([{ name: "Sara Vahdat", count: 2 }]);
   });
 
   it("merges Arabic and Persian letter variants", () => {
@@ -42,16 +42,16 @@ describe("ArtistGrouper", () => {
 
   it("trims spellings before counting", () => {
     const tracks = [
-      makeTrack(1, { artist: "Ebi " }),
-      makeTrack(2, { artist: "Ebi" }),
-      makeTrack(3, { artist: " Ebi" }),
+      makeTrack(1, { artist: "Ario " }),
+      makeTrack(2, { artist: "Ario" }),
+      makeTrack(3, { artist: " Ario" }),
     ];
-    expect(grouper.group(tracks).artists).toEqual([{ name: "Ebi", count: 3 }]);
+    expect(grouper.group(tracks).artists).toEqual([{ name: "Ario", count: 3 }]);
   });
 
   it("picks the same display spelling whatever the list order on a tie", () => {
-    const a = makeTrack(1, { artist: "ebi" });
-    const b = makeTrack(2, { artist: "Ebi" });
+    const a = makeTrack(1, { artist: "ario" });
+    const b = makeTrack(2, { artist: "Ario" });
     expect(grouper.group([a, b]).artists).toEqual(grouper.group([b, a]).artists);
   });
 });

@@ -10,10 +10,10 @@ First release.
 
 ## Users and scenarios
 
-- **Tagged file:** `Example.mp3` has ID3 tags; Dropify shows the tag title and artist, and the embedded cover.
-- **Messy name, no tags:** `Example.mp3` shows as "Terror" by "Example", marked as a guess.
-- **Number-only name:** `Example` has no tags and no usable name; it shows under "Needs tags" with its raw name.
-- **Wrong guess:** `Example` guesses the artist as "Example"; the owner swaps the fields in the editor and the fix stays after every rescan.
+- **Tagged file:** `Sara Vahdat - Nightfall.mp3` has ID3 tags; Dropify shows the tag title and artist, and the embedded cover.
+- **Messy name, no tags:** `1779036482_Kavian - Lantern.mp3` shows as "Lantern" by "Kavian", marked as a guess.
+- **Number-only name:** `3095571846.mp3` has no tags and no usable name; it shows under "Needs tags" with its raw name.
+- **Wrong guess:** `@NewTracks - Mahe Shab - Kaveh.mp3` guesses the artist as "Mahe Shab"; the owner swaps the fields in the editor and the fix stays after every rescan.
 
 ## Functional requirements
 
@@ -24,12 +24,12 @@ First release.
   2. Cut everything from a full-width or plain vertical bar (`｜`, `|`) onward (YouTube-style suffixes and Persian repeats).
   3. Cut `_Official_Video…`, ` I Official Audio`, `(320)` and similar quality or video markers.
   4. Remove bracketed IDs: `[r3_cPUHGnYE]`, `[2036803112]`.
-  5. Remove a leading Telegram message ID with underscore (`1788477521_`), a leading track number (`01. `), and a leading channel handle (`Example - `).
-  6. Remove a trailing `-` followed by 6 or more digits (`Example`).
+  5. Remove a leading Telegram message ID with underscore (`1779036482_`), a leading track number (`01. `), and a leading channel handle (`@NewTracks - `).
+  6. Remove a trailing `-` followed by 6 or more digits (`Shabe Barooni-1473829015`).
   7. Replace `_-_` with ` - ` and `_` with a space; collapse spaces; trim trailing ` -`.
   8. If nothing but digits remains, there is no guess.
 - FR-003-4: The parser then splits artist and title:
-  - On ` - `: the first part is the artist, the rest the title; a repeated artist (`Example - Example - Estesnaei`) is removed.
+  - On ` - `: the first part is the artist, the rest the title; a repeated artist (`Darya - Darya - Sepideh`) is removed.
   - Without ` - `: if the name starts with a known artist (an artist already in the library from tags or overrides), that part is the artist.
   - Otherwise the whole name is the title and the artist is unknown.
   - A title left as only `ft`, `ft.`, `feat` or `feat.` counts as missing.
@@ -53,21 +53,21 @@ First release.
 
 | Raw file name | Guessed artist | Guessed title |
 |---|---|---|
-| `Example.mp3` | Example | Terror |
-| `Example` | Example | Ta |
-| `Example.m4a` | Example | Example (feat. Example) |
-| `Example.mp3` | Example | Estesnaei (feat. Sina Sae) |
-| `Example` | Example (known artist) | Example |
-| `Example.m4a` | Example | Example |
-| `Example` | — | Example |
-| `Example` | — | — (needs tags) |
+| `1779036482_Kavian - Lantern.mp3` | Kavian | Lantern |
+| `Rad_Namdar_-_Mah [Qw8rT5nBc2e].mp3` | Rad Namdar | Mah |
+| `01. Old Harbor, Kavian - SIREN11 (feat. Kavian).m4a` | Old Harbor, Kavian | SIREN11 (feat. Kavian) |
+| `1671830492_Darya - Darya - Sepideh (feat. Nima Roo).mp3` | Darya | Sepideh (feat. Nima Roo) |
+| `Rad_Namdar_Gole_Sorkh_｜_OFFICIAL_TRACK_….m4a` | Rad Namdar (known artist) | Gole Sorkh |
+| `Darya - Parvaz I Official Audio [mXk3J9aL-d7].m4a` | Darya | Parvaz |
+| `Shabe Barooni-1473829015.mp3` | — | Shabe Barooni |
+| `3095571846.mp3` | — | — (needs tags) |
 
 These cases become the parser's unit tests (one test file, P10).
 
 ## Acceptance criteria
 
 - AC-003-1: Every row of the examples table passes as a unit test of `NameParser`.
-- AC-003-2: A test MP3 with ID3 title "Example" and artist "Example" shows those values even though its file name says something else.
+- AC-003-2: A test MP3 with ID3 title "Nightfall" and artist "Sara Vahdat" shows those values even though its file name says something else.
 - AC-003-3: A test file whose ID3 title equals its file name and has no artist shows the parser's guess instead (FR-003-2).
 - AC-003-4: Editing a "Needs tags" track's title and artist removes it from "Needs tags", updates the row, the queue and the player bar at once, and the change survives an app restart and a rescan.
 - AC-003-5: Saving with "Also save into the file" on a test copy changes only its title and artist tags (checked by reading the file with another tool, for example `ffprobe`), the file still plays, its name and size of audio data are unchanged, and no backup is left behind.
