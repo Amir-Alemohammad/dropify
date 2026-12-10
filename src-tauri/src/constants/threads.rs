@@ -18,3 +18,5 @@ pub const STARTUP_THREAD_NAME: &str = "dropify-startup";
 pub const MPRIS_THREAD_NAME: &str = "dropify-mpris";
 /// The thread that keeps the tray menu's Play/Pause label in step with the player.
 pub const TRAY_THREAD_NAME: &str = "dropify-tray";
+/// The thread that runs the tray's Play/Pause and Next requests.
+pub const TRAY_PLAYBACK_THREAD_NAME: &str = "dropify-tray-playback";

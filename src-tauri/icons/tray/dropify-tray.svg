@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Dropify tray glyph: the "D" of docs/design/logo/dropify-mark.svg alone, light (#F2F2F2) on
      transparent so it reads on the dark Ubuntu top bar. Square viewBox centred on the D, with a margin.
-     Rendered to 22 px and 44 px (@2x) PNGs with ImageMagick. -->
+     Rendered to the 44 px PNG with ImageMagick. -->
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="106 106 300 300">
   <path fill="#F2F2F2" fill-rule="evenodd" d="M150.9 376.0V136.0H236.0Q301.5 136.0 331.3 167.5Q361.1 198.9 361.1 253.8Q361.1 288.0 351.3 311.5Q341.5 334.9 324.9 349.1Q308.4 363.3 288.2 369.6Q268.0 376.0 247.3 376.0ZM237.8 178.5H203.3V333.5H245.8Q276.4 333.5 291.6 313.6Q306.9 293.8 306.9 256.7Q306.9 216.4 290.0 197.5Q273.1 178.5 237.8 178.5Z"/>
 </svg>

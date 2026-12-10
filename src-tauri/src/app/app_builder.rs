@@ -10,7 +10,8 @@ use crate::constants::threads::{MPRIS_THREAD_NAME, STARTUP_THREAD_NAME, WINDOW_T
 use crate::constants::window_title::MAIN_WINDOW_LABEL;
 use crate::db::Database;
 use crate::desktop::{
-    CoreEventHub, MprisObserver, TitleObserver, TrayCommands, TrayMenu, WindowLifecycle,
+    CoreEventHub, MprisObserver, TitleObserver, TrayCommands, TrayMenu, TrayPlayback,
+    WindowLifecycle,
 };
 use crate::errors::AppError;
 use crate::events::{EventEmitter, EventSink};
@@ -172,7 +173,11 @@ impl AppBuilder {
         hub: &CoreEventHub,
         lifecycle: Arc<WindowLifecycle>,
     ) {
-        let commands = TrayCommands::new(handle.clone(), state.player.clone(), lifecycle);
+        let commands = TrayCommands::new(
+            handle.clone(),
+            TrayPlayback::start(Arc::new(state.player.clone())),
+            lifecycle,
+        );
         TrayMenu::new(handle.clone(), state.settings.clone(), commands).start(hub);
     }
 

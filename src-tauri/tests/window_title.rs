@@ -127,7 +127,7 @@ fn state(current: Option<i64>, playing: bool) -> Value {
 /// A hub feeding a title observer, the way the app wires them.
 struct Wired {
     hub: CoreEventHub,
-    sink: Arc<TitleObserver>,
+    observer: Arc<TitleObserver>,
     target: Arc<RecordingTarget>,
     inner: Arc<ForwardedSink>,
 }
@@ -135,21 +135,21 @@ struct Wired {
 fn wired(tracks: Option<Arc<dyn TrackLookup>>) -> Wired {
     let target = Arc::new(RecordingTarget::default());
     let inner = Arc::new(ForwardedSink::default());
-    let sink = Arc::new(TitleObserver::new(target.clone()));
+    let observer = Arc::new(TitleObserver::new(target.clone()));
     if let Some(tracks) = tracks {
-        sink.bind(tracks);
+        observer.bind(tracks);
     }
     let hub = CoreEventHub::new(inner.clone());
-    hub.register("test-window-title", sink.clone());
+    hub.register("test-window-title", observer.clone());
     Wired {
         hub,
-        sink,
+        observer,
         target,
         inner,
     }
 }
 
-fn bound_sink() -> (
+fn bound_observer() -> (
     CoreEventHub,
     Arc<TitleObserver>,
     Arc<RecordingTarget>,
@@ -157,12 +157,12 @@ fn bound_sink() -> (
 ) {
     let tracks = HashMap::from([(1, track(1, Some("Song"), Some("Singer")))]);
     let wired = wired(Some(Arc::new(FakeLookup(tracks))));
-    (wired.hub, wired.sink, wired.target, wired.inner)
+    (wired.hub, wired.observer, wired.target, wired.inner)
 }
 
 #[test]
 fn player_state_events_set_the_title_and_still_reach_the_ui() {
-    let (hub, _sink, target, inner) = bound_sink();
+    let (hub, _observer, target, inner) = bound_observer();
 
     hub.send("player:state", state(Some(1), true)).unwrap();
     hub.send("player:state", state(Some(1), false)).unwrap();
@@ -176,7 +176,7 @@ fn player_state_events_set_the_title_and_still_reach_the_ui() {
 
 #[test]
 fn other_events_and_unknown_tracks_leave_the_app_name() {
-    let (hub, _sink, target, inner) = bound_sink();
+    let (hub, _observer, target, inner) = bound_observer();
 
     hub.send("player:position", json!({ "position_ms": 5 }))
         .unwrap();
@@ -265,8 +265,8 @@ fn a_library_change_of_another_track_leaves_the_title_alone() {
 }
 
 #[test]
-fn refresh_shows_the_last_title_again_for_a_new_window() {
-    let (hub, _sink, target, _inner) = bound_sink();
+fn a_new_window_shows_the_last_title_again() {
+    let (hub, _observer, target, _inner) = bound_observer();
     hub.send("player:state", state(Some(1), true)).unwrap();
     target.wait_for_count(1);
 
@@ -279,8 +279,8 @@ fn refresh_shows_the_last_title_again_for_a_new_window() {
 }
 
 #[test]
-fn refresh_before_any_player_state_sets_nothing() {
-    let (hub, _sink, target, _inner) = bound_sink();
+fn a_new_window_before_any_player_state_sets_nothing() {
+    let (hub, _observer, target, _inner) = bound_observer();
 
     hub.publish(CoreEvent::WindowCreated);
     hub.send("player:state", state(Some(1), false)).unwrap();

@@ -1,5 +1,10 @@
-use dropify_lib::desktop::{TrayMenu, TrayPlanner};
-use dropify_lib::types::{TrayAction, TrayChange};
+use std::sync::mpsc::{self, Receiver};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use dropify_lib::desktop::{TrayMenu, TrayPlanner, TrayPlayback, TrayPlayer};
+use dropify_lib::errors::AppError;
+use dropify_lib::types::{PlaybackCommand, TrayAction, TrayChange};
 
 #[test]
 fn the_play_pause_text_follows_the_player() {
@@ -43,4 +48,46 @@ fn menu_ids_map_to_actions() {
     assert_eq!(TrayAction::from_id("tray-show"), Some(TrayAction::Show));
     assert_eq!(TrayAction::from_id("tray-quit"), Some(TrayAction::Quit));
     assert_eq!(TrayAction::from_id("other"), None);
+}
+
+struct BlockingPlayer {
+    log: Mutex<Vec<PlaybackCommand>>,
+    release: Mutex<Receiver<()>>,
+}
+
+impl TrayPlayer for BlockingPlayer {
+    fn run(&self, command: PlaybackCommand) -> Result<(), AppError> {
+        self.release.lock().unwrap().recv().unwrap();
+        self.log.lock().unwrap().push(command);
+        Ok(())
+    }
+}
+
+#[test]
+fn a_tray_request_returns_without_waiting_for_the_player_and_keeps_order() {
+    let (release, wait) = mpsc::channel();
+    let player = Arc::new(BlockingPlayer {
+        log: Mutex::new(Vec::new()),
+        release: Mutex::new(wait),
+    });
+    let playback = TrayPlayback::start(player.clone());
+
+    let started = Instant::now();
+    playback.submit(PlaybackCommand::TogglePlay);
+    playback.submit(PlaybackCommand::Next);
+    assert!(started.elapsed() < Duration::from_millis(200));
+    assert!(player.log.lock().unwrap().is_empty());
+
+    release.send(()).unwrap();
+    release.send(()).unwrap();
+    for _ in 0..100 {
+        if player.log.lock().unwrap().len() == 2 {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert_eq!(
+        *player.log.lock().unwrap(),
+        [PlaybackCommand::TogglePlay, PlaybackCommand::Next]
+    );
 }

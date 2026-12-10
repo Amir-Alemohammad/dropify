@@ -15,5 +15,5 @@ pub const TRAY_NEXT_LABEL: &str = "Next";
 pub const TRAY_SHOW_LABEL: &str = "Show Dropify";
 pub const TRAY_QUIT_LABEL: &str = "Quit";
 
-/// The light symbolic glyph at 2x (44 px); `icons/tray/dropify-tray-22.png` is the 1x copy.
+/// The light symbolic glyph at 44 px: sharp on a 22 px top bar at 2x, scaled down at 1x.
 pub const TRAY_ICON_PNG: &[u8] = include_bytes!("../../icons/tray/dropify-tray-44.png");

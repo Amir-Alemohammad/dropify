@@ -1,48 +1,34 @@
 use std::sync::Arc;
 
 use tauri::AppHandle;
-use tracing::warn;
 
-use super::WindowLifecycle;
-use crate::app::{AppQuitter, ServiceHandle};
-use crate::errors::AppError;
-use crate::player::PlayerService;
-use crate::types::{PlayerState, TrayAction};
+use super::{TrayPlayback, WindowLifecycle};
+use crate::app::AppQuitter;
+use crate::types::{PlaybackCommand, TrayAction};
 
-/// Runs what a tray menu item asks for: playback through the player service, the window
-/// through `WindowLifecycle` and quitting through `AppQuitter`.
+/// Runs what a tray menu item asks for: playback through `TrayPlayback` (off the main
+/// thread), the window through `WindowLifecycle` and quitting through `AppQuitter`.
 pub struct TrayCommands {
     handle: AppHandle,
-    player: ServiceHandle<PlayerService>,
+    playback: TrayPlayback,
     lifecycle: Arc<WindowLifecycle>,
 }
 
 impl TrayCommands {
-    pub fn new(
-        handle: AppHandle,
-        player: ServiceHandle<PlayerService>,
-        lifecycle: Arc<WindowLifecycle>,
-    ) -> Self {
+    pub fn new(handle: AppHandle, playback: TrayPlayback, lifecycle: Arc<WindowLifecycle>) -> Self {
         Self {
             handle,
-            player,
+            playback,
             lifecycle,
         }
     }
 
     pub fn run(&self, action: TrayAction) {
         match action {
-            TrayAction::PlayPause => self.playback(PlayerService::toggle_play),
-            TrayAction::Next => self.playback(PlayerService::next),
+            TrayAction::PlayPause => self.playback.submit(PlaybackCommand::TogglePlay),
+            TrayAction::Next => self.playback.submit(PlaybackCommand::Next),
             TrayAction::Show => self.lifecycle.show(),
             TrayAction::Quit => AppQuitter::new(self.handle.clone()).quit(),
-        }
-    }
-
-    fn playback(&self, call: fn(&PlayerService) -> Result<PlayerState, AppError>) {
-        let result = self.player.service().and_then(|player| call(player));
-        if let Err(error) = result {
-            warn!(%error, "the tray cannot control the player");
         }
     }
 }

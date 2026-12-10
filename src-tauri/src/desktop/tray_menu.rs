@@ -127,8 +127,9 @@ impl TrayMenu {
                     commands.run(action);
                 }
             });
-        if let Some(image) = TrayIconImage::load() {
-            builder = builder.icon(image);
+        match TrayIconImage::load().or_else(|| self.handle.default_window_icon().cloned()) {
+            Some(image) => builder = builder.icon(image),
+            None => warn!("the tray icon has no image"),
         }
         builder.build(&self.handle)?;
         *self.lock_play_pause() = Some(play_pause);

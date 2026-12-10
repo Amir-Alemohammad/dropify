@@ -31,6 +31,8 @@ mod tray_icon_image;
 mod tray_menu;
 mod tray_observer;
 mod tray_planner;
+mod tray_playback;
+mod tray_player;
 mod window_lifecycle;
 mod window_title;
 
@@ -64,5 +66,7 @@ pub use tray_icon_image::TrayIconImage;
 pub use tray_menu::TrayMenu;
 pub use tray_observer::TrayObserver;
 pub use tray_planner::TrayPlanner;
+pub use tray_playback::TrayPlayback;
+pub use tray_player::TrayPlayer;
 pub use window_lifecycle::WindowLifecycle;
 pub use window_title::WindowTitle;
