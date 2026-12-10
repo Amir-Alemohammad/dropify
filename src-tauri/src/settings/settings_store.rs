@@ -6,7 +6,7 @@ use super::settings_listeners::{SettingsListener, SettingsListeners};
 use crate::constants::settings::WATCHED_FOLDER_CHANGE_MESSAGE;
 use crate::errors::AppError;
 use crate::paths::AppPaths;
-use crate::types::{Settings, UiPrefs};
+use crate::types::{Settings, SettingsPatch, UiPrefs};
 
 /// Holds the current settings in memory and keeps `settings.toml` in step with them.
 #[derive(Debug)]
@@ -28,8 +28,8 @@ impl SettingsStore {
         }
     }
 
-    /// Calls `listener` with the saved settings after every successful update. It runs while
-    /// the store is locked, so it must not call back into the store.
+    /// Calls `listener` with the saved settings after every successful update (the store is
+    /// not locked then). A panic in it is logged and does not fail the update.
     pub fn subscribe(&self, listener: SettingsListener) {
         self.listeners.add(listener);
     }
@@ -41,7 +41,7 @@ impl SettingsStore {
     /// Validates, persists and then adopts `settings`; returns the stored value.
     pub fn update(&self, settings: Settings) -> Result<Settings, AppError> {
         Self::validate(&settings)?;
-        self.store(&mut self.lock(), settings)
+        self.commit(|current| Self::store(&self.file, current, settings))
     }
 
     /// Like [`Self::update`], but refuses a different watched folder (checked under the same
@@ -50,50 +50,71 @@ impl SettingsStore {
     /// [`Self::update_ui`], so a caller with an old snapshot cannot reset it.
     pub fn update_same_folder(&self, settings: Settings) -> Result<Settings, AppError> {
         Self::validate(&settings)?;
-        let mut current = self.lock();
-        if Path::new(&current.watched_folder) != Path::new(&settings.watched_folder) {
-            return Err(AppError::InvalidInput(
-                WATCHED_FOLDER_CHANGE_MESSAGE.to_owned(),
-            ));
-        }
-        let settings = Settings {
-            ui: current.ui.clone(),
-            ..settings
-        };
-        self.store(&mut current, settings)
+        self.commit(|current| {
+            if Path::new(&current.watched_folder) != Path::new(&settings.watched_folder) {
+                return Err(AppError::InvalidInput(
+                    WATCHED_FOLDER_CHANGE_MESSAGE.to_owned(),
+                ));
+            }
+            let settings = Settings {
+                ui: current.ui.clone(),
+                ..settings
+            };
+            Self::store(&self.file, current, settings)
+        })
+    }
+
+    /// Applies `patch` to the latest settings under one lock, so two quick changes both stick.
+    pub fn update_patch(&self, patch: &SettingsPatch) -> Result<Settings, AppError> {
+        self.commit(|current| {
+            let settings = patch.applied_to(current);
+            Self::store(&self.file, current, settings)
+        })
     }
 
     /// Saves only the watched folder on top of the latest settings, under one lock, so a
     /// UI-prefs save landing at the same time is not lost.
     pub fn update_folder(&self, path: &str) -> Result<Settings, AppError> {
-        let mut current = self.lock();
-        let settings = Settings {
-            watched_folder: path.to_owned(),
-            ..current.clone()
-        };
-        Self::validate(&settings)?;
-        self.store(&mut current, settings)
+        self.commit(|current| {
+            let settings = Settings {
+                watched_folder: path.to_owned(),
+                ..current.clone()
+            };
+            Self::validate(&settings)?;
+            Self::store(&self.file, current, settings)
+        })
     }
 
     /// Saves only the UI preferences on top of the latest settings, so the UI never has to
     /// send (or race with) the rest of them, the watched folder included.
     pub fn update_ui(&self, ui: UiPrefs) -> Result<Settings, AppError> {
-        let mut current = self.lock();
-        let settings = Settings {
-            ui,
-            ..current.clone()
-        };
-        self.store(&mut current, settings)
+        self.commit(|current| {
+            let settings = Settings {
+                ui,
+                ..current.clone()
+            };
+            Self::store(&self.file, current, settings)
+        })
+    }
+
+    /// Runs `change` under the lock, then tells the listeners with the lock released, so a
+    /// listener may read or update the store.
+    fn commit(
+        &self,
+        change: impl FnOnce(&mut MutexGuard<'_, Settings>) -> Result<Settings, AppError>,
+    ) -> Result<Settings, AppError> {
+        let saved = change(&mut self.lock())?;
+        self.listeners.notify(&saved);
+        Ok(saved)
     }
 
     fn store(
-        &self,
+        file: &SettingsFile,
         current: &mut MutexGuard<'_, Settings>,
         settings: Settings,
     ) -> Result<Settings, AppError> {
-        self.file.save(&settings)?;
+        file.save(&settings)?;
         **current = settings.clone();
-        self.listeners.notify(&settings);
         Ok(settings)
     }
 

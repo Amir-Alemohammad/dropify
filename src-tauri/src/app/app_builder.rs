@@ -47,6 +47,7 @@ impl AppBuilder {
                 commands::app::app_paths,
                 commands::settings::get_settings,
                 commands::settings::update_settings,
+                commands::settings::update_settings_patch,
                 commands::settings::update_ui_prefs,
                 commands::library::get_folder_status,
                 commands::library::choose_folder,

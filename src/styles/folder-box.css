@@ -89,10 +89,6 @@
   }
 }
 
-.folder-box + .about {
-  margin-block-start: 0;
-}
-
 .choose-folder {
   display: flex;
   flex-direction: column;

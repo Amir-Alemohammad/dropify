@@ -3,10 +3,10 @@ import { SettingsSection } from "../../components/SettingsSection";
 import { SETTINGS_LABELS as LABELS } from "../../constants/labels";
 import { useFolderChoice } from "../../hooks/useFolderChoice";
 import { useLibraryStore } from "../../state/useLibraryStore";
-import type { FolderPicker } from "../../types/library";
+import type { MusicFolderSectionProps } from "../../types/settings";
 
 /** The watched folder and the button that switches it (through choose_folder). */
-export function MusicFolderSection({ picker }: { picker?: FolderPicker }) {
+export function MusicFolderSection({ picker }: MusicFolderSectionProps) {
   const folder = useLibraryStore((state) => state.folder);
   const { phase, failure, choose } = useFolderChoice(picker);
 

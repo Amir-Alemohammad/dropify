@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import type { Settings } from "./generated/Settings";
+import type { SettingsPatch } from "./generated/SettingsPatch";
 import type { ChooseFolderPhase, FolderPicker } from "./library";
 
 /** The settings that are a plain on/off switch. */
@@ -23,10 +24,14 @@ export interface SettingsSwitchGroup {
   switches: readonly SettingsSwitchSpec[];
 }
 
-export type SettingsChange = (patch: Partial<Settings>) => void;
+export type SettingsChange = (patch: SettingsPatch) => void;
 
 export interface SettingsViewProps {
   /** Opens the native folder dialog; a test passes its own. */
+  picker?: FolderPicker;
+}
+
+export interface MusicFolderSectionProps {
   picker?: FolderPicker;
 }
 

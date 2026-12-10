@@ -1,7 +1,9 @@
 import { useShortcuts } from "../hooks/useShortcuts";
 import { useLibraryStore } from "../state/useLibraryStore";
+import { useUiStore } from "../state/useUiStore";
 import { ChooseFolderView } from "../views/ChooseFolderView";
 import { LoadErrorView } from "../views/LoadErrorView";
+import { SettingsView } from "../views/SettingsView";
 import { ViewRouter } from "../views/ViewRouter";
 import { PlayerBar } from "./PlayerBar";
 import { QueueDrawer } from "./QueueDrawer";
@@ -13,8 +15,13 @@ export function AppShell() {
   const folderMissing = useLibraryStore((state) => state.folder?.exists === false);
   const loadError = useLibraryStore((state) => state.loadError);
 
+  const settingsOpen = useUiStore((state) => state.view === "settings");
+
+  // Settings stays reachable without a library: it can choose the folder and change the rest.
   let content = <ViewRouter />;
-  if (loadError) {
+  if (settingsOpen) {
+    content = <SettingsView />;
+  } else if (loadError) {
     content = <LoadErrorView error={loadError} />;
   } else if (folderMissing) {
     content = <ChooseFolderView />;

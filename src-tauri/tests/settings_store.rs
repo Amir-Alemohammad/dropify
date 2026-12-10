@@ -7,7 +7,7 @@ use dropify_lib::settings::SettingsStore;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use dropify_lib::types::{Settings, ThemeChoice, UiPrefs};
+use dropify_lib::types::{Settings, SettingsPatch, ThemeChoice, UiPrefs};
 
 fn paths_in(home: &TempHome) -> AppPaths {
     let paths = AppPaths::with_root(home.path());
@@ -226,7 +226,7 @@ fn update_folder_changes_only_the_watched_folder() {
 fn recording_listener(store: &SettingsStore) -> Arc<Mutex<Vec<Settings>>> {
     let seen = Arc::new(Mutex::new(Vec::new()));
     let sink = Arc::clone(&seen);
-    store.subscribe(Box::new(move |settings| {
+    store.subscribe(Arc::new(move |settings| {
         sink.lock().expect("sink").push(settings.clone());
     }));
     seen
@@ -307,4 +307,81 @@ fn file_without_the_newer_fields_loads_their_defaults() {
     assert!(!settings.notify_now_playing);
     assert!(settings.show_tray_icon);
     assert!(settings.inhibit_suspend);
+}
+
+#[test]
+fn a_listener_may_read_and_subscribe_without_deadlock() {
+    let home = TempHome::new();
+    let store = Arc::new(SettingsStore::load(&paths_in(&home)));
+    let inner = Arc::clone(&store);
+    let reads = Arc::new(Mutex::new(0));
+    let counter = Arc::clone(&reads);
+    store.subscribe(Arc::new(move |_| {
+        let _ = inner.get();
+        inner.subscribe(Arc::new(|_| {}));
+        *counter.lock().expect("counter") += 1;
+    }));
+
+    store.update_ui(sample_ui()).expect("update");
+
+    assert_eq!(*reads.lock().expect("reads"), 1);
+}
+
+#[test]
+fn a_panicking_listener_does_not_fail_the_update() {
+    let home = TempHome::new();
+    let paths = paths_in(&home);
+    let store = SettingsStore::load(&paths);
+    store.subscribe(Arc::new(|_| panic!("listener bug")));
+    let seen = recording_listener(&store);
+
+    let saved = store.update_ui(sample_ui()).expect("update survives");
+
+    assert_eq!(SettingsStore::load(&paths).get(), saved);
+    assert_eq!(seen.lock().expect("seen").len(), 1);
+}
+
+#[test]
+fn two_patches_in_sequence_both_stick() {
+    let home = TempHome::new();
+    let paths = paths_in(&home);
+    let store = SettingsStore::load(&paths);
+
+    store
+        .update_patch(&SettingsPatch {
+            show_tray_icon: Some(false),
+            ..SettingsPatch::default()
+        })
+        .expect("first");
+    let saved = store
+        .update_patch(&SettingsPatch {
+            notify_now_playing: Some(true),
+            theme: Some(ThemeChoice::Dark),
+            ..SettingsPatch::default()
+        })
+        .expect("second");
+
+    assert!(!saved.show_tray_icon);
+    assert!(saved.notify_now_playing);
+    assert_eq!(saved.theme, ThemeChoice::Dark);
+    assert_eq!(SettingsStore::load(&paths).get(), saved);
+}
+
+#[test]
+fn a_patch_keeps_the_folder_and_ui_prefs() {
+    let home = TempHome::new();
+    let store = SettingsStore::load(&paths_in(&home));
+    store.update_folder("/music").expect("folder");
+    store.update_ui(sample_ui()).expect("ui");
+
+    let saved = store
+        .update_patch(&SettingsPatch {
+            inhibit_suspend: Some(false),
+            ..SettingsPatch::default()
+        })
+        .expect("patch");
+
+    assert_eq!(saved.watched_folder, "/music");
+    assert_eq!(saved.ui, sample_ui());
+    assert!(!saved.inhibit_suspend);
 }
