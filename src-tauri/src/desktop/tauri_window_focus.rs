@@ -15,12 +15,13 @@ impl TauriWindowFocus {
 }
 
 impl WindowFocus for TauriWindowFocus {
-    /// Counts as focused when the window or its state cannot be read, so that nothing is
-    /// notified about a window the user may be looking at.
+    /// A missing or destroyed window (closed to the tray) counts as not focused, so new
+    /// downloads are still notified. Only a failure to read an existing window's state counts as
+    /// focused, so that nothing is notified about a window the user may be looking at.
     fn is_focused(&self) -> bool {
-        self.handle
-            .get_webview_window(MAIN_WINDOW_LABEL)
-            .and_then(|window| window.is_focused().ok())
-            .unwrap_or(true)
+        match self.handle.get_webview_window(MAIN_WINDOW_LABEL) {
+            Some(window) => window.is_focused().unwrap_or(true),
+            None => false,
+        }
     }
 }
