@@ -22,16 +22,17 @@ pub struct WatcherDeps {
 }
 
 impl WatcherDeps {
-    /// Real clock and probe, the default timing, and no announcements yet.
+    /// Real clock and probe and the default timing; `sink` gets the tracks the watcher adds.
     pub fn production(
         library: Arc<LibraryService>,
+        sink: Arc<dyn NewTracksSink>,
         pending: PendingDownloads,
         health: WatchHealth,
         limits: ScanLimits,
     ) -> Self {
         Self {
             library,
-            sink: Arc::new(super::NoopNewTracksSink),
+            sink,
             health,
             pending,
             clock: Arc::new(crate::library::SystemTickClock::new()),

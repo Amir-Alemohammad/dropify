@@ -30,6 +30,8 @@ pub struct TrackRow {
     pub last_error: Option<String>,
     /// Plays that reached the completed ratio, counted from `plays`.
     pub play_count: u32,
+    /// Whether any play is stored, completed or not (the "New" rule, R94).
+    pub has_play: bool,
     /// Unix seconds; `None` while the track is not liked.
     pub liked_at: Option<i64>,
 }
@@ -58,6 +60,7 @@ impl TrackRow {
         t.tag_album, t.has_cover, t.guessed_title, t.guessed_artist, o.title, o.artist, \
         t.first_seen_at, t.missing_since, t.last_error, \
         (SELECT COUNT(*) FROM plays p WHERE p.track_id = t.id AND p.completed = 1), \
+        EXISTS (SELECT 1 FROM plays p WHERE p.track_id = t.id), \
         l.liked_at \
         FROM tracks t LEFT JOIN overrides o ON o.track_id = t.id \
         LEFT JOIN likes l ON l.track_id = t.id";
@@ -92,7 +95,8 @@ impl TrackRow {
             missing_since: row.get(17)?,
             last_error: row.get(18)?,
             play_count: row.get(19)?,
-            liked_at: row.get(20)?,
+            has_play: row.get(20)?,
+            liked_at: row.get(21)?,
         })
     }
 }

@@ -34,6 +34,7 @@ fn service_on(db: &Arc<Database>, sink: &Arc<RecordingSink>, covers: &TempDir) -
     let catalog = Arc::new(TrackCatalog::new(
         db.clone(),
         Arc::new(CoverCache::new(covers.path())),
+        Arc::new(FakeClock::new(NOW)),
     ));
     PlaylistService::new(
         db.clone(),

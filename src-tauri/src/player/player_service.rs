@@ -3,6 +3,7 @@ use std::sync::Arc;
 
 use crossbeam_channel::Sender;
 
+use super::changed_tracks_publisher::ChangedTracksPublisher;
 use super::effect_runner::EffectRunner;
 use super::engine_listener::EngineListener;
 use super::error_mark_writer::ErrorMarkWriter;
@@ -39,14 +40,12 @@ impl PlayerService {
         let locator = TrackLocator::new(TrackRepository::new(deps.db.clone()), deps.settings);
         let store = PlayerStateStore::new(deps.db.clone());
         let session = PlayerSession::new(PlayQueue::new(deps.rng), TrackNavigator::new(locator));
+        let publisher = ChangedTracksPublisher::new(deps.catalog, deps.events.clone());
         let runner = EffectRunner::new(
             engine.clone(),
             PlayHistory::new(deps.db.clone(), deps.clock),
-            ErrorMarkWriter::new(
-                TrackRepository::new(deps.db),
-                deps.catalog,
-                deps.events.clone(),
-            ),
+            ErrorMarkWriter::new(TrackRepository::new(deps.db), publisher.clone()),
+            publisher,
             deps.events,
         );
         let shared = Arc::new(PlayerShared::new(session, runner));

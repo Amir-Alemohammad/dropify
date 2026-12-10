@@ -2,6 +2,7 @@
 
 mod audio_engine;
 mod audio_output;
+mod changed_tracks_publisher;
 mod context_order;
 mod decode_error;
 mod decode_failure_slot;

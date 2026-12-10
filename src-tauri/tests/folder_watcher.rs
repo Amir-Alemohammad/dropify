@@ -47,6 +47,8 @@ impl NewTracksSink for RecordingIds {
     fn push(&self, ids: Vec<TrackId>) {
         self.0.lock().unwrap().push(ids);
     }
+
+    fn tick(&self) {}
 }
 
 /// The real OS watch, plus the channel it reports into, so a test can deliver an error as if

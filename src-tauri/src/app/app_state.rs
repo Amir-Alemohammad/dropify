@@ -4,13 +4,14 @@ use super::ServiceHandle;
 use crate::db::Database;
 use crate::errors::AppError;
 use crate::events::EventEmitter;
-use crate::library::{LibraryDeps, LibraryService, SystemClock};
+use crate::library::{LibraryDeps, LibraryService, SystemClock, SystemTickClock};
 use crate::paths::AppPaths;
 use crate::player::{PlayerDeps, PlayerService, RodioOutput};
 use crate::playlists::PlaylistService;
 use crate::settings::SettingsStore;
 use crate::watcher::{
-    FolderChooser, FolderWatchController, PendingDownloads, WatchHealth, WatcherDeps,
+    AlwaysFocused, FolderChooser, FolderWatchController, NewTrackAnnouncer, NoopNewTrackNotifier,
+    PendingDownloads, WatchHealth, WatcherDeps, WindowFocus,
 };
 
 /// Shared state managed by Tauri. Grows as services are added.
@@ -32,11 +33,23 @@ pub struct AppState {
 }
 
 impl AppState {
+    /// State for a window whose focus is unknown: new downloads are never notified.
     pub fn new(
         paths: AppPaths,
         settings: SettingsStore,
         events: EventEmitter,
         database: Result<Database, AppError>,
+    ) -> Self {
+        Self::with_window_focus(paths, settings, events, database, Arc::new(AlwaysFocused))
+    }
+
+    /// State that notifies new downloads while `focus` says the window is not in front.
+    pub fn with_window_focus(
+        paths: AppPaths,
+        settings: SettingsStore,
+        events: EventEmitter,
+        database: Result<Database, AppError>,
+        focus: Arc<dyn WindowFocus>,
     ) -> Self {
         let settings = Arc::new(settings);
         let (library, player, playlists, watcher, chooser) = match database {
@@ -54,8 +67,17 @@ impl AppState {
                 library_deps.watch_health = health.clone();
                 let limits = library_deps.limits;
                 let library = Arc::new(LibraryService::new(library_deps));
+                let announcer = Arc::new(NewTrackAnnouncer::new(
+                    library.catalog(),
+                    events.clone(),
+                    settings.clone(),
+                    Arc::new(NoopNewTrackNotifier),
+                    focus,
+                    Arc::new(SystemTickClock::new()),
+                ));
                 let watcher = Arc::new(FolderWatchController::new(WatcherDeps::production(
                     library.clone(),
+                    announcer,
                     pending,
                     health,
                     limits,

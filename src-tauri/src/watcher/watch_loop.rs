@@ -122,6 +122,7 @@ impl WatchLoop {
         self.apply_report(report);
         self.settle_downloads();
         self.rescan_if_needed();
+        self.deps.sink.tick();
     }
 
     fn settle_downloads(&mut self) {

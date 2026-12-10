@@ -8,7 +8,7 @@ use crate::commands;
 use crate::constants::db::DB_FILE_NAME;
 use crate::constants::threads::STARTUP_THREAD_NAME;
 use crate::db::Database;
-use crate::desktop::TitleSyncSink;
+use crate::desktop::{TauriWindowFocus, TitleSyncSink};
 use crate::errors::AppError;
 use crate::events::EventEmitter;
 use crate::library::LibraryService;
@@ -155,6 +155,9 @@ impl AppBuilder {
         if let Err(error) = &database {
             tracing::error!("could not open the library database: {error}");
         }
-        Ok(AppState::new(paths, settings, events, database))
+        let focus = Arc::new(TauriWindowFocus::new(app.handle().clone()));
+        Ok(AppState::with_window_focus(
+            paths, settings, events, database, focus,
+        ))
     }
 }

@@ -35,7 +35,11 @@ pub struct LibraryService {
 
 impl LibraryService {
     pub fn new(deps: LibraryDeps) -> Self {
-        let catalog = Arc::new(TrackCatalog::new(deps.db.clone(), deps.covers.clone()));
+        let catalog = Arc::new(TrackCatalog::new(
+            deps.db.clone(),
+            deps.covers.clone(),
+            deps.clock.clone(),
+        ));
         let status = Arc::new(FolderStatusReader::new(
             TrackRepository::new(deps.db.clone()),
             deps.settings.clone(),

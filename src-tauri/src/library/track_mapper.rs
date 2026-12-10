@@ -1,6 +1,7 @@
 use std::path::Path;
 
 use super::TrackRow;
+use crate::constants::timing::NEW_BADGE_MAX_AGE;
 use crate::metadata::CoverCache;
 use crate::types::{NameSource, Track};
 
@@ -9,9 +10,14 @@ pub struct TrackMapper;
 
 impl TrackMapper {
     /// `previous_scan_at` is the last scan of the previous session (unix seconds); `None`
-    /// means no scan has ever finished, so nothing is new. `covers` supplies the cached cover
-    /// file path.
-    pub fn to_track(row: &TrackRow, previous_scan_at: Option<i64>, covers: &CoverCache) -> Track {
+    /// means no scan has ever finished, so nothing is new. `now` (unix seconds) ends the
+    /// "New" badge after a week. `covers` supplies the cached cover file path.
+    pub fn to_track(
+        row: &TrackRow,
+        previous_scan_at: Option<i64>,
+        now: i64,
+        covers: &CoverCache,
+    ) -> Track {
         let file_name = row.file_name().to_owned();
         let (title, title_source) = Self::pick_title(row, &file_name);
         let (artist, artist_source) = Self::pick_artist(row);
@@ -29,13 +35,21 @@ impl TrackMapper {
             album: Self::usable(&row.tag_album),
             cover_path: Self::cover_path(row, covers),
             first_seen_at: row.first_seen_at,
-            is_new: previous_scan_at.is_some_and(|at| row.first_seen_at > at),
+            is_new: Self::is_new(row, previous_scan_at, now),
             needs_tags,
             liked: row.liked_at.is_some(),
             liked_at: row.liked_at,
             play_count: row.play_count,
             last_error: row.last_error.clone(),
         }
+    }
+
+    /// "New" (R94): first seen after the previous session's last scan, within the badge's
+    /// maximum age, and never played (completed or not).
+    fn is_new(row: &TrackRow, previous_scan_at: Option<i64>, now: i64) -> bool {
+        previous_scan_at.is_some_and(|at| row.first_seen_at > at)
+            && row.first_seen_at > now - NEW_BADGE_MAX_AGE.as_secs() as i64
+            && !row.has_play
     }
 
     /// The title the UI shows for `row`: the display-name rule, down to the file name.

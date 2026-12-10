@@ -3,22 +3,24 @@ use std::sync::Arc;
 
 use tracing::warn;
 
-use super::{TrackDetailsMapper, TrackMapper, TrackRepository, TrackRow};
+use super::{Clock, TrackDetailsMapper, TrackMapper, TrackRepository, TrackRow};
 use crate::db::Database;
 use crate::errors::AppError;
 use crate::metadata::CoverCache;
 use crate::types::{Track, TrackDetails, TrackId};
 
 /// Present tracks as the UI sees them. "New" means first seen after the last scan of the
-/// previous session, which is fixed when the catalog is created.
+/// previous session, which is fixed when the catalog is created, and until a play or a week
+/// has passed.
 pub struct TrackCatalog {
     repo: TrackRepository,
     covers: Arc<CoverCache>,
     previous_scan_at: Option<i64>,
+    clock: Arc<dyn Clock>,
 }
 
 impl TrackCatalog {
-    pub fn new(db: Arc<Database>, covers: Arc<CoverCache>) -> Self {
+    pub fn new(db: Arc<Database>, covers: Arc<CoverCache>, clock: Arc<dyn Clock>) -> Self {
         let repo = TrackRepository::new(db);
         let previous_scan_at = repo.last_scan_at().unwrap_or_else(|error| {
             warn!(%error, "cannot read the last scan time");
@@ -28,6 +30,7 @@ impl TrackCatalog {
             repo,
             covers,
             previous_scan_at,
+            clock,
         }
     }
 
@@ -66,6 +69,6 @@ impl TrackCatalog {
     }
 
     fn to_track(&self, row: &TrackRow) -> Track {
-        TrackMapper::to_track(row, self.previous_scan_at, &self.covers)
+        TrackMapper::to_track(row, self.previous_scan_at, self.clock.now(), &self.covers)
     }
 }

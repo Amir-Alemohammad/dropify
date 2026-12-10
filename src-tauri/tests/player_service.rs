@@ -18,7 +18,7 @@ use dropify_lib::constants::timing::{OUTPUT_IDLE_RELEASE_TICKS, POSITION_EVENT_I
 use dropify_lib::db::Database;
 use dropify_lib::errors::AppError;
 use dropify_lib::events::EventEmitter;
-use dropify_lib::library::{TrackCatalog, TrackRepository};
+use dropify_lib::library::{SystemClock, TrackCatalog, TrackRepository};
 use dropify_lib::metadata::CoverCache;
 use dropify_lib::paths::AppPaths;
 use dropify_lib::player::{PlayerDeps, PlayerService, TrackDecoder, VolumeCurve};
@@ -70,7 +70,7 @@ impl Harness {
             db.clone(),
             settings,
             EventEmitter::new(sink.clone()),
-            Arc::new(TrackCatalog::new(db.clone(), covers)),
+            Arc::new(TrackCatalog::new(db.clone(), covers, Arc::new(SystemClock))),
             Box::new(output),
         ));
         Self {
@@ -415,6 +415,42 @@ fn a_track_played_to_the_end_is_recorded_as_a_completed_play() {
 }
 
 #[test]
+fn a_recorded_play_reaches_the_ui_with_the_updated_track() {
+    let h = Harness::new();
+    let a = h.add("tone.wav", "Song A");
+    h.play(&[a], a);
+
+    h.tick_until_state(is_stopped);
+
+    let events = h
+        .sink
+        .wait_until(LIBRARY_CHANGED, |events| !events.is_empty());
+    let changed = Harness::parse::<LibraryChanged>(events).remove(0);
+    assert_eq!(changed.changed.len(), 1);
+    assert_eq!(changed.changed[0].id, a);
+    assert_eq!(changed.changed[0].play_count, 1);
+}
+
+#[test]
+fn a_skipped_play_is_announced_too_so_the_new_badge_can_clear() {
+    let h = Harness::new();
+    let a = h.add("tone-vbr.mp3", "Long");
+    let b = h.add("tone.wav", "Song B");
+    h.play(&[a, b], a);
+    h.device.tick();
+    h.wait_positions(1);
+
+    h.player.next().unwrap();
+
+    let events = h
+        .sink
+        .wait_until(LIBRARY_CHANGED, |events| !events.is_empty());
+    let changed = Harness::parse::<LibraryChanged>(events).remove(0);
+    assert_eq!(changed.changed[0].id, a);
+    assert_eq!(changed.changed[0].play_count, 0);
+}
+
+#[test]
 fn a_track_that_ends_clears_its_last_error() {
     let h = Harness::new();
     let a = h.add("tone.wav", "Song A");
@@ -426,7 +462,7 @@ fn a_track_that_ends_clears_its_last_error() {
     h.tick_until_state(is_stopped);
 
     assert_eq!(h.last_error(a), None);
-    assert_eq!(h.announced_errors(a), vec![None]);
+    assert_eq!(h.announced_errors(a).last(), Some(&None));
 }
 
 #[test]
@@ -686,7 +722,7 @@ fn a_failure_announces_the_error_and_a_later_full_play_clears_it() {
     let track = h.add("truncated.mp3", "Fixed Later");
     h.play(&[track], track);
     h.tick_until_state(is_stopped);
-    assert!(h.announced_errors(track)[0].is_some());
+    assert!(h.announced_errors(track).last().unwrap().is_some());
 
     std::fs::copy(
         fixture("tone-cbr.mp3"),
@@ -694,9 +730,8 @@ fn a_failure_announces_the_error_and_a_later_full_play_clears_it() {
     )
     .unwrap();
     h.play(&[track], track);
-    h.tick_until(|| h.announced_errors(track).len() == 2);
+    h.tick_until(|| h.announced_errors(track).last() == Some(&None));
 
-    assert_eq!(h.announced_errors(track)[1], None);
     assert_eq!(h.last_error(track), None);
 }
 

@@ -10,7 +10,7 @@ use common::null_audio_output::NullAudioOutput;
 use common::recording_sink::RecordingSink;
 use dropify_lib::db::Database;
 use dropify_lib::events::EventEmitter;
-use dropify_lib::library::{TrackCatalog, TrackRepository};
+use dropify_lib::library::{SystemClock, TrackCatalog, TrackRepository};
 use dropify_lib::metadata::CoverCache;
 use dropify_lib::paths::AppPaths;
 use dropify_lib::player::{PlayerDeps, PlayerService, PlayerStateStore, TrackDecoder};
@@ -102,7 +102,11 @@ impl Library {
             self.db.clone(),
             self.settings.clone(),
             EventEmitter::new(Arc::new(RecordingSink::default())),
-            Arc::new(TrackCatalog::new(self.db.clone(), covers)),
+            Arc::new(TrackCatalog::new(
+                self.db.clone(),
+                covers,
+                Arc::new(SystemClock),
+            )),
             Box::new(output),
         );
         deps.autosave_ticks = ticks;
