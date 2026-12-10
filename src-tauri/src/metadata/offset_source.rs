@@ -4,7 +4,9 @@ use std::io::{self, Read, Seek, SeekFrom};
 use symphonia::core::io::MediaSource;
 
 /// A file read as if it began `start` bytes in: positions and the length count from there.
-/// Lets symphonia probe the audio behind leading ID3v2 tags.
+/// Lets symphonia probe the audio behind leading ID3v2 tags. The length is taken when the
+/// source is made, so a file that grows afterwards reports its old length; the player only opens
+/// settled files.
 pub(crate) struct OffsetSource {
     file: File,
     start: u64,

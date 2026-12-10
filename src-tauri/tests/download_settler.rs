@@ -168,6 +168,7 @@ fn undecodable_file_still_open_never_settles() {
     assert_eq!(h.playable.calls.load(Ordering::SeqCst), 0);
 }
 
+/// The fake clock is cumulative: the waits add up to exactly the 60 s window.
 #[test]
 fn polled_undecodable_file_settles_after_a_minute_of_stability() {
     let mut h = Harness::new();

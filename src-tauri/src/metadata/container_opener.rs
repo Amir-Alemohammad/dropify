@@ -6,8 +6,8 @@ use symphonia::core::formats::{FormatOptions, FormatReader};
 use symphonia::core::io::MediaSourceStream;
 use symphonia::core::meta::MetadataOptions;
 
-use super::id3v2_prefix::Id3v2Prefix;
 use super::offset_source::OffsetSource;
+use super::Id3v2Prefix;
 use crate::errors::AppError;
 
 /// Opens an audio file as a symphonia container reader, the shared probe setup for duration

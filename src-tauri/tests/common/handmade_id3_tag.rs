@@ -1,4 +1,7 @@
+use std::io::Cursor;
 use std::path::{Path, PathBuf};
+
+use dropify_lib::metadata::Id3v2Prefix;
 
 /// A fake MPEG-1 Layer I frame header (32 kbps, 44.1 kHz, no CRC); its frame is 32 bytes long.
 const FALSE_SYNC_HEADER: [u8; 4] = [0xFF, 0xFF, 0x10, 0x00];
@@ -57,17 +60,11 @@ impl HandmadeId3Tag {
         path
     }
 
+    /// The fixture's audio without its own leading tag; `tests/id3v2_prefix.rs` pins the
+    /// tag length this relies on.
     fn audio_frames(file: &[u8]) -> &[u8] {
-        if !file.starts_with(b"ID3") {
-            return file;
-        }
-        let size = Self::syncsafe_value(&file[6..10]);
-        let footer = if file[5] & ID3V2_FOOTER_FLAG != 0 {
-            10
-        } else {
-            0
-        };
-        &file[10 + size + footer..]
+        let tag_len = Id3v2Prefix::length(&mut Cursor::new(file)).unwrap();
+        &file[tag_len as usize..]
     }
 
     fn header(&self, magic: &[u8; 3], body_len: usize) -> Vec<u8> {
@@ -115,11 +112,5 @@ impl HandmadeId3Tag {
 
     fn syncsafe(value: usize) -> [u8; 4] {
         [21, 14, 7, 0].map(|shift| ((value >> shift) & 0x7F) as u8)
-    }
-
-    fn syncsafe_value(bytes: &[u8]) -> usize {
-        bytes
-            .iter()
-            .fold(0, |value, byte| (value << 7) | usize::from(byte & 0x7F))
     }
 }

@@ -15,3 +15,9 @@ pub const ID3V2_SIZE_INDEX: usize = 6;
 /// Each syncsafe byte holds seven bits; the top bit is always clear.
 pub const SYNCSAFE_BITS: u32 = 7;
 pub const SYNCSAFE_MASK: u8 = 0x7F;
+/// Position of the major version byte; ID3v2.2 to ID3v2.4 exist.
+pub const ID3V2_VERSION_INDEX: usize = 3;
+pub const ID3V2_MAJOR_VERSIONS: std::ops::RangeInclusive<u8> = 2..=4;
+/// Position of the revision byte, and the value it never takes.
+pub const ID3V2_REVISION_INDEX: usize = 4;
+pub const ID3V2_INVALID_REVISION: u8 = 0xFF;

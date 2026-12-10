@@ -27,6 +27,7 @@ pub(crate) use audio_container::AudioContainer;
 pub use cover_cache::CoverCache;
 pub use duration_probe::DurationProbe;
 pub(crate) use first_packet_decoder::FirstPacketDecoder;
+pub use id3v2_prefix::Id3v2Prefix;
 pub use junk_tag_filter::JunkTagFilter;
 pub use known_artists::KnownArtists;
 pub use legacy_text_repair::LegacyTextRepair;
