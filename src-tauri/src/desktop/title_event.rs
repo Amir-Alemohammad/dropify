@@ -4,4 +4,6 @@ use crate::types::{LibraryChanged, PlayerState};
 pub enum TitleEvent {
     Player(PlayerState),
     Library(LibraryChanged),
+    /// A new main window was created: show the last title on it.
+    Refresh,
 }

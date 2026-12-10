@@ -238,3 +238,27 @@ fn a_library_change_of_another_track_leaves_the_title_alone() {
         ["Song — Singer · Dropify", "Dropify"]
     );
 }
+
+#[test]
+fn refresh_shows_the_last_title_again_for_a_new_window() {
+    let (sink, target, _inner) = bound_sink();
+    sink.send("player:state", state(Some(1), true)).unwrap();
+    target.wait_for_count(1);
+
+    sink.refresh();
+
+    assert_eq!(
+        target.wait_for_count(2),
+        ["Song — Singer · Dropify", "Song — Singer · Dropify"]
+    );
+}
+
+#[test]
+fn refresh_before_any_player_state_sets_nothing() {
+    let (sink, target, _inner) = bound_sink();
+
+    sink.refresh();
+    sink.send("player:state", state(Some(1), false)).unwrap();
+
+    assert_eq!(target.wait_for_count(1), ["Dropify"]);
+}

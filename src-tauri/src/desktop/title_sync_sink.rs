@@ -46,6 +46,7 @@ impl TitleSyncSink {
                     match event {
                         TitleEvent::Player(state) => updater.apply(&state),
                         TitleEvent::Library(change) => updater.library_changed(&change),
+                        TitleEvent::Refresh => updater.refresh(),
                     }
                 }
             });
@@ -55,6 +56,12 @@ impl TitleSyncSink {
             }
             Err(error) => warn!(%error, "cannot start the window title thread"),
         }
+    }
+
+    /// Shows the last title again, for a main window created after it was set (the
+    /// recreated window starts with the configured title).
+    pub fn refresh(&self) {
+        self.queue(TitleEvent::Refresh);
     }
 
     fn follow_player(&self, payload: &Value) {

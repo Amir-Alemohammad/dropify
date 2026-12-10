@@ -14,6 +14,7 @@ export const SHORTCUT_BINDINGS: readonly ShortcutBinding[] = [
   { key: "Escape", ctrl: false, action: "dismiss" },
   // By physical key, so it works on the Persian layout too.
   { key: ",", code: "Comma", ctrl: true, action: "openSettings" },
+  { key: "q", code: "KeyQ", ctrl: true, action: "quit", anywhere: true },
 ];
 
 /** Input types that take typed text, so shortcuts stay out of the way. */

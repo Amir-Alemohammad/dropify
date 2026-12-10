@@ -9,7 +9,8 @@ export type ShortcutActionName =
   | "playFocusedRow"
   | "openRowMenu"
   | "dismiss"
-  | "openSettings";
+  | "openSettings"
+  | "quit";
 
 export interface ShortcutBinding {
   /** `KeyboardEvent.key` value. */
@@ -24,6 +25,8 @@ export interface ShortcutBinding {
   yieldsToInteractive?: boolean;
   /** A held key keeps firing; otherwise only the first press counts. */
   repeatable?: boolean;
+  /** Also acts while focus is in a text field or a dialog is open (the key means nothing there). */
+  anywhere?: boolean;
 }
 
 /** What the controller calls; the player wires these to the playback store. */
@@ -49,4 +52,9 @@ export interface LibraryShortcuts {
 /** Where the shortcuts that change the open view take the user. */
 export interface ShortcutNavigation {
   openSettings: () => void;
+}
+
+/** App-wide actions the shortcuts can take. */
+export interface ShortcutApp {
+  quit: () => void;
 }

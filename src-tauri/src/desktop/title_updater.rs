@@ -27,10 +27,16 @@ impl TitleUpdater {
         self.show(state);
     }
 
+    /// Shows the title of the last state again; nothing before the first state.
+    pub fn refresh(&self) {
+        if let Some(state) = self.last_state() {
+            self.show(&state);
+        }
+    }
+
     /// Shows the title again when the change touches the track that is loaded.
     pub fn library_changed(&self, change: &LibraryChanged) {
-        let last = self.last.lock().unwrap_or_else(|p| p.into_inner()).clone();
-        let Some(state) = last else {
+        let Some(state) = self.last_state() else {
             return;
         };
         let Some(current) = state.current else {
@@ -41,6 +47,10 @@ impl TitleUpdater {
         if touched {
             self.show(&state);
         }
+    }
+
+    fn last_state(&self) -> Option<PlayerState> {
+        self.last.lock().unwrap_or_else(|p| p.into_inner()).clone()
     }
 
     fn show(&self, state: &PlayerState) {
