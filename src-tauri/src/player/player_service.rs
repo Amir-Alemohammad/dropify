@@ -16,6 +16,7 @@ use super::session_autosave::SessionAutosave;
 use super::session_keeper::SessionKeeper;
 use super::track_locator::TrackLocator;
 use super::track_navigator::TrackNavigator;
+use super::volume_saver::VolumeSaver;
 use super::{AudioEngine, PlayQueue, PlayerDeps, PlayerStateStore};
 use crate::errors::AppError;
 use crate::library::TrackRepository;
@@ -31,6 +32,8 @@ pub struct PlayerService {
     keeper: Arc<SessionKeeper>,
     /// Dropping it ends the autosave thread.
     _autosave: Sender<()>,
+    /// Tells the volume saver of a volume or mute change; dropping it ends that thread.
+    volume_changed: Sender<()>,
 }
 
 impl PlayerService {
@@ -52,11 +55,13 @@ impl PlayerService {
         EngineListener::spawn(shared.clone(), events);
         let keeper = Arc::new(SessionKeeper::new(shared.clone(), store));
         let autosave = SessionAutosave::spawn(keeper.clone(), deps.autosave_ticks);
+        let volume_changed = VolumeSaver::spawn(keeper.clone(), deps.volume_save_ticks);
         Self {
             shared,
             engine,
             keeper,
             _autosave: autosave,
+            volume_changed,
         }
     }
 
@@ -125,14 +130,24 @@ impl PlayerService {
 
     /// Volume 0-100 (FR-005-10); anything higher is refused.
     pub fn set_volume(&self, volume: u8) -> Result<PlayerState, AppError> {
-        self.state_after(|session, effects| session.set_volume(volume, effects))
+        let state = self.state_after(|session, effects| session.set_volume(volume, effects))?;
+        self.volume_was_changed();
+        Ok(state)
     }
 
     pub fn toggle_mute(&self) -> Result<PlayerState, AppError> {
-        self.state_after(|session, effects| {
+        let state = self.state_after(|session, effects| {
             session.toggle_mute(effects);
             Ok(())
-        })
+        })?;
+        self.volume_was_changed();
+        Ok(state)
+    }
+
+    /// Starts the short wait before the session is saved (R105). A send fails only if the
+    /// saver thread could not start; then the level is still saved on quit.
+    fn volume_was_changed(&self) {
+        let _ = self.volume_changed.send(());
     }
 
     pub fn set_shuffle(&self, shuffle: bool) -> Result<PlayerState, AppError> {

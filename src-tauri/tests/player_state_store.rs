@@ -3,11 +3,12 @@ mod common;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use crossbeam_channel::Receiver;
+use crossbeam_channel::{Receiver, Sender};
 
 use common::fixture;
 use common::null_audio_output::NullAudioOutput;
 use common::recording_sink::RecordingSink;
+use dropify_lib::constants::timing::VOLUME_SAVE_DELAY_TICKS;
 use dropify_lib::db::Database;
 use dropify_lib::events::EventEmitter;
 use dropify_lib::library::{SystemClock, TrackCatalog, TrackRepository};
@@ -96,6 +97,15 @@ impl Library {
 
     /// A player whose autosave fires only on the given ticks.
     fn player_with_ticks(&self, ticks: Receiver<Instant>) -> PlayerService {
+        self.player_with(ticks, crossbeam_channel::never())
+    }
+
+    /// A player whose autosave and volume save run only on the given ticks.
+    fn player_with(
+        &self,
+        ticks: Receiver<Instant>,
+        volume_ticks: Receiver<Instant>,
+    ) -> PlayerService {
         let (output, _device) = NullAudioOutput::new();
         let covers = Arc::new(CoverCache::new(&self.paths.cache_dir().join("covers")));
         let mut deps = PlayerDeps::new(
@@ -110,7 +120,33 @@ impl Library {
             Box::new(output),
         );
         deps.autosave_ticks = ticks;
+        deps.volume_save_ticks = volume_ticks;
         PlayerService::start(deps)
+    }
+
+    /// A player whose volume save waits for the returned ticker, held paused on a saved
+    /// session at volume 40, unmuted.
+    fn paused_player_with_volume_ticks(&self) -> (PlayerService, Sender<Instant>) {
+        let a = self.add("A");
+        self.store()
+            .save(&SavedSession {
+                current_track_id: Some(a),
+                context: Self::context(&[a]),
+                up_next: Vec::new(),
+                order: vec![a],
+                ..saved_session(&[a, a, a])
+            })
+            .unwrap();
+        let (ticker, ticks) = crossbeam_channel::bounded(0);
+        let player = self.player_with(crossbeam_channel::never(), ticks);
+        player.restore();
+        assert!(!player.get_player_state().unwrap().playing);
+        (player, ticker)
+    }
+
+    fn saved_volume(&self) -> (u8, bool) {
+        let saved = self.store().load().expect("a saved session");
+        (saved.volume, saved.muted)
     }
 
     fn store(&self) -> PlayerStateStore {
@@ -431,4 +467,78 @@ fn the_autosave_fires_on_each_tick_and_stops_with_the_player() {
     wait_for("the autosave thread ended", || {
         ticker.send(Instant::now()).is_err()
     });
+}
+
+/// Sends `count` volume-save ticks; each send returns once the saver has taken the tick.
+fn tick(ticker: &Sender<Instant>, count: u32) {
+    for _ in 0..count {
+        ticker.send(Instant::now()).unwrap();
+    }
+}
+
+#[test]
+fn a_volume_change_while_paused_is_saved_after_the_delay() {
+    let lib = Library::new();
+    let (player, ticker) = lib.paused_player_with_volume_ticks();
+
+    player.set_volume(70).unwrap();
+    tick(&ticker, VOLUME_SAVE_DELAY_TICKS - 1);
+    assert_eq!(lib.saved_volume(), (40, false), "not before the delay");
+    tick(&ticker, 1);
+
+    wait_for("the volume was saved", || lib.saved_volume() == (70, false));
+}
+
+#[test]
+fn quick_volume_changes_are_saved_once_with_the_last_value() {
+    let lib = Library::new();
+    let (player, ticker) = lib.paused_player_with_volume_ticks();
+
+    for volume in [10, 20, 30] {
+        player.set_volume(volume).unwrap();
+        tick(&ticker, VOLUME_SAVE_DELAY_TICKS - 1);
+    }
+    player.set_volume(55).unwrap();
+    tick(&ticker, VOLUME_SAVE_DELAY_TICKS - 1);
+    assert_eq!(
+        lib.saved_volume(),
+        (40, false),
+        "each change restarts the delay"
+    );
+    tick(&ticker, 1);
+
+    wait_for("the last volume was saved", || {
+        lib.saved_volume() == (55, false)
+    });
+}
+
+#[test]
+fn a_mute_is_saved_after_the_delay_and_restored() {
+    let lib = Library::new();
+    let (player, ticker) = lib.paused_player_with_volume_ticks();
+
+    player.toggle_mute().unwrap();
+    tick(&ticker, VOLUME_SAVE_DELAY_TICKS);
+    wait_for("the mute was saved", || lib.saved_volume() == (40, true));
+    drop(player);
+
+    let next = lib.player();
+    next.restore();
+    let state = next.get_player_state().unwrap();
+    assert_eq!((state.volume, state.muted), (40, true));
+}
+
+#[test]
+fn a_saved_volume_change_comes_back_on_the_next_start() {
+    let lib = Library::new();
+    let (player, ticker) = lib.paused_player_with_volume_ticks();
+    player.set_volume(85).unwrap();
+    tick(&ticker, VOLUME_SAVE_DELAY_TICKS);
+    wait_for("the volume was saved", || lib.saved_volume() == (85, false));
+    drop(player);
+
+    let next = lib.player();
+    next.restore();
+
+    assert_eq!(next.get_player_state().unwrap().volume, 85);
 }

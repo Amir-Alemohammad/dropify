@@ -6,6 +6,8 @@ pub const AUDIO_THREAD_NAME: &str = "dropify-audio";
 pub const PLAYER_EVENTS_THREAD_NAME: &str = "dropify-player-events";
 /// The thread that saves the playing session now and then.
 pub const SESSION_AUTOSAVE_THREAD_NAME: &str = "dropify-session-autosave";
+/// The thread that saves the session soon after a volume or mute change.
+pub const VOLUME_SAVE_THREAD_NAME: &str = "dropify-volume-save";
 /// The thread that sets the window title when the player state changes.
 pub const WINDOW_TITLE_THREAD_NAME: &str = "dropify-window-title";
 /// The thread that watches the music folder and settles new downloads.

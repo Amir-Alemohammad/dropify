@@ -37,6 +37,7 @@ mod player_shared;
 mod player_state_store;
 mod rodio_output;
 mod rodio_stream;
+mod save_debounce;
 mod seek_failure;
 mod session_autosave;
 mod session_keeper;
@@ -50,6 +51,7 @@ mod track_locator;
 mod track_navigator;
 mod up_next_list;
 mod volume_curve;
+mod volume_saver;
 mod volume_setting;
 
 pub use audio_engine::AudioEngine;
