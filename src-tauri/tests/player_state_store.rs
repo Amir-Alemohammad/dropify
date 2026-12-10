@@ -318,14 +318,23 @@ fn the_autosave_saves_only_while_playing() {
     assert_eq!(lib.store().load().unwrap().position_ms, 2_000);
 }
 
+/// R106: quit with no track keeps the volume and mute, and nothing else.
 #[test]
-fn a_player_that_never_played_saves_nothing() {
+fn quit_with_no_track_keeps_the_volume() {
     let lib = Library::new();
     let player = lib.player();
+    player.set_volume(25).unwrap();
+    player.toggle_mute().unwrap();
 
     player.save();
+    drop(player);
 
-    assert_eq!(lib.store().load(), None);
+    let saved = lib.store().load().expect("a saved row");
+    assert_eq!(saved, SavedSession::volume_only(25, true));
+    let next = lib.player();
+    next.restore();
+    let state = next.get_player_state().unwrap();
+    assert_eq!((state.current, state.volume, state.muted), (None, 25, true));
 }
 
 const WAIT: Duration = Duration::from_secs(10);
@@ -541,4 +550,47 @@ fn a_saved_volume_change_comes_back_on_the_next_start() {
     next.restore();
 
     assert_eq!(next.get_player_state().unwrap().volume, 85);
+}
+
+/// R106: with nothing ever played, a volume change is still saved after the delay.
+#[test]
+fn a_volume_change_with_no_track_is_saved_and_restored() {
+    let lib = Library::new();
+    let (ticker, ticks) = crossbeam_channel::bounded(0);
+    let player = lib.player_with(crossbeam_channel::never(), ticks);
+
+    player.set_volume(60).unwrap();
+    tick(&ticker, VOLUME_SAVE_DELAY_TICKS - 1);
+    assert_eq!(lib.store().load(), None, "not before the delay");
+    tick(&ticker, 1);
+    wait_for("the volume was saved", || lib.store().load().is_some());
+    drop(player);
+
+    assert_eq!(lib.saved_volume(), (60, false));
+    let next = lib.player();
+    next.restore();
+    let state = next.get_player_state().unwrap();
+    assert_eq!(
+        (state.current, state.volume, state.muted),
+        (None, 60, false)
+    );
+}
+
+#[test]
+fn a_volume_only_save_keeps_the_saved_track_and_queue() {
+    let lib = Library::new();
+    let ids = [TrackId(1), TrackId(2), TrackId(3)];
+    let session = saved_session(&ids);
+    lib.store().save(&session).unwrap();
+
+    lib.store().save_volume(90, true).unwrap();
+
+    assert_eq!(
+        lib.store().load(),
+        Some(SavedSession {
+            volume: 90,
+            muted: true,
+            ..session
+        })
+    );
 }

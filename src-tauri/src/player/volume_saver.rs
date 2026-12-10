@@ -10,8 +10,8 @@ use super::session_keeper::SessionKeeper;
 use crate::constants::threads::VOLUME_SAVE_THREAD_NAME;
 use crate::constants::timing::VOLUME_SAVE_DELAY_TICKS;
 
-/// A thread that saves the session a short while after the last volume or mute change, playing
-/// or not, so the level survives a shutdown (R105). Each `()` sent on the returned sender is a
+/// A thread that saves the volume and mute a short while after the last change, playing or not
+/// and with or without a track, so the level survives a shutdown (R105, R106). Each `()` sent on the returned sender is a
 /// change; the thread ends when that sender is dropped or the ticks stop.
 pub(super) struct VolumeSaver {
     keeper: Arc<SessionKeeper>,
@@ -50,7 +50,7 @@ impl VolumeSaver {
                         return;
                     }
                     if self.debounce.tick() {
-                        self.keeper.save();
+                        self.keeper.save_volume();
                     }
                 }
             }

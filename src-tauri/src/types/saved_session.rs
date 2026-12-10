@@ -18,3 +18,21 @@ pub struct SavedSession {
     pub volume: u8,
     pub muted: bool,
 }
+
+impl SavedSession {
+    /// A session holding only the volume and mute: no track, an empty context and queue (R106).
+    pub fn volume_only(volume: u8, muted: bool) -> Self {
+        Self {
+            current_track_id: None,
+            position_ms: 0,
+            context: PlayContext::empty(),
+            up_next: Vec::new(),
+            order: Vec::new(),
+            order_cursor: None,
+            shuffle: false,
+            repeat: RepeatMode::default(),
+            volume,
+            muted,
+        }
+    }
+}

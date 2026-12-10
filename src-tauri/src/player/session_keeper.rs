@@ -20,8 +20,19 @@ impl SessionKeeper {
         Self { shared, store }
     }
 
+    /// The whole session (when a track is held), then the volume and mute on their own, so
+    /// they are kept even with no track (R106). Called on quit.
     pub(super) fn save(&self) {
         self.write(self.shared.read(PlayerSession::saved_session));
+        self.save_volume();
+    }
+
+    /// Only the volume and mute, keeping the saved track and queue (R106).
+    pub(super) fn save_volume(&self) {
+        let state = self.shared.read(PlayerSession::state);
+        if let Err(error) = self.store.save_volume(state.volume, state.muted) {
+            warn!(%error, "cannot save the volume");
+        }
     }
 
     pub(super) fn save_if_playing(&self) {
