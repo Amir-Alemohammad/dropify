@@ -6,9 +6,9 @@ use notify_debouncer_full::DebounceEventResult;
 use tracing::{info, warn};
 
 use super::watch_message::WatchMessage;
-use super::watch_source_keeper::{SourceReport, WatchSourceKeeper};
+use super::watch_source_keeper::WatchSourceKeeper;
 use super::{DownloadSettler, WatchEventMapper, WatcherDeps};
-use crate::types::{SettleOutcome, WatchChange, WatchStartMode};
+use crate::types::{SettleOutcome, SourceReport, WatchChange, WatchStartMode};
 
 /// The body of the `folder-watcher` thread: feeds OS events or polls into the settler and asks
 /// the library to rescan when something settles or goes away. The source keeper keeps the

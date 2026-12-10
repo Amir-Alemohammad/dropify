@@ -6,16 +6,7 @@ use super::watch_message::WatchMessage;
 use super::watch_source::WatchSource;
 use super::{FolderPoller, FolderSnapshot, WatchFailure, WatcherDeps};
 use crate::errors::AppError;
-use crate::types::WatchStartMode;
-
-/// What the source keeper asks the watch loop to do after a step.
-#[derive(Debug, Default)]
-pub struct SourceReport {
-    /// Files that may be downloads in progress: the settler holds them (R97).
-    pub hold: Vec<PathBuf>,
-    /// The library should be rescanned.
-    pub rescan: bool,
-}
+use crate::types::{SourceReport, WatchStartMode};
 
 /// Keeps the folder followed: the OS watch while it works, polling while it does not (any
 /// failure while the folder exists, R100), and waiting while the folder is gone. Retries the OS

@@ -3,11 +3,11 @@ import { useState } from "react";
 import { WATCH_LABELS } from "../constants/labels";
 import { useLibraryStore } from "../state/useLibraryStore";
 import { useUiStore } from "../state/useUiStore";
-import type { FolderStatus } from "../types/generated/FolderStatus";
+import type { FolderWatchStatusProps } from "../types/folderWatch";
 import { errorMessage } from "../utils/errorMessage";
 
 /** Head of the folder box (FR-004-8): a pulsing dot while watching, else the reason and a Retry button. */
-export function FolderWatchStatus({ folder }: { folder: FolderStatus }) {
+export function FolderWatchStatus({ folder }: FolderWatchStatusProps) {
   const chooseFolder = useLibraryStore((state) => state.chooseFolder);
   const showToast = useUiStore((state) => state.showToast);
   const [retrying, setRetrying] = useState(false);
