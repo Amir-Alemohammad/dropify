@@ -5,6 +5,7 @@ pub mod db;
 pub mod events;
 pub mod file_manager;
 pub mod formats;
+pub mod id3v2;
 pub mod junk_tags;
 pub mod limits;
 pub mod logging;

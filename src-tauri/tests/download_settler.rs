@@ -7,8 +7,11 @@ use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::Arc;
 
 use common::fixture;
+use common::handmade_id3_tag::HandmadeId3Tag;
 use dropify_lib::constants::limits::MIN_AUDIO_BYTES;
-use dropify_lib::constants::timing::{SETTLE_GIVE_UP_AFTER, SETTLE_STABLE_FOR};
+use dropify_lib::constants::timing::{
+    SETTLE_GIVE_UP_AFTER, SETTLE_POLLED_UNDECODABLE_AFTER, SETTLE_STABLE_FOR,
+};
 use dropify_lib::library::TickClock;
 use dropify_lib::types::{FileActivity, SettleOutcome};
 use dropify_lib::watcher::{DecodeProbe, DownloadSettler, PlayableProbe};
@@ -16,6 +19,7 @@ use tempfile::TempDir;
 
 const STABLE_MS: u64 = SETTLE_STABLE_FOR.as_millis() as u64;
 const GIVE_UP_MS: u64 = SETTLE_GIVE_UP_AFTER.as_millis() as u64;
+const POLLED_UNDECODABLE_MS: u64 = SETTLE_POLLED_UNDECODABLE_AFTER.as_millis() as u64;
 const BIG: usize = MIN_AUDIO_BYTES as usize + 1024;
 
 #[derive(Default)]
@@ -136,24 +140,65 @@ fn reopen_after_close_waits_for_the_next_close() {
     assert_eq!(h.wait(0), vec![SettleOutcome::Settled(path)]);
 }
 
+/// R104: a complete download that does not decode is listed (playback reports the error),
+/// instead of being held for good.
 #[test]
-fn undecodable_file_is_probed_once_until_it_changes() {
+fn undecodable_file_settles_once_stable_and_closed() {
     let mut h = Harness::new();
     let path = h.file("a.mp3", BIG);
     h.playable.playable.store(false, Ordering::SeqCst);
     h.settler.observe(&path, FileActivity::Written);
     h.settler.observe(&path, FileActivity::Closed);
     h.wait(0);
+    assert!(h.wait(STABLE_MS - 1).is_empty());
+    assert_eq!(h.wait(1), vec![SettleOutcome::Settled(path.clone())]);
+    assert!(!h.settler.pending().contains(&path));
+}
+
+#[test]
+fn undecodable_file_still_open_never_settles() {
+    let mut h = Harness::new();
+    let path = h.file("a.mp3", BIG);
+    h.playable.playable.store(false, Ordering::SeqCst);
+    h.settler.observe(&path, FileActivity::Written);
+    h.wait(0);
+    assert!(h.wait(GIVE_UP_MS - 1).is_empty());
+    assert_eq!(h.wait(1), vec![SettleOutcome::GaveUp(path.clone())]);
+    assert!(h.settler.pending().contains(&path));
+    assert_eq!(h.playable.calls.load(Ordering::SeqCst), 0);
+}
+
+#[test]
+fn polled_undecodable_file_settles_after_a_minute_of_stability() {
+    let mut h = Harness::new();
+    let path = h.file("a.mp3", BIG);
+    h.playable.playable.store(false, Ordering::SeqCst);
+    h.settler.observe_polled(&path);
+    h.wait(0);
     assert!(h.wait(STABLE_MS).is_empty());
-    assert!(h.wait(STABLE_MS * 5).is_empty());
-    assert_eq!(h.playable.calls.load(Ordering::SeqCst), 1);
+    assert!(h.wait(POLLED_UNDECODABLE_MS - STABLE_MS - 1).is_empty());
+    assert_eq!(
+        h.playable.calls.load(Ordering::SeqCst),
+        1,
+        "probed once until the file changes"
+    );
+    assert_eq!(h.wait(1), vec![SettleOutcome::Settled(path)]);
+}
+
+#[test]
+fn polled_file_that_starts_decoding_after_it_changes_settles_at_once() {
+    let mut h = Harness::new();
+    let path = h.file("a.mp3", BIG);
+    h.playable.playable.store(false, Ordering::SeqCst);
+    h.settler.observe_polled(&path);
+    h.wait(0);
+    assert!(h.wait(STABLE_MS).is_empty());
     h.playable.playable.store(true, Ordering::SeqCst);
     h.append(&path, 10);
-    h.settler.observe(&path, FileActivity::Written);
-    h.settler.observe(&path, FileActivity::Closed);
     h.wait(0);
     assert!(h.wait(STABLE_MS - 1).is_empty());
     assert_eq!(h.wait(1), vec![SettleOutcome::Settled(path)]);
+    assert_eq!(h.playable.calls.load(Ordering::SeqCst), 2);
 }
 
 #[test]
@@ -292,4 +337,13 @@ fn real_probe_accepts_vorbis_and_rejects_opus() {
     fs::copy(fixture("tone-opus.ogg"), &opus).unwrap();
     assert!(PlayableProbe.is_playable(&vorbis));
     assert!(!PlayableProbe.is_playable(&opus));
+}
+
+/// R104: audio behind a large ID3v2 tag holding false frame headers is playable.
+#[test]
+fn real_probe_accepts_an_mp3_behind_a_large_id3v2_tag() {
+    let dir = TempDir::new().unwrap();
+    let tags = [HandmadeId3Tag::v2_3(150 * 1024)];
+    let path = HandmadeId3Tag::write_mp3(dir.path(), "a.mp3", &tags, &fixture("tone-cbr.mp3"));
+    assert!(PlayableProbe.is_playable(&path));
 }

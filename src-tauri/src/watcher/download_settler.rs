@@ -4,18 +4,25 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
+use tracing::info;
+
 use super::candidate::Candidate;
 use super::{DecodeProbe, PendingDownloads};
 use crate::constants::formats::IGNORED_TEMP_PATTERNS;
 use crate::constants::limits::MIN_AUDIO_BYTES;
-use crate::constants::timing::{SETTLE_GIVE_UP_AFTER, SETTLE_STABLE_FOR};
+use crate::constants::timing::{
+    SETTLE_GIVE_UP_AFTER, SETTLE_POLLED_UNDECODABLE_AFTER, SETTLE_STABLE_FOR,
+};
 use crate::library::TickClock;
 use crate::types::{AudioFormat, FileActivity, SettleOutcome};
 
-/// Holds new files back until they are complete (FR-004-2, R91): the size has not changed for
-/// [`SETTLE_STABLE_FOR`], no writer has the file open, and it decodes. A download with no
-/// activity for [`SETTLE_GIVE_UP_AFTER`] is given up on: it stops being probed but stays in
-/// `pending` (so no scan lists it) until a new event for it or its removal.
+/// Holds new files back until they are complete (FR-004-2, R91, R104): the size has not changed
+/// for [`SETTLE_STABLE_FOR`] and no writer has the file open. A file the OS reported then
+/// settles even if it does not decode (it is listed as the start-up scan lists it, and playback
+/// reports the error). A file found by polling has no close to wait for, so it settles when it
+/// decodes, or once its size has not changed for [`SETTLE_POLLED_UNDECODABLE_AFTER`]. A
+/// download with no activity for [`SETTLE_GIVE_UP_AFTER`] is given up on: it stops being probed
+/// but stays in `pending` (so no scan lists it) until a new event for it or its removal.
 pub struct DownloadSettler {
     clock: Arc<dyn TickClock>,
     probe: Arc<dyn DecodeProbe>,
@@ -23,6 +30,7 @@ pub struct DownloadSettler {
     pending: PendingDownloads,
     stable_for_ms: u64,
     give_up_after_ms: u64,
+    polled_undecodable_after_ms: u64,
     min_bytes: u64,
 }
 
@@ -35,6 +43,7 @@ impl DownloadSettler {
             pending: PendingDownloads::new(),
             stable_for_ms: SETTLE_STABLE_FOR.as_millis() as u64,
             give_up_after_ms: SETTLE_GIVE_UP_AFTER.as_millis() as u64,
+            polled_undecodable_after_ms: SETTLE_POLLED_UNDECODABLE_AFTER.as_millis() as u64,
             min_bytes: MIN_AUDIO_BYTES,
         }
     }
@@ -140,22 +149,47 @@ impl DownloadSettler {
         let idle = now.saturating_sub(candidate.last_activity);
         let stable = idle >= self.stable_for_ms;
         let closed = candidate.polled || !candidate.open_for_write;
-        let gave_up = idle >= self.give_up_after_ms;
         if stable && closed {
             if size < self.min_bytes {
                 return Some(SettleOutcome::Ignored);
             }
-            if candidate.failed_probe_at != Some(candidate.last_activity) {
-                if self.probe.is_playable(path) {
-                    return Some(SettleOutcome::Settled(path.to_path_buf()));
-                }
-                candidate.failed_probe_at = Some(candidate.last_activity);
+            if self.settles(path, idle) {
+                return Some(SettleOutcome::Settled(path.to_path_buf()));
             }
         }
-        if gave_up {
+        if idle >= self.give_up_after_ms {
             return Some(SettleOutcome::GaveUp(path.to_path_buf()));
         }
         Some(SettleOutcome::Pending)
+    }
+
+    /// Whether a stable, closed candidate of full size settles now (R104).
+    fn settles(&mut self, path: &Path, idle: u64) -> bool {
+        if self.decodes(path) {
+            return true;
+        }
+        let polled = self.candidates.get(path).is_some_and(|c| c.polled);
+        if polled && idle < self.polled_undecodable_after_ms {
+            return false;
+        }
+        info!(path = %path.display(), "download settled but does not decode; listed anyway");
+        true
+    }
+
+    /// Runs the decode probe, at most once per change of the file: a failed probe is not
+    /// repeated until new activity.
+    fn decodes(&mut self, path: &Path) -> bool {
+        let Some(candidate) = self.candidates.get_mut(path) else {
+            return false;
+        };
+        if candidate.failed_probe_at == Some(candidate.last_activity) {
+            return false;
+        }
+        if self.probe.is_playable(path) {
+            return true;
+        }
+        candidate.failed_probe_at = Some(candidate.last_activity);
+        false
     }
 
     /// Hidden means the file name starts with a dot. FolderWalker also skips hidden folders below

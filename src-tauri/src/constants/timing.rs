@@ -25,6 +25,9 @@ pub const LISTEN_STEP_MAX: std::time::Duration = std::time::Duration::from_secs(
 pub const SESSION_AUTOSAVE_INTERVAL: std::time::Duration = std::time::Duration::from_secs(15);
 /// A downloaded file must keep the same size this long before it is listed (FR-004-2).
 pub const SETTLE_STABLE_FOR: std::time::Duration = std::time::Duration::from_secs(3);
+/// A file found by polling (no events, so no close is ever seen) that does not decode is listed
+/// once its size has not changed this long (R104).
+pub const SETTLE_POLLED_UNDECODABLE_AFTER: std::time::Duration = std::time::Duration::from_secs(60);
 /// A download that has not settled this long after it was first seen is given up on.
 pub const SETTLE_GIVE_UP_AFTER: std::time::Duration = std::time::Duration::from_secs(10 * 60);
 /// New tracks found within this window are announced together in one notification.
