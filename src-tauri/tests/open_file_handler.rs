@@ -1,9 +1,11 @@
+use std::ffi::OsString;
 use std::fs;
+use std::os::unix::ffi::OsStringExt;
 use std::path::{Path, PathBuf};
 
-use dropify_lib::desktop::{FileUri, LaunchPaths, OpenFileHandler};
+use dropify_lib::desktop::{FileUri, LaunchPaths, OpenFileHandler, PendingNotice};
 use dropify_lib::types::{
-    AudioFormat, ContextKind, NameSource, OpenAction, PlayContext, Track, TrackId,
+    AudioFormat, ContextKind, NameSource, OpenAction, OpenRefusal, PlayContext, Track, TrackId,
 };
 use tempfile::TempDir;
 
@@ -72,8 +74,14 @@ fn file_inside_the_watched_folder_plays_in_its_own_folder_newest_first() {
 }
 
 #[test]
-fn file_directly_in_the_watched_folder_uses_the_top_level_tracks() {
+fn file_directly_in_the_watched_folder_uses_the_top_level_tracks_labelled_by_the_folder() {
     let dir = TempDir::new().unwrap();
+    let folder_name = dir
+        .path()
+        .file_name()
+        .unwrap()
+        .to_string_lossy()
+        .into_owned();
     let file = touch(dir.path(), "top.mp3");
 
     let action = OpenFileHandler::resolve(&[file], dir.path(), &library());
@@ -81,7 +89,7 @@ fn file_directly_in_the_watched_folder_uses_the_top_level_tracks() {
     assert_eq!(
         action,
         OpenAction::PlayInFolder {
-            context: folder_context("", &[5]),
+            context: folder_context(&folder_name, &[5]),
             start: TrackId(5),
         }
     );
@@ -109,14 +117,24 @@ fn file_inside_the_folder_but_not_in_the_library_plays_alone() {
 }
 
 #[test]
-fn unsupported_or_missing_files_are_ignored() {
+fn unsupported_files_are_refused_as_unsupported() {
+    let dir = TempDir::new().unwrap();
+    let text = touch(dir.path(), "rock/notes.txt");
+
+    let action = OpenFileHandler::resolve(&[text], dir.path(), &library());
+
+    assert_eq!(action, OpenAction::Ignore(OpenRefusal::Unsupported));
+}
+
+#[test]
+fn a_supported_name_that_does_not_exist_is_refused_as_missing() {
     let dir = TempDir::new().unwrap();
     let text = touch(dir.path(), "rock/notes.txt");
     let missing = dir.path().join("rock/gone.mp3");
 
     let action = OpenFileHandler::resolve(&[text, missing], dir.path(), &library());
 
-    assert_eq!(action, OpenAction::Ignore);
+    assert_eq!(action, OpenAction::Ignore(OpenRefusal::Missing));
 }
 
 #[test]
@@ -160,7 +178,7 @@ fn file_uris_decode_to_the_same_path() {
     let file = touch(dir.path(), "فارسی/آهنگ 1.mp3");
     let uri = FileUri::from_path(&file);
 
-    let paths = LaunchPaths::from_args(&["dropify".to_owned(), uri], Path::new("/"));
+    let paths = LaunchPaths::from_args(&["dropify".into(), uri.into()], Path::new("/"));
 
     assert_eq!(paths, vec![file]);
 }
@@ -168,18 +186,18 @@ fn file_uris_decode_to_the_same_path() {
 #[test]
 fn file_uri_with_localhost_host_decodes_and_other_schemes_do_not() {
     assert_eq!(
-        FileUri::to_path("file://localhost/home/a%20b.mp3"),
+        FileUri::to_path("file://localhost/home/a%20b.mp3".as_ref()),
         Some(PathBuf::from("/home/a b.mp3"))
     );
-    assert_eq!(FileUri::to_path("https://example.com/a.mp3"), None);
-    assert_eq!(FileUri::to_path("file://remote/a.mp3"), None);
+    assert_eq!(FileUri::to_path("https://example.com/a.mp3".as_ref()), None);
+    assert_eq!(FileUri::to_path("file://remote/a.mp3".as_ref()), None);
 }
 
 #[test]
 fn relative_paths_resolve_against_the_working_directory() {
     let dir = TempDir::new().unwrap();
     touch(dir.path(), "rock/a.mp3");
-    let args = ["dropify", "rock/a.mp3"].map(str::to_owned);
+    let args = ["dropify", "rock/a.mp3"].map(OsString::from);
 
     let paths = LaunchPaths::from_args(&args, dir.path());
     let action = OpenFileHandler::resolve(&paths, dir.path(), &library());
@@ -195,9 +213,40 @@ fn relative_paths_resolve_against_the_working_directory() {
 
 #[test]
 fn flags_and_the_program_name_are_not_files() {
-    let args = ["/usr/bin/dropify", "--flag", "-x", "/a.mp3"].map(str::to_owned);
+    let args = ["/usr/bin/dropify", "--flag", "-x", "/a.mp3"].map(OsString::from);
 
     let paths = LaunchPaths::from_args(&args, Path::new("/cwd"));
 
     assert_eq!(paths, vec![PathBuf::from("/a.mp3")]);
+}
+
+#[test]
+fn arguments_that_are_not_utf8_are_kept_as_they_are() {
+    let name = OsString::from_vec(b"/music/\xff\xfe.mp3".to_vec());
+    let args = [OsString::from("dropify"), name.clone()];
+
+    let paths = LaunchPaths::from_args(&args, Path::new("/cwd"));
+
+    assert_eq!(paths, vec![PathBuf::from(name)]);
+}
+
+#[test]
+fn file_uri_with_mixed_case_escapes_and_a_path_outside_the_working_directory() {
+    let args = ["dropify", "file:///other/%d8%A2%D9%87.mp3"].map(OsString::from);
+
+    let paths = LaunchPaths::from_args(&args, Path::new("/cwd"));
+
+    assert_eq!(paths, vec![PathBuf::from("/other/آه.mp3")]);
+}
+
+#[test]
+fn a_pending_notice_is_taken_once_and_a_newer_one_replaces_it() {
+    let notice = PendingNotice::default();
+    assert_eq!(notice.take(), None);
+
+    notice.set("first".to_owned());
+    notice.set("second".to_owned());
+
+    assert_eq!(notice.take(), Some("second".to_owned()));
+    assert_eq!(notice.take(), None);
 }

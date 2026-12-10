@@ -13,6 +13,7 @@ pub mod mpeg;
 pub mod mpris;
 pub mod name_rules;
 pub mod notifications;
+pub mod open_file;
 pub mod paths;
 pub mod player_messages;
 pub mod settings;

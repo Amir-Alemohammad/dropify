@@ -1,6 +1,6 @@
 use std::path::{Component, Path, PathBuf};
 
-use crate::types::{AudioFormat, ContextKind, OpenAction, PlayContext, Track};
+use crate::types::{AudioFormat, ContextKind, OpenAction, OpenRefusal, PlayContext, Track};
 
 /// Decides how to play a file opened from the file manager (FR-010-3): within its folder when it
 /// is a library track, alone when it is outside the library, and not at all when it is not a
@@ -11,12 +11,19 @@ impl OpenFileHandler {
     /// The action for the first of `paths` that is a supported, existing audio file. `tracks`
     /// are the present library tracks, in the order the library lists them.
     pub fn resolve(paths: &[PathBuf], watched_folder: &Path, tracks: &[Track]) -> OpenAction {
-        paths
-            .iter()
-            .find(|path| Self::is_playable_file(path))
-            .map_or(OpenAction::Ignore, |path| {
-                Self::action_for(path, watched_folder, tracks)
-            })
+        match paths.iter().find(|path| Self::is_playable_file(path)) {
+            Some(path) => Self::action_for(path, watched_folder, tracks),
+            None => OpenAction::Ignore(Self::refusal(paths)),
+        }
+    }
+
+    /// A supported name that is not a file is a missing file; anything else is unsupported.
+    fn refusal(paths: &[PathBuf]) -> OpenRefusal {
+        if paths.iter().any(|path| Self::has_supported_extension(path)) {
+            OpenRefusal::Missing
+        } else {
+            OpenRefusal::Unsupported
+        }
     }
 
     fn action_for(path: &Path, watched_folder: &Path, tracks: &[Track]) -> OpenAction {
@@ -27,7 +34,7 @@ impl OpenFileHandler {
         });
         match library_track {
             Some(track) => OpenAction::PlayInFolder {
-                context: Self::folder_context(track, tracks),
+                context: Self::folder_context(track, tracks, watched_folder),
                 start: track.id,
             },
             None => OpenAction::PlayExternal {
@@ -38,7 +45,7 @@ impl OpenFileHandler {
 
     /// The tracks that share `track`'s folder, newest first: the order the library's default
     /// sort ("added") gives them, which a stable sort keeps among equal times.
-    fn folder_context(track: &Track, tracks: &[Track]) -> PlayContext {
+    fn folder_context(track: &Track, tracks: &[Track], watched_folder: &Path) -> PlayContext {
         let folder = Path::new(&track.rel_path).parent();
         let mut siblings: Vec<&Track> = tracks
             .iter()
@@ -47,15 +54,16 @@ impl OpenFileHandler {
         siblings.sort_by_key(|sibling| std::cmp::Reverse(sibling.first_seen_at));
         PlayContext {
             kind: ContextKind::All,
-            label: Self::folder_label(folder),
+            label: Self::folder_label(folder, watched_folder),
             track_ids: siblings.iter().map(|sibling| sibling.id).collect(),
         }
     }
 
-    /// The name of the folder, or empty for the watched folder itself.
-    fn folder_label(folder: Option<&Path>) -> String {
+    /// The name of the folder; for the watched folder itself, its own name.
+    fn folder_label(folder: Option<&Path>, watched_folder: &Path) -> String {
         folder
             .and_then(Path::file_name)
+            .or_else(|| watched_folder.file_name())
             .map_or_else(String::new, |name| name.to_string_lossy().into_owned())
     }
 

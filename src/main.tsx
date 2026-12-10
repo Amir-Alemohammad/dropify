@@ -4,8 +4,10 @@ import App from "./App";
 import { useLibraryStore } from "./state/useLibraryStore";
 import { usePlayerStore } from "./state/usePlayerStore";
 import { usePlaylistStore } from "./state/usePlaylistStore";
+import { useUiStore } from "./state/useUiStore";
 import { BrowserTimer } from "./services/BrowserTimer";
 import { TauriUiPrefsStorage } from "./services/TauriUiPrefsStorage";
+import { NoticeController } from "./services/NoticeController";
 import { UiPrefsService } from "./services/UiPrefsService";
 import { TauriThemeSource } from "./services/TauriThemeSource";
 import { ThemeController } from "./services/ThemeController";
@@ -46,6 +48,11 @@ usePlayerStore
   .start()
   .then((stop) => window.addEventListener("pagehide", stop))
   .catch((failure) => console.error("Player could not be loaded.", failure));
+
+new NoticeController((text) => useUiStore.getState().showToast(text))
+  .start()
+  .then((stop) => window.addEventListener("pagehide", stop))
+  .catch((failure) => console.error("Notices could not be loaded.", failure));
 
 usePlaylistStore
   .getState()

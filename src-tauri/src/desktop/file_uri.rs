@@ -1,5 +1,5 @@
-use std::ffi::OsString;
-use std::os::unix::ffi::OsStringExt;
+use std::ffi::{OsStr, OsString};
+use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
 
 use crate::constants::file_manager::{FILE_URI_PREFIX, LOCALHOST_URI_HOST};
@@ -23,15 +23,16 @@ impl FileUri {
 
     /// The local path a `file://` URI names, percent-decoded; `None` for another scheme or a
     /// remote host.
-    pub fn to_path(uri: &str) -> Option<PathBuf> {
-        let rest = uri.strip_prefix(FILE_URI_PREFIX)?;
-        let rest = rest.strip_prefix(LOCALHOST_URI_HOST).unwrap_or(rest);
-        rest.starts_with('/')
+    pub fn to_path(uri: &OsStr) -> Option<PathBuf> {
+        let rest = uri.as_bytes().strip_prefix(FILE_URI_PREFIX.as_bytes())?;
+        let rest = rest
+            .strip_prefix(LOCALHOST_URI_HOST.as_bytes())
+            .unwrap_or(rest);
+        rest.starts_with(b"/")
             .then(|| PathBuf::from(OsString::from_vec(Self::decode(rest))))
     }
 
-    fn decode(text: &str) -> Vec<u8> {
-        let bytes = text.as_bytes();
+    fn decode(bytes: &[u8]) -> Vec<u8> {
         let mut decoded = Vec::with_capacity(bytes.len());
         let mut index = 0;
         while index < bytes.len() {

@@ -76,7 +76,7 @@ pub use located_track::LocatedTrack;
 pub use name_source::NameSource;
 pub use new_tracks::NewTracks;
 pub use notification_message::NotificationMessage;
-pub use open_action::OpenAction;
+pub use open_action::{OpenAction, OpenRefusal};
 pub use orphan_backup::OrphanBackup;
 pub use play_context::PlayContext;
 pub use playback_command::PlaybackCommand;

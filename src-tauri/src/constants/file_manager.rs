@@ -16,7 +16,3 @@ pub const EMPTY_STARTUP_ID: &str = "";
 pub const FILE_URI_PREFIX: &str = "file://";
 /// Host some file managers put in a local file URI (`file://localhost/...`).
 pub const LOCALHOST_URI_HOST: &str = "localhost";
-/// Prefix of a command-line flag; flags are not files to open.
-pub const FLAG_PREFIX: &str = "-";
-/// Toast text when a launch asks for something that is not a playable audio file.
-pub const OPEN_REFUSED_MESSAGE: &str = "Dropify can only open mp3, m4a, flac, ogg and wav files";
