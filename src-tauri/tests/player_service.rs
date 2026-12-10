@@ -30,8 +30,8 @@ use dropify_lib::types::{
 use serde_json::Value;
 use tempfile::TempDir;
 
-/// Upper bound on fake-clock ticks for one scenario (about 50 s of fake audio).
-const MAX_TICKS: usize = 200;
+/// Pause between fake-clock ticks, so the player's listener thread can react to engine events.
+const TICK_PAUSE: Duration = Duration::from_millis(1);
 const INTERVAL_MS: u64 = POSITION_EVENT_INTERVAL.as_millis() as u64;
 const NOW: i64 = 1_700_000_000;
 /// Safety net only, for waits on the player's own state.
@@ -174,15 +174,18 @@ impl Harness {
         self.states().into_iter().rfind(done).unwrap()
     }
 
-    /// Ticks the fake clock until `done` holds.
+    /// Ticks the fake clock until `done` holds, bounded by wall time (not a tick count) so ticks
+    /// cannot outrun the listener thread that reacts to engine events.
     fn tick_until(&self, done: impl Fn() -> bool) {
-        for _ in 0..MAX_TICKS {
+        let deadline = Instant::now() + WAIT;
+        while Instant::now() < deadline {
             if done() {
                 return;
             }
             self.device.tick();
+            thread::sleep(TICK_PAUSE);
         }
-        panic!("not done after {MAX_TICKS} ticks: {:?}", self.states());
+        panic!("not done after {WAIT:?}: {:?}", self.states());
     }
 
     /// Ticks until the output has moved from the current track to the queued one, then once
