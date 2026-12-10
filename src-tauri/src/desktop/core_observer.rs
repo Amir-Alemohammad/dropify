@@ -9,6 +9,8 @@ pub trait CoreObserver: Send + Sync {
         true
     }
 
-    /// Runs on the observer's thread for each event, in the order they were emitted.
+    /// Runs on the observer's thread for each event, in the order the hub queued them. The
+    /// hub queues events as its callers deliver them, so events sent from different threads
+    /// at the same time have no fixed order.
     fn observe(&self, event: CoreEvent);
 }

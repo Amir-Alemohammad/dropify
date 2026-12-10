@@ -7,13 +7,13 @@ use crate::types::CoreEvent;
 /// track. A `CoreEventHub` observer: the core drives the title, so it follows the track with
 /// no WebView (spec 009), and the player never waits for the window system or the library
 /// lookup, which run on the observer's thread.
-pub struct TitleSyncSink {
+pub struct TitleObserver {
     target: Arc<dyn TitleTarget>,
     /// Set by [`Self::bind`]: the library does not exist yet when the sink is created.
     updater: OnceLock<TitleUpdater>,
 }
 
-impl TitleSyncSink {
+impl TitleObserver {
     pub fn new(target: Arc<dyn TitleTarget>) -> Self {
         Self {
             target,
@@ -27,24 +27,18 @@ impl TitleSyncSink {
             .updater
             .set(TitleUpdater::new(tracks, self.target.clone()));
     }
-
-    /// Shows the last title again, for a main window created after it was set (the
-    /// recreated window starts with the configured title).
-    pub fn refresh(&self) {
-        if let Some(updater) = self.updater.get() {
-            updater.refresh();
-        }
-    }
 }
 
-impl CoreObserver for TitleSyncSink {
+impl CoreObserver for TitleObserver {
     fn observe(&self, event: CoreEvent) {
         let Some(updater) = self.updater.get() else {
             return;
         };
         match event {
             CoreEvent::Player(state) => updater.apply(&state),
-            CoreEvent::CurrentTrackEdited(_) => updater.refresh(),
+            // A tag edit of the playing track, or a new window that starts with the configured
+            // title: show the last title again.
+            CoreEvent::CurrentTrackEdited(_) | CoreEvent::WindowCreated => updater.refresh(),
             CoreEvent::Position(_) => {}
         }
     }

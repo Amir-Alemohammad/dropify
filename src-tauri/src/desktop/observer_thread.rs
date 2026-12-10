@@ -1,3 +1,4 @@
+use std::panic::{self, AssertUnwindSafe};
 use std::sync::mpsc::{self, Sender};
 use std::sync::Arc;
 use std::thread;
@@ -17,12 +18,11 @@ pub struct ObserverThread {
 impl ObserverThread {
     pub fn spawn(name: &str, observer: Arc<dyn CoreObserver>) -> Option<Self> {
         let (events, receiver) = mpsc::channel::<CoreEvent>();
+        let thread_name = name.to_owned();
         let spawned = thread::Builder::new().name(name.to_owned()).spawn(move || {
-            if !observer.start() {
-                return;
-            }
-            for event in receiver {
-                observer.observe(event);
+            let run = panic::catch_unwind(AssertUnwindSafe(|| Self::run(&*observer, receiver)));
+            if run.is_err() {
+                warn!(observer = thread_name, "observer panicked and was dropped");
             }
         });
         match spawned {
@@ -34,6 +34,15 @@ impl ObserverThread {
                 warn!(%error, observer = name, "cannot start the observer thread");
                 None
             }
+        }
+    }
+
+    fn run(observer: &dyn CoreObserver, events: mpsc::Receiver<CoreEvent>) {
+        if !observer.start() {
+            return;
+        }
+        for event in events {
+            observer.observe(event);
         }
     }
 

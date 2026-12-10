@@ -36,6 +36,11 @@ impl CoreEventHub {
         }
     }
 
+    /// Queues an event that did not come from the event stream (the window was created).
+    pub fn publish(&self, event: CoreEvent) {
+        self.fan_out(event);
+    }
+
     fn core_event(&self, name: &str, payload: &Value) -> Option<CoreEvent> {
         match name {
             PLAYER_STATE => self.player_state(payload),

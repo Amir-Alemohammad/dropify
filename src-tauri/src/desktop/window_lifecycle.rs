@@ -3,9 +3,9 @@ use std::sync::Arc;
 use tauri::{AppHandle, Manager, WebviewWindow, WebviewWindowBuilder};
 use tracing::warn;
 
-use super::{ClosePolicy, HideState, TitleSyncSink};
+use super::{ClosePolicy, CoreEventHub, HideState};
 use crate::constants::window_title::MAIN_WINDOW_LABEL;
-use crate::types::CloseAction;
+use crate::types::{CloseAction, CoreEvent};
 use crate::watcher::WindowFocus;
 
 /// Owns the main window's existence: closing it to the background (its WebView is
@@ -13,15 +13,15 @@ use crate::watcher::WindowFocus;
 /// so no handle to a destroyed window is kept.
 pub struct WindowLifecycle {
     handle: AppHandle,
-    title: Arc<TitleSyncSink>,
+    events: Arc<CoreEventHub>,
     hidden: HideState,
 }
 
 impl WindowLifecycle {
-    pub fn new(handle: AppHandle, title: Arc<TitleSyncSink>) -> Self {
+    pub fn new(handle: AppHandle, events: Arc<CoreEventHub>) -> Self {
         Self {
             handle,
-            title,
+            events,
             hidden: HideState::new(),
         }
     }
@@ -46,10 +46,10 @@ impl WindowLifecycle {
     pub fn show(&self) {
         self.hidden.clear();
         let handle = self.handle.clone();
-        let title = self.title.clone();
+        let events = self.events.clone();
         let queued = self
             .handle
-            .run_on_main_thread(move || Self::show_on_main_thread(&handle, &title));
+            .run_on_main_thread(move || Self::show_on_main_thread(&handle, &events));
         if let Err(error) = queued {
             warn!(%error, "cannot show the main window");
         }
@@ -65,10 +65,10 @@ impl WindowLifecycle {
         self.handle.get_webview_window(MAIN_WINDOW_LABEL)
     }
 
-    fn show_on_main_thread(handle: &AppHandle, title: &TitleSyncSink) {
+    fn show_on_main_thread(handle: &AppHandle, events: &CoreEventHub) {
         match handle.get_webview_window(MAIN_WINDOW_LABEL) {
             Some(window) => Self::bring_forward(&window),
-            None => Self::recreate(handle, title),
+            None => Self::recreate(handle, events),
         }
     }
 
@@ -83,7 +83,7 @@ impl WindowLifecycle {
     }
 
     /// Builds the window from its `tauri.conf.json` entry, so dev and release URLs both work.
-    fn recreate(handle: &AppHandle, title: &TitleSyncSink) {
+    fn recreate(handle: &AppHandle, events: &CoreEventHub) {
         let config = handle
             .config()
             .app
@@ -101,7 +101,7 @@ impl WindowLifecycle {
                 if let Err(error) = window.set_focus() {
                     warn!(%error, "cannot focus the new main window");
                 }
-                title.refresh();
+                events.publish(CoreEvent::WindowCreated);
             }
             Err(error) => warn!(%error, "cannot create the main window again"),
         }

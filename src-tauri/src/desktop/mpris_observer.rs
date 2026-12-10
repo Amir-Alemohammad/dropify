@@ -5,7 +5,7 @@ use crate::types::CoreEvent;
 
 /// Keeps MPRIS clients in step with the player. A `CoreEventHub` observer: it exports the
 /// player when its thread starts and then signals each change, with no WebView needed.
-pub struct MprisSyncSink {
+pub struct MprisObserver {
     player: Arc<dyn MprisPlayer>,
     tracks: Arc<dyn TrackLookup>,
     app: Arc<dyn MprisApp>,
@@ -13,7 +13,7 @@ pub struct MprisSyncSink {
     publisher: Mutex<Option<MprisPublisher>>,
 }
 
-impl MprisSyncSink {
+impl MprisObserver {
     pub fn new(
         player: Arc<dyn MprisPlayer>,
         tracks: Arc<dyn TrackLookup>,
@@ -28,7 +28,7 @@ impl MprisSyncSink {
     }
 }
 
-impl CoreObserver for MprisSyncSink {
+impl CoreObserver for MprisObserver {
     /// False when the player cannot be exported, so the hub stops sending it events.
     fn start(&self) -> bool {
         let initial = self.player.state().ok();
