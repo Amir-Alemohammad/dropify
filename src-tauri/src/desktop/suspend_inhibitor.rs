@@ -1,8 +1,12 @@
+use std::sync::mpsc;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::thread;
+use std::time::Duration;
 
 use tracing::warn;
 
 use super::SuspendBackend;
+use crate::constants::suspend::SHUT_DOWN_WAIT_MS;
 use crate::settings::SettingsStore;
 use crate::types::InhibitState;
 
@@ -36,8 +40,21 @@ impl SuspendInhibitor {
         self.reconcile(&mut self.lock());
     }
 
-    /// Releases for good: the app is quitting.
-    pub fn shut_down(&self) {
+    /// Releases for good: the app is quitting. The release runs on its own thread and quit
+    /// waits for it at most `SHUT_DOWN_WAIT_MS`, because the lock may be held by a D-Bus call
+    /// that does not answer. If it is still running then, it ends with the process, and the
+    /// session manager drops the inhibition when the connection closes.
+    pub fn shut_down(self: &Arc<Self>) {
+        let (done, finished) = mpsc::channel();
+        let inhibitor = Arc::clone(self);
+        thread::spawn(move || {
+            inhibitor.close();
+            let _ = done.send(());
+        });
+        let _ = finished.recv_timeout(Duration::from_millis(SHUT_DOWN_WAIT_MS));
+    }
+
+    fn close(&self) {
         let mut state = self.lock();
         state.closed = true;
         self.reconcile(&mut state);

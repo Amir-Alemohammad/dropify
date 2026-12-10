@@ -5,7 +5,7 @@ import { UiPrefsCodec } from "./UiPrefsCodec";
 
 /**
  * Restores the last view, the sort per view and the scroll per view at start, then saves them
- * as they change: at most one write per `UI_PREFS_SAVE_INTERVAL_MS`, and at once on `pagehide`.
+ * as they change: at most one write per `UI_PREFS_SAVE_INTERVAL_MS`, and at once on `pagehide` or when the page becomes hidden.
  */
 export class UiPrefsService {
   private timer: number | null = null;
@@ -36,15 +36,22 @@ export class UiPrefsService {
 
   private follow(): () => void {
     const flush = () => this.flush();
+    const flushWhenHidden = () => {
+      if (document.visibilityState === "hidden") {
+        this.flush();
+      }
+    };
     const unsubscribe = useUiStore.subscribe((state, previous) => {
       if (this.changed(state, previous)) {
         this.schedule();
       }
     });
     this.page.addEventListener("pagehide", flush);
+    this.page.addEventListener("visibilitychange", flushWhenHidden);
     return () => {
       unsubscribe();
       this.page.removeEventListener("pagehide", flush);
+      this.page.removeEventListener("visibilitychange", flushWhenHidden);
       this.flush();
     };
   }

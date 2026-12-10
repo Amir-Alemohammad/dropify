@@ -1,4 +1,5 @@
-use std::path::PathBuf;
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use tauri::{App, AppHandle, Builder, Manager, RunEvent, Window, WindowEvent, Wry};
@@ -14,8 +15,8 @@ use crate::constants::window_title::MAIN_WINDOW_LABEL;
 use crate::db::Database;
 use crate::desktop::{
     CoreEventHub, DbusSuspendBackend, DesktopNotifier, FreedesktopNotifications, MprisObserver,
-    NotificationSender, NowPlayingObserver, SuspendInhibitor, SuspendObserver, TitleObserver,
-    TrayCommands, TrayMenu, TrayPlayback, WindowLifecycle,
+    NotificationSender, NowPlayingObserver, OpenFileLauncher, PendingNotice, SuspendInhibitor,
+    SuspendObserver, TitleObserver, TrayCommands, TrayMenu, TrayPlayback, WindowLifecycle,
 };
 use crate::errors::AppError;
 use crate::events::{EventEmitter, EventSink};
@@ -41,6 +42,7 @@ impl AppBuilder {
                 let hub = Arc::new(CoreEventHub::new(Arc::new(app.handle().clone())));
                 let lifecycle = Arc::new(WindowLifecycle::new(app.handle().clone(), hub.clone()));
                 app.manage(lifecycle.clone());
+                app.manage(Arc::new(PendingNotice::default()));
                 let notifications: Arc<dyn NotificationSender> =
                     Arc::new(FreedesktopNotifications::start());
                 let state =
@@ -60,9 +62,13 @@ impl AppBuilder {
                 Ok(())
             })
             // First among the plugins, as the plugin requires: a second launch shows this
-            // instance's window instead of starting another player.
-            .plugin(tauri_plugin_single_instance::init(|handle, _args, _cwd| {
-                Self::show_main_window(handle);
+            // instance's window instead of starting another player, or plays the files it was given.
+            .plugin(tauri_plugin_single_instance::init(|handle, args, cwd| {
+                let args: Vec<OsString> = args.into_iter().map(OsString::from).collect();
+                let opened = OpenFileLauncher::new(handle.clone()).open(&args, Path::new(&cwd));
+                if !opened {
+                    Self::show_main_window(handle);
+                }
             }))
             .plugin(tauri_plugin_dialog::init())
             .on_window_event(Self::on_window_event)
@@ -70,6 +76,7 @@ impl AppBuilder {
                 commands::app::app_version,
                 commands::app::app_paths,
                 commands::app::quit_app,
+                commands::app::take_pending_notice,
                 commands::settings::get_settings,
                 commands::settings::update_settings,
                 commands::settings::update_settings_patch,
@@ -242,10 +249,18 @@ impl AppBuilder {
                 if let Ok(service) = library.service() {
                     service.start();
                 }
+                Self::open_startup_files(&handle);
             });
         if let Err(error) = spawned {
             tracing::error!("cannot start the library thread: {error}");
         }
+    }
+
+    /// Plays the file the first launch was asked to open, once the stored library is sent.
+    fn open_startup_files(handle: &AppHandle<Wry>) {
+        let args: Vec<OsString> = std::env::args_os().collect();
+        let cwd = std::env::current_dir().unwrap_or_default();
+        OpenFileLauncher::new(handle.clone()).open(&args, &cwd);
     }
 
     /// Starts watching the stored folder, without waiting for the start-up scan.

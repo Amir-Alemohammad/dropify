@@ -167,6 +167,7 @@ All commands use `#[tauri::command(rename_all = "snake_case")]`. UI services pas
 | `add_to_playlist` | `playlist_id`, `ids`, `allow_duplicates` | `AddResult { added, skipped_duplicates }` | 007 |
 | `remove_from_playlist` `move_in_playlist` `move_playlist` | `playlist_id`, `index` / `playlist_id`, `from`, `to` / `from`, `to` (indexes count present tracks; `move_playlist` counts sidebar positions) | `Playlist` | 007 |
 | `quit_app` | — | `()` | 009 |
+| `take_pending_notice` | — | `Option<String>` | 010 |
 
 ## Events (core to UI)
 

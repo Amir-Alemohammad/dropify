@@ -14,3 +14,5 @@ pub const SHOW_ITEMS_METHOD: &str = "org.freedesktop.FileManager1.ShowItems";
 pub const EMPTY_STARTUP_ID: &str = "";
 /// Scheme and empty host of a local file URI.
 pub const FILE_URI_PREFIX: &str = "file://";
+/// Host some file managers put in a local file URI (`file://localhost/...`).
+pub const LOCALHOST_URI_HOST: &str = "localhost";
