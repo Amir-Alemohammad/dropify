@@ -359,6 +359,43 @@ fn the_polling_fallback_reports_its_reason_and_lists_new_files_once() {
 }
 
 #[test]
+fn an_unwatchable_folder_that_exists_is_polled_with_its_reason_and_watched_when_it_recovers() {
+    use std::os::unix::fs::PermissionsExt;
+    let h = Harness::new();
+    // A folder the process cannot read: the OS watch fails with something other than the limit.
+    fs::set_permissions(h.music(), fs::Permissions::from_mode(0o000)).unwrap();
+    let watcher = FolderWatcher::start(h.music(), h.deps.clone());
+    let status = h.library.folder_status().unwrap();
+    fs::set_permissions(h.music(), fs::Permissions::from_mode(0o755)).unwrap();
+    assert!(!status.watching);
+    let reason = status.watch_error.expect("a reason");
+    assert!(reason.starts_with("Could not watch"), "{reason}");
+    assert!(!reason.contains("missing"), "{reason}");
+    wait_for("the native watch to be retried", || h.health.is_watching());
+    assert_eq!(h.health.error(), None);
+    watcher.stop();
+}
+
+#[test]
+fn an_error_the_watch_reports_later_switches_to_polling_with_its_reason() {
+    let h = Harness::new();
+    let watcher = h.start();
+    watcher.report_watch_error(notify::Error::generic("backend failed"));
+    wait_for("not watching", || !h.health.is_watching());
+    let reason = h.health.error().expect("a reason");
+    assert!(reason.contains("backend failed"), "{reason}");
+    h.events.wait_until(FOLDER_STATUS, |payloads| {
+        payloads.last().is_some_and(|p| p["watching"] == false)
+    });
+    h.drop_in("tone-cbr.mp3", "while-polling.mp3");
+    wait_for("the track, found by polling or the retried watch", || {
+        h.tracks().len() == 1
+    });
+    wait_for("the native watch to be retried", || h.health.is_watching());
+    watcher.stop();
+}
+
+#[test]
 fn stopping_clears_the_health_and_the_pending_set() {
     let h = Harness::new();
     let watcher = h.start();

@@ -23,6 +23,8 @@ pub struct WatchLoop {
     events_in: Sender<WatchMessage>,
     messages: Receiver<WatchMessage>,
     rescan_needed: bool,
+    /// False while polling is pinned (tests): the OS watch is not tried again.
+    retry_native: bool,
 }
 
 impl WatchLoop {
@@ -46,6 +48,7 @@ impl WatchLoop {
             events_in,
             messages,
             rescan_needed: false,
+            retry_native: true,
         }
     }
 
@@ -54,8 +57,15 @@ impl WatchLoop {
     /// the start-up scan can follow at once.
     pub fn prepare(&mut self, mode: WatchStartMode) {
         match mode {
-            WatchStartMode::Native => self.try_native(false),
-            WatchStartMode::Polling => self.enter_polling(&WatchFailure::InotifyLimit),
+            WatchStartMode::Native => {
+                if let Err(failure) = self.start_native() {
+                    self.fall_back(&failure);
+                }
+            }
+            WatchStartMode::Polling => {
+                self.retry_native = false;
+                self.enter_polling(&WatchFailure::InotifyLimit);
+            }
         }
     }
 
@@ -96,9 +106,20 @@ impl WatchLoop {
                 .iter()
                 .flat_map(|event| WatchEventMapper::map(event))
                 .for_each(|change| self.apply(change)),
-            Err(errors) => errors
-                .iter()
-                .for_each(|error| warn!(%error, "file watch error")),
+            Err(errors) => self.watch_errors(errors),
+        }
+    }
+
+    /// An error the OS watch reports after it started: poll instead, and say why (R100).
+    fn watch_errors(&mut self, errors: Vec<notify::Error>) {
+        errors
+            .iter()
+            .for_each(|error| warn!(%error, "file watch error"));
+        let Some(first) = errors.into_iter().next() else {
+            return;
+        };
+        if matches!(self.source, WatchSource::Native(_)) && self.folder.is_dir() {
+            self.enter_polling(&WatchFailure::from(first));
         }
     }
 
@@ -119,57 +140,109 @@ impl WatchLoop {
     }
 
     fn maintain_source(&mut self) {
-        if matches!(self.source, WatchSource::Missing { .. }) {
-            self.retry_if_due();
-        } else if !self.folder.is_dir() {
-            self.enter_missing();
-        } else if matches!(self.source, WatchSource::Polling(_)) {
-            self.poll_folder();
+        if !self.folder.is_dir() {
+            if !matches!(self.source, WatchSource::Missing { .. }) || self.reason_is_stale() {
+                self.enter_missing();
+            }
+            return;
+        }
+        match self.source {
+            WatchSource::Missing { retry_at } => self.retry_missing(retry_at),
+            WatchSource::Polling { .. } => {
+                self.poll_folder();
+                self.retry_native_from_polling();
+            }
+            WatchSource::Native(_) => {}
         }
     }
 
-    fn retry_if_due(&mut self) {
-        let WatchSource::Missing { retry_at } = self.source else {
+    /// A waiting source whose folder is gone again must say "missing", not an older reason.
+    fn reason_is_stale(&self) -> bool {
+        self.deps.health.error().as_deref() != Some(&WatchFailure::FolderMissing.message())
+    }
+
+    fn retry_missing(&mut self, retry_at: Instant) {
+        if Instant::now() < retry_at {
+            return;
+        }
+        match self.start_native() {
+            Ok(()) => self.rescan_needed = true,
+            Err(failure) => self.fall_back(&failure),
+        }
+    }
+
+    fn retry_native_from_polling(&mut self) {
+        let WatchSource::Polling {
+            retry_at: Some(retry_at),
+            ..
+        } = self.source
+        else {
             return;
         };
-        if Instant::now() >= retry_at && self.folder.is_dir() {
-            self.try_native(true);
+        if Instant::now() < retry_at {
+            return;
+        }
+        match self.start_native() {
+            Ok(()) => self.rescan_needed = true,
+            Err(failure) => self.keep_polling(&failure),
         }
     }
 
-    /// Starts the OS watch; on failure falls back to polling or waits for the folder.
-    fn try_native(&mut self, rescan_after: bool) {
-        let started = NativeWatch::start(
+    /// Starts the OS watch and seeds the settler (R97).
+    fn start_native(&mut self) -> Result<(), WatchFailure> {
+        let watch = NativeWatch::start(
             &self.folder,
             self.deps.timing.debounce,
             self.events_in.clone(),
-        );
-        match started {
-            Ok(watch) => {
-                self.source = WatchSource::Native(watch);
-                self.seed_recent_downloads();
-                self.rescan_needed |= rescan_after;
-                self.report(self.deps.health.set_watching());
-            }
-            Err(WatchFailure::InotifyLimit) => self.enter_polling(&WatchFailure::InotifyLimit),
-            Err(failure) => self.enter_missing_with(&failure),
+        )?;
+        self.source = WatchSource::Native(watch);
+        self.seed_recent_downloads();
+        self.report(self.deps.health.set_watching());
+        Ok(())
+    }
+
+    /// The OS watch could not start: poll while the folder exists (R100), else wait for it.
+    fn fall_back(&mut self, failure: &WatchFailure) {
+        if self.folder.is_dir() {
+            self.enter_polling(failure);
+        } else {
+            self.enter_missing();
         }
     }
 
     fn enter_polling(&mut self, failure: &WatchFailure) {
-        match FolderPoller::start(
+        let started = FolderPoller::start(
             &self.folder,
             self.deps.limits,
             self.deps.timing.poll_interval,
-        ) {
+        );
+        match started {
             Ok(poller) => {
-                self.source = WatchSource::Polling(poller);
+                self.source = WatchSource::Polling {
+                    poller,
+                    retry_at: self.next_native_retry(),
+                };
                 self.seed_recent_downloads();
                 self.rescan_needed = true;
                 self.report(self.deps.health.set_failed(&failure.message()));
             }
-            Err(_) => self.enter_missing(),
+            Err(_) if !self.folder.is_dir() => self.enter_missing(),
+            Err(_) => self.wait_with(failure),
         }
+    }
+
+    /// Still polling after a failed retry of the OS watch; the reason is refreshed.
+    fn keep_polling(&mut self, failure: &WatchFailure) {
+        let next = self.next_native_retry();
+        if let WatchSource::Polling { retry_at, .. } = &mut self.source {
+            *retry_at = next;
+        }
+        self.report(self.deps.health.set_failed(&failure.message()));
+    }
+
+    fn next_native_retry(&self) -> Option<Instant> {
+        self.retry_native
+            .then(|| Instant::now() + self.deps.timing.poll_interval)
     }
 
     /// Makes recently modified files pending before any scan walks them (R97): a download
@@ -184,10 +257,11 @@ impl WatchLoop {
     }
 
     fn enter_missing(&mut self) {
-        self.enter_missing_with(&WatchFailure::FolderMissing);
+        self.wait_with(&WatchFailure::FolderMissing);
     }
 
-    fn enter_missing_with(&mut self, failure: &WatchFailure) {
+    /// Nothing can be followed right now; the OS watch is tried again after `poll_interval`.
+    fn wait_with(&mut self, failure: &WatchFailure) {
         self.source = WatchSource::Missing {
             retry_at: Instant::now() + self.deps.timing.poll_interval,
         };
@@ -195,7 +269,7 @@ impl WatchLoop {
     }
 
     fn poll_folder(&mut self) {
-        let WatchSource::Polling(poller) = &mut self.source else {
+        let WatchSource::Polling { poller, .. } = &mut self.source else {
             return;
         };
         match poller.poll_if_due(&self.folder, self.deps.limits) {
@@ -206,8 +280,14 @@ impl WatchLoop {
                 }
             }
             Ok(None) => {}
-            Err(_) => self.enter_missing(),
+            Err(error) => self.report_poll_error(error),
         }
+    }
+
+    /// The folder was checked just before, so the real reason is kept.
+    fn report_poll_error(&self, error: crate::errors::AppError) {
+        let failure = WatchFailure::Other(error.to_string());
+        self.report(self.deps.health.set_failed(&failure.message()));
     }
 
     fn settle_downloads(&mut self) {

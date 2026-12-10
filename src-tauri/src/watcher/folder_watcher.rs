@@ -37,6 +37,11 @@ impl FolderWatcher {
         }
     }
 
+    /// Delivers an error as if the OS watch had reported it later (tests drive the handler).
+    pub fn report_watch_error(&self, error: notify::Error) {
+        let _ = self.control.send(WatchMessage::Events(Err(vec![error])));
+    }
+
     /// Tells the thread to stop and returns at once (app exit, R99): the thread ends by itself
     /// when its current scan, if any, is done.
     pub fn detach(self) {}
