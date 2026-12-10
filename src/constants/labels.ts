@@ -293,6 +293,11 @@ export const SETTINGS_LABELS = {
   appName: (version: string) => `Dropify ${version}`,
   locations: { config: "Settings folder", data: "Library folder", cache: "Cache folder" },
   licensesHeading: "Open-source licenses",
-  licensesNote: "The list of licenses arrives with the packaged release.",
+  licenseSummary: "Dropify is MIT licensed.",
+  fontsLicense:
+    "Fonts: Bricolage Grotesque, Vazirmatn and JetBrains Mono, SIL Open Font License 1.1.",
+  librariesNote: (count: number) =>
+    `Uses ${count} open-source Rust and JavaScript libraries; see THIRD_PARTY_NOTICES.md.`,
+  licensesFolder: "Installed copy of the licenses: /usr/share/doc/dropify/",
   saveFailed: (reason: string) => `Could not save the setting: ${reason}`,
 } as const;

@@ -16,6 +16,7 @@
     "lint:rust": "pnpm types:check && cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings && cargo fmt --manifest-path src-tauri/Cargo.toml --check",
     "types": "cargo test --manifest-path src-tauri/Cargo.toml --lib export_bindings -- --test-threads=1",
     "types:check": "pnpm types && git add -N src/types/generated && git diff --exit-code -- src/types/generated",
+    "notices": "node scripts/third-party-notices.mjs",
     "check:bundle": "node scripts/check-bundle-config.mjs",
     "version:set": "node scripts/set-version.mjs",
     "version:check": "node scripts/set-version.mjs --check",

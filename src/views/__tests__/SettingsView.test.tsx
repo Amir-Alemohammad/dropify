@@ -13,6 +13,7 @@ vi.mock("../../services/LibraryService", () => ({
 vi.mock("../../services/TauriBridge", () => ({ TauriBridge: { listen: vi.fn() } }));
 
 import { SETTINGS_LABELS } from "../../constants/labels";
+import { THIRD_PARTY_LIBRARY_COUNT } from "../../constants/thirdParty";
 import { AppService } from "../../services/AppService";
 import { LibraryService } from "../../services/LibraryService";
 import { SettingsService } from "../../services/SettingsService";
@@ -136,6 +137,9 @@ describe("SettingsView", () => {
     expect(await screen.findByText("/home/u/.config/dropify")).toBeTruthy();
     expect(screen.getByText("/home/u/.local/share/dropify")).toBeTruthy();
     expect(screen.getByText("/home/u/.cache/dropify")).toBeTruthy();
-    expect(screen.getByText(SETTINGS_LABELS.licensesNote)).toBeTruthy();
+    expect(screen.getByText(SETTINGS_LABELS.licenseSummary)).toBeTruthy();
+    expect(screen.getByText(SETTINGS_LABELS.fontsLicense)).toBeTruthy();
+    expect(screen.getByText(SETTINGS_LABELS.librariesNote(THIRD_PARTY_LIBRARY_COUNT))).toBeTruthy();
+    expect(screen.getByText(SETTINGS_LABELS.licensesFolder)).toBeTruthy();
   });
 });
