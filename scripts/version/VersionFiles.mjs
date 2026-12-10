@@ -79,7 +79,7 @@ export class VersionFiles {
   }
 
   #setJson(text, version) {
-    return text.replace(/^(  "version":\s*")[^"]*(")/m, `$1${version}$2`);
+    return text.replace(/^( {2}"version":\s*")[^"]*(")/m, `$1${version}$2`);
   }
 
   #packageSection(text) {
