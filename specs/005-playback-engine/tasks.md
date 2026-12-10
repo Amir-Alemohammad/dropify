@@ -28,7 +28,7 @@ Fixtures, `src-tauri/tests/fixtures/audio/`: 13 files, 11 OK, 2 expected failure
 |---|---|---|---|---|---|
 | cover.m4a | 3023 ms | 3041 ms | 44100 | 1 | OK |
 | junk-title.mp3 | 3000 ms | 3000 ms | 44100 | 1 | OK |
-| named/Example.mp3 | 3000 ms | 3000 ms | 44100 | 1 | OK |
+| named/1779036482_Kavian - Lantern.mp3 | 3000 ms | 3000 ms | 44100 | 1 | OK |
 | tagged.mp3 | 3000 ms | 3000 ms | 44100 | 1 | OK |
 | tone-cbr.mp3 | 3000 ms | 3000 ms | 44100 | 1 | OK |
 | tone-opus.ogg | - | - | - | - | unsupported_codec (expected) |
@@ -44,18 +44,18 @@ The `.m4a` files in `~/Downloads/Telegram Desktop` (read only): 13 found, not 10
 
 | File | Duration | Result |
 |---|---|---|
-| Example | 155480 ms | OK |
-| Example_Example_Official_Video | 465327 ms | OK |
-| Example - Pole Rap (Official Music Video) | 169900 ms | OK |
-| Bokon Belaad (Pouriya Adroit x Example) | 224002 ms | OK |
-| Delam Mikhad | 428106 ms | OK |
-| Example | 161309 ms | OK |
-| Example | 145426 ms | OK |
-| Mustang | 181487 ms | OK |
-| Example_x_Example_x_Example_Shield (Official Visualizer) | 433957 ms | OK |
-| Example_Example (OFFICIAL TRACK) | 207029 ms | OK |
-| Example_Example_feat_Canis (OFFICIAL TRACK) | 338059 ms | OK |
-| Shabe Tire | 372262 ms | OK |
-| Example - Example I Official Audio | 160055 ms | OK |
+| 01. Old Harbor, Kavian - SIREN11 (feat. Kavian) | 155480 ms | OK |
+| Sara_Vahdat_Shabgard_Official_Video | 465327 ms | OK |
+| Old Harbor - Dock Rap (Official Music Video) | 169900 ms | OK |
+| Bokon Boland (Nima Kamran x Melodist) | 224002 ms | OK |
+| Delam Gerefte | 428106 ms | OK |
+| BOULEVARD | 161309 ms | OK |
+| Mosafer | 145426 ms | OK |
+| Falcon | 181487 ms | OK |
+| RAD_NAMDAR_x_STONE_K4_x_YAS_ARMAN_Shield (Official Visualizer) | 433957 ms | OK |
+| Rad_Namdar_Gole_Sorkh (OFFICIAL TRACK) | 207029 ms | OK |
+| Rad_Namdar_Sepideh_feat_Rowan (OFFICIAL TRACK) | 338059 ms | OK |
+| Shabe Roshan | 372262 ms | OK |
+| Darya - Parvaz I Official Audio | 160055 ms | OK |
 
 Deferred to spec 008 by R68: AC-005-1 to AC-005-5 via the UI, AC-005-9, AC-005-10, AC-005-11, AC-002-7, and the audible check.

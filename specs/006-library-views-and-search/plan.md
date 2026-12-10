@@ -82,7 +82,7 @@ The Rust `TextNormalizer` and its test file `src-tauri/tests/text_normalizer.rs`
 - Consumes: `Track` (generated type), events `library:changed`, `playlists:changed`; command `list_tracks`.
 - Produces: `ViewFilter.apply(tracks, view: ViewSpec): Track[]` for All, Recent (first seen within 30 days, FR-006-13), Liked, NeedsTags, Artist, Playlist; `TrackSorter.sort(tracks, key)`; `ArtistGrouper.group(tracks): ArtistEntry[]` merging names equal after normalization, sorted by count then name, plus `unknownCount` (FR-006-11, FR-006-12).
 
-- [ ] **Step 1:** Tests for each class: counts per view on a fixture list of 20 tracks (AC-006-1 logic); each sort key orders as named, unknown artists last (AC-006-4 logic); "Example" and "Example" group as one.
+- [ ] **Step 1:** Tests for each class: counts per view on a fixture list of 20 tracks (AC-006-1 logic); each sort key orders as named, unknown artists last (AC-006-4 logic); "Sara Vahdat" and "sara  vahdat" group as one.
 - [ ] **Step 2:** Run each test file, one command per file: FAIL.
 - [ ] **Step 3:** Implement.
 - [ ] **Step 4:** Run each again: PASS.
@@ -96,7 +96,7 @@ The Rust `TextNormalizer` and its test file `src-tauri/tests/text_normalizer.rs`
 **Interfaces:**
 - Produces: `TrackSearch` built once per library change with a pre-normalized haystack per track (title, artist, album, file name, FR-006-9); `TrackSearch.filter(tracks, query): Track[]`.
 
-- [ ] **Step 1:** Tests: `Example` matches by artist and by raw file name (AC-006-2 logic); Arabic `ي` query finds Persian `ی` title; ZWNJ title found with a plain space (AC-006-3 logic). Perf test: 2,000 generated tracks, 20 queries typed letter by letter, each filter under 50 ms (AC-006-7, run on its own).
+- [ ] **Step 1:** Tests: `namdar` matches by artist and by raw file name (AC-006-2 logic); Arabic `ي` query finds Persian `ی` title; ZWNJ title found with a plain space (AC-006-3 logic). Perf test: 2,000 generated tracks, 20 queries typed letter by letter, each filter under 50 ms (AC-006-7, run on its own).
 - [ ] **Step 2:** Run `pnpm vitest run src/services/library/__tests__/TrackSearch.test.ts --no-file-parallelism`, then the perf file the same way: FAIL.
 - [ ] **Step 3:** Implement.
 - [ ] **Step 4:** Run both, one after the other: PASS.

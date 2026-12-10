@@ -43,11 +43,15 @@
     "category": "Music",
     "shortDescription": "Music player for songs downloaded from Telegram",
     "longDescription": "Dropify plays the music you download with Telegram Desktop, with a library, playlists and desktop integration.",
-    "copyright": "Copyright (c) 2026 Dropify",
+    "copyright": "Copyright (c) 2026 Amir Alemohammad",
     "linux": {
       "deb": {
         "depends": ["libwebkit2gtk-4.1-0", "libayatana-appindicator3-1", "libasound2t64"],
-        "desktopTemplate": "bundle/dropify.desktop"
+        "desktopTemplate": "bundle/dropify.desktop",
+        "files": {
+          "/usr/share/doc/dropify/THIRD_PARTY_NOTICES.md": "../THIRD_PARTY_NOTICES.md",
+          "/usr/share/doc/dropify/LICENSE": "../LICENSE"
+        }
       }
     }
   }

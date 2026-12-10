@@ -309,80 +309,80 @@ input[type="range"]::-moz-range-thumb { width: 12px; height: 12px; border-radius
 <div id="layer"></div>
 
 <script>
-/* ---------- Data: real file names from ~/Downloads/Telegram Desktop (date, bytes, name) ---------- */
+/* ---------- Data: example Telegram-style file names (date, bytes, name) ---------- */
 const RAW_FILES = [
-["2026-12-02",6339597,"Example.mp3"],
-["2026-12-02",4658569,"Example"],
-["2026-11-30",8733554,"Example"],
-["2026-11-30",8631943,"Example"],
-["2026-11-27",9717402,"Example"],
-["2026-11-27",9136652,"Example"],
-["2026-11-27",9005790,"Example.m4a"],
-["2026-11-27",8734528,"Example"],
-["2026-11-27",8456320,"Example.mp3"],
-["2026-11-27",7959126,"Example"],
-["2026-11-27",7958981,"Example"],
-["2026-11-27",7953684,"Example"],
-["2026-11-27",7278293,"Example"],
-["2026-11-27",7140397,"Example.mp3"],
-["2026-11-27",7018593,"Example"],
-["2026-11-27",6942919,"Example"],
-["2026-11-27",6849407,"Example"],
-["2026-11-27",6053608,"Example"],
-["2026-11-27",5931226,"Example.mp3"],
-["2026-11-27",5609986,"Example"],
-["2026-11-27",5583817,"Example"],
-["2026-11-27",5319201,"Example.mp3"],
-["2026-11-27",5209305,"Example"],
-["2026-11-27",4545428,"Example.mp3"],
-["2026-11-27",4391661,"Example.mp3"],
-["2026-11-27",4354022,"Example.mp3"],
-["2026-11-27",3993129,"Example"],
-["2026-11-27",3934196,"Example.mp3"],
-["2026-11-27",3907870,"Example.mp3"],
-["2026-11-27",3737617,"Example.mp3"],
-["2026-11-27",3662810,"Example"],
-["2026-11-27",3490483,"Example"],
-["2026-11-27",3388824,"Example.mp3"],
-["2026-11-27",3225278,"Example"],
-["2026-11-27",3208732,"Example.mp3"],
-["2026-11-27",3053394,"Example.mp3"],
-["2026-11-27",2996112,"Example.mp3"],
-["2026-11-27",2558561,"Example"],
-["2026-11-27",24831105,"Example"],
-["2026-11-27",2445698,"Example.mp3"],
-["2026-11-27",24156915,"Example.mp3"],
-["2026-11-27",2169893,"Example.mp3"],
-["2026-11-27",19560168,"Example.mp3"],
-["2026-11-27",16546464,"Example.mp3"],
-["2026-11-27",15931044,"Example"],
-["2026-11-27",12826850,"Example"],
-["2026-11-27",1246612,"Example"],
-["2026-11-27",11879860,"Example"],
-["2026-11-27",11505634,"Example.mp3"],
-["2026-11-27",11062547,"Example"],
-["2026-11-27",10936765,"Example"],
-["2026-11-27",10837882,"Man 4.mp3"],
-["2026-11-27",10364326,"Example"],
-["2026-11-27",10061898,"Example"],
-["2026-11-24",8525051,"Example"],
-["2026-11-24",7343610,"Example"],
-["2026-11-24",7306712,"Example"],
-["2026-11-24",6802968,"Example"],
-["2026-11-24",4838780,"Example.m4a"],
-["2026-11-24",4780162,"Example.mp3"],
-["2026-11-24",4035176,"Example"],
-["2026-11-24",4003465,"Example"],
-["2026-11-24",3537756,"Example"],
-["2026-11-24",2977410,"Example.m4a"],
-["2026-11-24",2612648,"Example.mp3"],
-["2026-11-23",5613185,"Example"],
-["2026-11-23",3500653,"Example"],
-["2026-11-23",2997624,"Example"],
+["2026-12-02",6339597,"Arvin x Soheil x Nima Kamran - Bede Gaz.mp3"],
+["2026-12-02",4658569,"3095571846.mp3"],
+["2026-11-30",8733554,"@NewTracks - Rooya - Quiet Storm.mp3"],
+["2026-11-30",8631943,"Ghesseye Aval.mp3"],
+["2026-11-27",9717402,"Rad_Namdar_-_Mah [Qw8rT5nBc2e].mp3"],
+["2026-11-27",9136652,"Farhad Rastin Hamsafar.mp3"],
+["2026-11-27",9005790,"01. Old Harbor, Kavian - SIREN11 (feat. Kavian).m4a"],
+["2026-11-27",8734528,"044K Rahe Abri.mp3"],
+["2026-11-27",8456320,"Mehrab Zand Ft Namdar Ali Setare.mp3"],
+["2026-11-27",7959126,"NimaKavian_x_Kavian [h7_dWQZLmTs].mp3"],
+["2026-11-27",7958981,"Rad_Namdar_ft._ [Hv2pRz6QyUo].mp3"],
+["2026-11-27",7953684,"1758302914.mp3"],
+["2026-11-27",7278293,"1761947205.mp3"],
+["2026-11-27",7140397,"Avaye Shab 2.mp3"],
+["2026-11-27",7018593,"Parvanehaye Sabz.mp3"],
+["2026-11-27",6942919,"Sayeh.mp3"],
+["2026-11-27",6849407,"@NewTracks - Mahe Shab - Kaveh.mp3"],
+["2026-11-27",6053608,"Bandar.mp3"],
+["2026-11-27",5931226,"Dashte Laleha.mp3"],
+["2026-11-27",5609986,"1482630571.mp3"],
+["2026-11-27",5583817,"2107358264.mp3"],
+["2026-11-27",5319201,"Pedalzani Dar Baran (320).mp3"],
+["2026-11-27",5209305,"2284916037.mp3"],
+["2026-11-27",4545428,"1779204815_Rad Namdar - Lanterns.mp3"],
+["2026-11-27",4391661,"Sara Vahdat Joft Panj.mp3"],
+["2026-11-27",4354022,"1671830492_Darya - Darya - Sepideh (feat. Nima Roo).mp3"],
+["2026-11-27",3993129,"Tanhayi.mp3"],
+["2026-11-27",3934196,"1718405936_Kaveh - Nagozir.mp3"],
+["2026-11-27",3907870,"1613945027_Sedaye Records - 3Ja (Ft. Bi Nam).mp3"],
+["2026-11-27",3737617,"Fasle Sard (feat. Rad Namdar).mp3"],
+["2026-11-27",3662810,"208733159.mp3"],
+["2026-11-27",3490483,"Roobah.mp3"],
+["2026-11-27",3388824,"Be Roozha Etebar Ni.mp3"],
+["2026-11-27",3225278,"SHAHRZAD.mp3"],
+["2026-11-27",3208732,"1675120386_Nima Roo - Nima Rooyi - 34.mp3"],
+["2026-11-27",3053394,"Nimeye Shabam.mp3"],
+["2026-11-27",2996112,"KOOCHEYE BAGH HA.mp3"],
+["2026-11-27",2558561,"Shabe Barooni-1473829015.mp3"],
+["2026-11-27",24831105,"319470258.mp3"],
+["2026-11-27",2445698,"1779036482_Kavian - Lantern.mp3"],
+["2026-11-27",24156915,"Sara Vahdat - Nightfall.mp3"],
+["2026-11-27",2169893,"1778351960_Armanx - Hale Rooyaa.mp3"],
+["2026-11-27",19560168,"Sara Vahdat - Panjshanbeh.mp3"],
+["2026-11-27",16546464,"Khabe Khosh - Tara, Melodi.mp3"],
+["2026-11-27",15931044,"Shahin.mp3"],
+["2026-11-27",12826850,"Sara Vahdat Koo Mahtab.mp3"],
+["2026-11-27",1246612,"hazy_in_shadow.mp3"],
+["2026-11-27",11879860,"Golestan.mp3"],
+["2026-11-27",11505634,"Mr. Sedaf.mp3"],
+["2026-11-27",11062547,"2217409583.mp3"],
+["2026-11-27",10936765,"Sahar_-_CD_Ft._Re [K-PQXLN82mB].mp3"],
+["2026-11-27",10837882,"Ghazal 4.mp3"],
+["2026-11-27",10364326,"Melodist_ft [t9Y2NvKsXwd].mp3"],
+["2026-11-27",10061898,"LiL_Q_Santos_Oldharbor_x_Hoodan9_x_Kamran_x_Reza_Parsa_x_Kavian.mp3"],
+["2026-11-24",8525051,"Sara_Vahdat_Shabgard_Official_Video_سارا_وحدت_شبگرد_ویدیو_zq5mrbn7LpE.m4a"],
+["2026-11-24",7343610,"RAD_NAMDAR_x_STONE_K4_x_YAS_ARMAN_Shield_سپر_｜_Official_Visualizer.m4a"],
+["2026-11-24",7306712,"5mehr - Kavian.mp3"],
+["2026-11-24",6802968,"20481_1760224581337.mp3"],
+["2026-11-24",4838780,"Bokon Boland (Nima Kamran x Melodist) [2084417390].m4a"],
+["2026-11-24",4780162,"Bee Shahrtar Az Baran.mp3"],
+["2026-11-24",4035176,"Falcon [2298104756].m4a"],
+["2026-11-24",4003465,"Rad_Namdar_Gole_Sorkh_｜_OFFICIAL_TRACK_راد_نامدار_گل_سرخ_kP4zWq8Ye.m4a"],
+["2026-11-24",3537756,"Mosafer [2455803619].m4a"],
+["2026-11-24",2977410,"Darya - Parvaz I Official Audio [mXk3J9aL-d7].m4a"],
+["2026-11-24",2612648,"Hinata - 044K -.mp3"],
+["2026-11-23",5613185,"Rad_Namdar_Sepideh_feat_Rowan_｜_OFFICIAL_TRACK_راد_نامدار_و_روان.m4a"],
+["2026-11-23",3500653,"BOULEVARD [2399264015].m4a"],
+["2026-11-23",2997624,"Pardeh.mp3"],
 ];
 const TODAY = "2026-12-02";
 const LAST_SCAN = "2026-11-30";
-const KNOWN_ARTISTS = ["Example", "Example", "Example", "Example", "Example", "Example", "Example", "Example", "Example", "Example"];
+const KNOWN_ARTISTS = ["Sara Vahdat", "Rad Namdar", "Farhad Rastin", "044K", "Mehrab Zand", "Kavian", "Kaveh", "Darya", "Melodist", "Sahar"];
 
 /* ---------- Title cleanup: what the real app does with messy Telegram names ---------- */
 class FileNameParser {
@@ -399,12 +399,12 @@ class FileNameParser {
       .replace(/[｜|].*$/, "")                       // "｜ OFFICIAL TRACK ..." and the Persian tail
       .replace(/_Official_Video.*$/i, "")
       .replace(/\s*\[[^\]]*\]\s*/g, " ")              // [youtubeId] / [telegramId]
-      .replace(/^\d{6,}_/, "")                          // 1788477521_Artist - Title
+      .replace(/^\d{6,}_/, "")                          // 1779036482_Artist - Title
       .replace(/^\d{1,2}\.\s*/, "")                     // 01. track number
       .replace(/^@\w+\s*-\s*/, "")                      // @ChannelName - ...
       .replace(/\s*\(320\)\s*/, " ")
-      .replace(/-\d{6,}$/, "")                          // Title-1591369677
-      .replace(/^\d{4,}_\d{6,}$/, "")                   // Example
+      .replace(/-\d{6,}$/, "")                          // Title-1473829015
+      .replace(/^\d{4,}_\d{6,}$/, "")                   // 20481_1760224581337
       .replace(/\bI Official Audio\b/i, "")
       .replace(/_-_/g, " - ")
       .replace(/_/g, " ")
@@ -756,8 +756,8 @@ class App {
     scrim.innerHTML = `<form class="dialog" role="dialog" aria-modal="true" aria-labelledby="ed-h">
       <h2 id="ed-h">Edit title & artist</h2>
       <div class="field"><label>Original file from Telegram</label><div class="orig">${esc(t.file)}</div></div>
-      <div class="field"><label for="ed-title">Title</label><input id="ed-title" dir="auto" value="${esc(t.title || "")}" placeholder="e.g. Example or قسم"></div>
-      <div class="field"><label for="ed-artist">Artist</label><input id="ed-artist" dir="auto" value="${esc(t.artist || "")}" placeholder="e.g. Example or Example" list="artist-list"></div>
+      <div class="field"><label for="ed-title">Title</label><input id="ed-title" dir="auto" value="${esc(t.title || "")}" placeholder="e.g. Nightfall or شبانه"></div>
+      <div class="field"><label for="ed-artist">Artist</label><input id="ed-artist" dir="auto" value="${esc(t.artist || "")}" placeholder="e.g. Sara Vahdat or سارا وحدت" list="artist-list"></div>
       <datalist id="artist-list">${L.artists().map(a => `<option value="${esc(a.name)}">`).join("")}</datalist>
       <div class="hint">Saved into the file's tags, so other players see the same name. The file itself stays where Telegram put it.</div>
       <div class="dialog-actions"><button type="button" class="btn ghost" data-cancel>Cancel</button><button type="submit" class="btn primary">Save</button></div>

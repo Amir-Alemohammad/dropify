@@ -1,10 +1,59 @@
 # Dropify
 
-Dropify is a desktop music player for Ubuntu. Its library is the music the owner downloads from Telegram into `~/Downloads/Telegram Desktop`. It plays those files, cleans up their messy names, picks up new downloads on its own and works fully offline.
+Dropify is a music player for Ubuntu, made for songs you download with Telegram Desktop. It reads the music in your Telegram download folder, cleans up the messy file names, and picks up new downloads on its own.
 
-This repository holds the spec set (written first) and, later, the code (built second), using spec-driven development.
+- **Your files stay as they are.** Dropify reads the folder and never moves, renames or deletes your music. Your edits to titles and artists are stored in its own database; it writes tags into a file only if you turn on "Also save into the file" in the tag editor.
+- **No network, no account.** The app makes no network requests and has no sign-in.
 
-## How the spec set works
+Screenshots: to be added.
+
+## Features
+
+- Library scan of the watched folder, kept in step with the disk; removed files are marked missing, never deleted.
+- Titles and artists from file tags first, then a cleaner for messy Telegram names, then your own edits in the tag editor.
+- New downloads appear by themselves, grouped and announced, and are marked "New".
+- Playback with queue, shuffle, repeat, seek and volume, remembered between sessions.
+- Views for all tracks, recently added, artists, liked and needs tags; sortable columns; search that works for English and Persian.
+- Likes and named playlists that can be renamed, reordered and deleted.
+- Player bar and queue drawer along the bottom of the window.
+- Ubuntu integration: media keys, sound menu and lock screen controls, tray icon, close to background, single instance, download notifications, and no sleep while playing.
+- Dark and light themes, bundled fonts with Persian glyphs, and an interface that adapts to narrow windows.
+
+## Install
+
+Download the latest release from the Releases page of this repository (Ubuntu 24.04, 64-bit).
+
+- **.deb (recommended):** `sudo apt install ./Dropify_0.1.0_amd64.deb`
+- **AppImage:** `chmod +x Dropify_0.1.0_amd64.AppImage && ./Dropify_0.1.0_amd64.AppImage`
+
+Remove the .deb with `sudo apt remove dropify`.
+
+## Your data
+
+Dropify keeps its own data in these folders (your music files are touched only by the opt-in tag write described above):
+
+- Settings: `~/.config/dropify/settings.toml`
+- Library database and cover cache: `~/.local/share/dropify/` and `~/.cache/dropify/`
+- Logs: `~/.local/state/dropify/`
+
+To remove everything Dropify stored, delete those folders. Settings > About shows the exact paths on your machine.
+
+## Build from source
+
+Prerequisites (Ubuntu 24.04):
+
+- The Rust toolchain pinned in `rust-toolchain.toml` (rustup installs it on first use).
+- Node 23.6 or newer and pnpm 11.1.1 or newer.
+- Tauri's Linux system packages: `sudo apt install libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev build-essential libasound2-dev`.
+- Optional, for the fixture script and later checks: `sudo apt install playerctl pv inotify-tools ffmpeg`.
+
+```
+pnpm install
+pnpm tauri dev      # run the app with hot reload
+pnpm tauri build    # build the .deb and AppImage in src-tauri/target/release/bundle/
+```
+
+## How the project is built
 
 - `constitution.md` holds the principles every spec, plan and task must follow. Specs cite them by ID, for example `(P2)`.
 - `glossary.md` defines the terms used across the specs.
@@ -18,7 +67,7 @@ This repository holds the spec set (written first) and, later, the code (built s
 - `docs/open-questions.md` collects questions only the owner can answer; `docs/owner-answers.md` records the answers and where they were applied.
 - `docs/release-checklist.md` is the list of checks before each release (spec 010).
 
-Values marked "(proposed)" are the assistant's suggestions and wait for the owner to confirm them.
+Values marked "(proposed)" are suggestions that wait for the owner to confirm them.
 
 ## Workflow
 
@@ -27,25 +76,7 @@ Values marked "(proposed)" are the assistant's suggestions and wait for the owne
 3. Code is built task by task. A task is done when its acceptance criteria pass.
 4. A spec changes before the code does: if the code needs to differ, the spec is updated first.
 
-## Planned code layout
-
-The code lives in this same folder once spec 000 is built (see `specs/000-project-setup/spec.md`):
-
-```
-dropify/
-  src-tauri/   Rust core: library, tags, watcher, player, desktop integration
-  src/         React + TypeScript interface
-  specs/ decisions/ docs/   this spec set
-```
-
-## Developing
-
-Prerequisites (Ubuntu 24.04):
-
-- Node 23.6 or newer, pnpm 11.1.1 or newer, and the Rust toolchain pinned in `rust-toolchain.toml` (rustup installs it on first use).
-- System packages: `sudo apt install libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev build-essential libasound2-dev`.
-- Tools used by later specs and the fixture script: `sudo apt install playerctl pv inotify-tools ffmpeg`.
-- Then run `pnpm install`.
+## Development
 
 Commands:
 
@@ -68,12 +99,11 @@ pnpm vitest run src/layout/__tests__/AppShell.test.tsx --no-file-parallelism
 
 Audio fixtures for the Rust tests live in `src-tauri/tests/fixtures/audio/` and are committed. To regenerate them (needs ffmpeg), delete the files you want rebuilt and run `scripts/make-fixtures.sh src-tauri/tests/fixtures/audio`. Existing files are skipped.
 
-Where the app writes while running:
+## License
 
-- Logs: `~/.local/state/dropify/dropify.YYYY-MM-DD.log`
-- Settings: `~/.config/dropify/settings.toml`
+Dropify is released under the [MIT License](LICENSE). Third-party libraries and fonts keep their own licenses, listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md); the .deb installs both files in `/usr/share/doc/dropify/`.
 
-## Status
+## Project status
 
 | Spec | Title | Release | spec.md | plan.md | tasks.md |
 |---|---|---|---|---|---|

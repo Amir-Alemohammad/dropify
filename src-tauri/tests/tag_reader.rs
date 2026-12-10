@@ -71,8 +71,8 @@ fn mp3_with_tag(dir: &Path, version: u8, frames: &[u8]) -> std::path::PathBuf {
 #[test]
 fn tags_win_over_the_file_name() {
     let meta = read_fixture("tagged.mp3").unwrap();
-    assert_eq!(meta.title.as_deref(), Some("Example"));
-    assert_eq!(meta.artist.as_deref(), Some("Example"));
+    assert_eq!(meta.title.as_deref(), Some("Nightfall"));
+    assert_eq!(meta.artist.as_deref(), Some("Sara Vahdat"));
 }
 
 #[test]
@@ -84,11 +84,11 @@ fn junk_title_is_dropped_and_the_guess_is_kept() {
 
 #[test]
 fn untagged_file_gets_the_guessed_name() {
-    let meta = read_fixture("named/Example.mp3").unwrap();
+    let meta = read_fixture("named/1779036482_Kavian - Lantern.mp3").unwrap();
     assert_eq!(meta.title, None);
     assert_eq!(meta.artist, None);
-    assert_eq!(meta.guessed_artist.as_deref(), Some("Example"));
-    assert_eq!(meta.guessed_title.as_deref(), Some("Terror"));
+    assert_eq!(meta.guessed_artist.as_deref(), Some("Kavian"));
+    assert_eq!(meta.guessed_title.as_deref(), Some("Lantern"));
 }
 
 #[test]
@@ -226,11 +226,11 @@ fn append(path: &Path, bytes: &[u8]) {
 fn cp1256_bytes_in_a_latin1_id3v23_frame_are_repaired() {
     let dir = tempfile::tempdir().unwrap();
     let mut frames = Vec::new();
-    text_frame("TIT2", 3, 0, &cp1256("Example"), &mut frames);
+    text_frame("TIT2", 3, 0, &cp1256("نيما رحيم"), &mut frames);
     text_frame("TPE1", 3, 0, b"Caf\xE9", &mut frames);
     let path = mp3_with_tag(dir.path(), 3, &frames);
     let meta = reader().read(&path, "encoded.mp3").unwrap();
-    assert_eq!(meta.title.as_deref(), Some("Example"));
+    assert_eq!(meta.title.as_deref(), Some("نیما رحیم"));
     assert_eq!(meta.artist.as_deref(), Some("Café"));
 }
 
@@ -238,10 +238,10 @@ fn cp1256_bytes_in_a_latin1_id3v23_frame_are_repaired() {
 fn cp1256_bytes_in_an_id3v1_tag_are_repaired() {
     let dir = tempfile::tempdir().unwrap();
     let path = mp3_with_tag(dir.path(), 3, &[]);
-    append(&path, &id3v1_tag(&cp1256("Example"), &cp1256("Example")));
+    append(&path, &id3v1_tag(&cp1256("نيما"), &cp1256("رحيم")));
     let meta = reader().read(&path, "encoded.mp3").unwrap();
-    assert_eq!(meta.title.as_deref(), Some("Example"));
-    assert_eq!(meta.artist.as_deref(), Some("Example"));
+    assert_eq!(meta.title.as_deref(), Some("نیما"));
+    assert_eq!(meta.artist.as_deref(), Some("رحیم"));
 }
 
 #[test]

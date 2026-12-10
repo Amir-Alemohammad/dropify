@@ -111,7 +111,7 @@
 - Create: `scripts/make-fixtures.sh`, `src-tauri/tests/fixtures/audio/` (generated files), `src-tauri/tests/fixtures/README.md`, `src-tauri/tests/fixtures_present.rs`
 
 **Interfaces:**
-- Produces: `make-fixtures.sh` (bash, `set -euo pipefail`, takes the output folder as an argument, idempotent, uses only `ffmpeg`): 3-second 440 Hz tones as `tone-cbr.mp3` (128k), `tone-vbr.mp3` (VBR q4, 30 s long for seek tests), `tone.m4a` (AAC), `tone.flac`, `tone.ogg` (Vorbis), `tone.wav`, `tone-opus.ogg` (Opus, must be skipped), `tagged.mp3` (title "Example", artist "Example"), `junk-title.mp3` (title equals file stem, no artist), `cover.m4a` (embedded 64 px JPEG cover), `truncated.mp3` (first 10 KB of `tone-cbr.mp3`), `named/Example.mp3` (untagged copy, for parser and scanner tests). Each under 100 KB except `tone-vbr.mp3` (under 300 KB).
+- Produces: `make-fixtures.sh` (bash, `set -euo pipefail`, takes the output folder as an argument, idempotent, uses only `ffmpeg`): 3-second 440 Hz tones as `tone-cbr.mp3` (128k), `tone-vbr.mp3` (VBR q4, 30 s long for seek tests), `tone.m4a` (AAC), `tone.flac`, `tone.ogg` (Vorbis), `tone.wav`, `tone-opus.ogg` (Opus, must be skipped), `tagged.mp3` (title "Nightfall", artist "Sara Vahdat"), `junk-title.mp3` (title equals file stem, no artist), `cover.m4a` (embedded 64 px JPEG cover), `truncated.mp3` (first 10 KB of `tone-cbr.mp3`), `named/1779036482_Kavian - Lantern.mp3` (untagged copy, for parser and scanner tests). Each under 100 KB except `tone-vbr.mp3` (under 300 KB).
 - `fixtures_present.rs`: every file above exists and `ffprobe`-independent size checks pass.
 
 - [ ] **Step 1:** Write `tests/fixtures_present.rs`. Run `cargo test --test fixtures_present -- --test-threads=1`: FAIL.

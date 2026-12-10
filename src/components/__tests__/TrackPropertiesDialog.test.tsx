@@ -15,8 +15,8 @@ const details: TrackDetails = {
   size: 5_242_880,
   bitrate: 320,
   tag_title: null,
-  tag_artist: "Example",
-  guessed_title: "Example",
+  tag_artist: "Namdar",
+  guessed_title: "Sorkh",
   guessed_artist: null,
   override_title: null,
   override_artist: null,
@@ -60,8 +60,8 @@ describe("TrackPropertiesDialog", () => {
 
     expect(valueOf(LABELS.tagTitle)).toBe("—");
     expect(valueOf(LABELS.overrideArtist)).toBe(LABELS.missing);
-    expect(valueOf(LABELS.tagArtist)).toBe("Example");
-    expect(valueOf(LABELS.guessedTitle)).toBe("Example");
+    expect(valueOf(LABELS.tagArtist)).toBe("Namdar");
+    expect(valueOf(LABELS.guessedTitle)).toBe("Sorkh");
     expect(valueOf(LABELS.titleSource)).toBe("A guess from the file name");
     expect(valueOf(LABELS.artistSource)).toBe("The file's tags");
   });

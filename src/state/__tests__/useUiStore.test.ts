@@ -64,13 +64,13 @@ describe("useUiStore views", () => {
   it("opens an artist and clears the search", async () => {
     const store = await startStore(false);
     store.getState().setQuery("pish");
-    store.getState().openArtist("Example");
-    expect(store.getState()).toMatchObject({ view: "artist", artist: "Example", query: "" });
+    store.getState().openArtist("Namdar");
+    expect(store.getState()).toMatchObject({ view: "artist", artist: "Namdar", query: "" });
   });
 
   it("leaves the artist when another view opens", async () => {
     const store = await startStore(false);
-    store.getState().openArtist("Example");
+    store.getState().openArtist("Namdar");
     store.getState().showView("liked");
     expect(store.getState()).toMatchObject({ view: "liked", artist: null });
   });

@@ -12,7 +12,7 @@ import { useLibraryStore } from "../../state/useLibraryStore";
 import { ChooseFolderView } from "../ChooseFolderView";
 
 const missing: FolderStatus = {
-  path: "Example",
+  path: "/home/user/Downloads/موسیقی",
   exists: false,
   watching: false,
   watch_error: null,

@@ -6,6 +6,10 @@ const EXPECTED_DEPENDS = ["libwebkit2gtk-4.1-0", "libayatana-appindicator3-1", "
 const EXPECTED_MIME =
   "audio/mpeg;audio/mp4;audio/x-m4a;audio/flac;audio/ogg;audio/x-vorbis+ogg;audio/wav;audio/x-wav;";
 const EXPECTED_CATEGORIES = "AudioVideo;Audio;Player;";
+const EXPECTED_DOC_FILES = {
+  "/usr/share/doc/dropify/THIRD_PARTY_NOTICES.md": "../THIRD_PARTY_NOTICES.md",
+  "/usr/share/doc/dropify/LICENSE": "../LICENSE",
+};
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 /** Validates the Tauri bundle configuration and desktop entry template (spec 010, AC-010-1). */
@@ -22,6 +26,7 @@ export class BundleConfigChecker {
     this.#checkTargets(bundle);
     this.#checkDepends(bundle);
     this.#checkDesktopTemplate(bundle);
+    this.#checkDocFiles(bundle);
     this.#checkIcons(bundle);
     return this.failures;
   }
@@ -49,6 +54,15 @@ export class BundleConfigChecker {
       if (/gstreamer/i.test(name)) this.#fail(`bundle.linux.deb.depends must not list ${name}`);
       if (!EXPECTED_DEPENDS.includes(name))
         this.#fail(`bundle.linux.deb.depends has unexpected ${name}`);
+    }
+  }
+
+  #checkDocFiles(bundle) {
+    const files = bundle.linux?.deb?.files ?? {};
+    for (const [target, source] of Object.entries(EXPECTED_DOC_FILES)) {
+      if (files[target] !== source)
+        this.#fail(`bundle.linux.deb.files must map ${target} to ${source}`);
+      else if (!existsSync(join(this.tauriDir, source))) this.#fail(`${source} does not exist`);
     }
   }
 

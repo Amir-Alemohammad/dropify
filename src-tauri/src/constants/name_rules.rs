@@ -16,7 +16,7 @@ pub const LEADING_MESSAGE_ID: &str = r"^\d{6,}_";
 /// Leading track number "01. ", "01 - ", "01.Song" (step 5); a dot before a digit is a decimal.
 /// Group 1 holds the first title character after a joined dot.
 pub const LEADING_TRACK_NUMBER: &str = r"^\d{1,3}(?:\s+-\s+|-\s+|\.\s+|\.$|\.([^\d\s]))";
-/// Leading channel handle "Example - " (step 5).
+/// Leading channel handle "@NewTracks - " (step 5).
 pub const LEADING_CHANNEL_HANDLE: &str = r"^@\w+\s*-\s*";
 /// Trailing "-" plus six or more digits (step 6).
 pub const TRAILING_DASH_DIGITS: &str = r"-\d{6,}$";

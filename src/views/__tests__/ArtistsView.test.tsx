@@ -23,9 +23,9 @@ describe("ArtistsView", () => {
     useUiStore.setState({ view: "artists", artist: null, query: "", sorts: {} });
     loadLibrary([
       makeTrack(1, { artist: "Hichkas", title: "One" }),
-      makeTrack(2, { artist: "Example", title: "Two" }),
-      makeTrack(3, { artist: "Example", title: "Three" }),
-      makeTrack(4, { artist: "Example", title: "Four" }),
+      makeTrack(2, { artist: "Namdar", title: "Two" }),
+      makeTrack(3, { artist: "namdar", title: "Three" }),
+      makeTrack(4, { artist: "Namdar", title: "Four" }),
       makeTrack(5, { artist: null, title: "Five" }),
       makeTrack(6, { artist: "Ahmad", title: "Six" }),
     ]);
@@ -37,7 +37,7 @@ describe("ArtistsView", () => {
 
     const cards = screen.getAllByRole("button").filter((b) => b.classList.contains("artist"));
     expect(cards.map((card) => card.textContent)).toEqual([
-      expect.stringContaining("Example"),
+      expect.stringContaining("Namdar"),
       expect.stringContaining("Ahmad"),
       expect.stringContaining("Hichkas"),
     ]);
@@ -61,13 +61,13 @@ describe("ArtistsView", () => {
   it("opens the Artist view with the tracks of every spelling", () => {
     render(<ArtistsView />);
 
-    fireEvent.click(screen.getByRole("button", { name: /Example/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Namdar/ }));
 
     const { view, artist } = useUiStore.getState();
-    expect([view, artist]).toEqual(["artist", "Example"]);
+    expect([view, artist]).toEqual(["artist", "Namdar"]);
     cleanup();
     render(<TracksView view="artist" />);
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Example");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Namdar");
     for (const title of ["Two", "Three", "Four"]) {
       expect(screen.getByText(title)).toBeTruthy();
     }

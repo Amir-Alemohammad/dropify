@@ -6,7 +6,7 @@
 | Track | One playable audio file in the watched folder, with its metadata. |
 | Supported format | An audio file type Dropify plays: `.mp3`, `.m4a`, `.flac`, `.ogg` (Vorbis), `.wav` (spec 002). Opus comes later. |
 | Tags | Metadata stored inside the audio file: ID3 for MP3, MP4 atoms for M4A. Title, artist, album, cover, duration. |
-| Raw file name | The file name exactly as Telegram saved it, for example `Example.mp3`. |
+| Raw file name | The file name exactly as Telegram saved it, for example `1779036482_Kavian - Lantern.mp3`. |
 | Guessed name | A title and artist that the name parser derived from the raw file name because the tags were empty (spec 003). |
 | Override | A title or artist the owner typed in the tag editor. Stored in the library database, and written into the file only if the owner chooses (spec 003). |
 | Display name | The title and artist shown in the interface: override first, then tags, then guessed name, then raw file name. |

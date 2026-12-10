@@ -4,12 +4,12 @@ import { initials } from "../initials";
 
 describe("initials", () => {
   it("takes the first letters of the first two words", () => {
-    expect(initials("Example")).toBe("AT");
+    expect(initials("Sara Vahdat")).toBe("SV");
     expect(initials("one two three")).toBe("OT");
   });
 
   it("uses one letter for a single word, digits included", () => {
-    expect(initials("Example")).toBe("0");
+    expect(initials("044K")).toBe("0");
     expect(initials("madonna")).toBe("M");
   });
 
@@ -19,7 +19,7 @@ describe("initials", () => {
   });
 
   it("gives the first letters of Persian input", () => {
-    expect(initials("Example")).toBe("ات");
+    expect(initials("سارا وحدت")).toBe("سو");
   });
 
   it("keeps a word joined by ZWNJ or ZWJ as one word", () => {

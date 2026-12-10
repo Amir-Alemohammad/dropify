@@ -5,11 +5,11 @@ import { hashHue } from "../hashHue";
 
 describe("coverGradient", () => {
   it("is stable for the same label", () => {
-    expect(coverGradient("Example")).toEqual(coverGradient("Example"));
+    expect(coverGradient("Sara Vahdat")).toEqual(coverGradient("Sara Vahdat"));
   });
 
   it("differs for different labels", () => {
-    expect(coverGradient("Example")).not.toEqual(coverGradient("Daft Punk"));
+    expect(coverGradient("Sara Vahdat")).not.toEqual(coverGradient("Daft Punk"));
   });
 
   it("matches the prototype formula", () => {

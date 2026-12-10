@@ -11,7 +11,7 @@ First release.
 ## Users and scenarios
 
 - **Play an album-like run:** the owner clicks a track in "All tracks"; the rest of the list plays after it.
-- **Shuffle an artist:** the owner opens Example and taps Shuffle; every one of the artist's tracks plays once in random order.
+- **Shuffle an artist:** the owner opens Rad Namdar and taps Shuffle; every one of the artist's tracks plays once in random order.
 - **Background listening:** the owner closes the window; music continues, and media keys still work (spec 009).
 - **Next day:** the owner reopens Dropify; the last track is loaded at the same position, paused.
 

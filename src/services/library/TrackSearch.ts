@@ -6,7 +6,7 @@ import { TextNormalizer } from "./TextNormalizer";
  *
  * Matching rule: every word of the query must appear somewhere in the track's
  * haystack (title, artist, album and raw file name, normalized and joined), in
- * any order. So `Example` finds "Example" by "Example". Results keep the
+ * any order. So `namdar sorkh` finds "Sorkh" by "Namdar". Results keep the
  * input order. An empty query returns the input unchanged.
  *
  * Build once per library change; `forLibrary` reuses the instance while the

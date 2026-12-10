@@ -16,12 +16,12 @@ const PERSIAN_WORDS = [
 const ENGLISH_WORDS = [
   "midnight",
   "river",
-  "Example",
+  "namdar",
   "golden",
   "echo",
   "summer",
   "city",
-  "Example",
+  "sorkh",
   "dream",
   "wolf",
 ];
