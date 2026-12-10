@@ -28,6 +28,12 @@
 - Owner reminder (2026-12-09): the tray icon must show in the Ubuntu top bar (FR-009-7, AC-009-6). This machine has the `ubuntu-appindicators@ubuntu.com` extension enabled and `libayatana-appindicator3-1` installed; verify the icon in the owner check session, with its Play/Pause, Next, Show and Quit items.
 - Headphone unplug pausing playback was confirmed by the owner on 2026-12-09 (AC-005-11), so the R63 PipeWire default-sink listener is not needed.
 
+## Carry from spec 004
+
+- Spec 009 implements the `NewTrackNotifier` trait and wires it in `AppState` in place of `NoopNewTrackNotifier`. Do not add a second `library:new-tracks` listener: the announcer (`new_track_announcer.rs`) already checks the `notify_new_downloads` setting and the window focus before it calls the notifier. This replaces the Task 5 plan that has `Notifier` listen to the event and check focus itself.
+- Focus comes from `WindowLifecycle` through the `WindowFocus` trait (today `TauriWindowFocus`).
+- A missing or destroyed window counts as not focused (done in 004: `TauriWindowFocus` returns false then), because the WebView is destroyed on close and FR-004-7 exists for that case. Only a failure to read an existing window's state stays "focused".
+
 ## Review Focus
 
 1. **Destroy and recreate:** after five hide and show cycles, the view, scroll position and player state are restored and memory does not grow (Task 4).

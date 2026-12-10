@@ -172,10 +172,10 @@ All commands use `#[tauri::command(rename_all = "snake_case")]`. UI services pas
 
 | Event | Payload | When |
 |---|---|---|
-| `library:changed` | `LibraryChanged { changed, removed }`: `Vec<Track>` changed or added, `Vec<TrackId>` removed | after scan (only when something changed), watcher, tag edit (with any track whose guess the edit changed), like, and whenever the player sets or clears a track's `last_error` (`changed: [that Track]`, mapped by the library's `TrackCatalog`, R65) |
+| `library:changed` | `LibraryChanged { changed, removed }`: `Vec<Track>` changed or added, `Vec<TrackId>` removed | after scan (only when something changed), watcher, tag edit (with any track whose guess the edit changed), like, whenever the player sets or clears a track's `last_error` (`changed: [that Track]`, mapped by the library's `TrackCatalog`, R65), and after a recorded play (R94, so the "new" badge clears) |
 | `library:scan-progress` | `ScanProgress { seen, read }` | during scan, at most 10 per second |
 | `library:scan-finished` | `ScanReport` | scan done |
-| `library:new-tracks` | `Vec<TrackId>` (grouped over 10 s) | watcher found settled new files |
+| `library:new-tracks` | `NewTracks { tracks: Vec<Track> }` (grouped over 10 s) | watcher found settled new files |
 | `folder:status` | `FolderStatus` | watcher starts, fails, recovers |
 | `player:state` | `PlayerState` | any change except position |
 | `player:position` | `PlayerPosition { position_ms }` | 4 per second while playing |
@@ -210,7 +210,7 @@ Internal pieces the plans add. They do not cross to the UI unless noted.
 | 002, 003 | Build order is interleaved: 002 Tasks 1-5, 003 Tasks 1-4, 002 Tasks 6-8, 003 Tasks 5-8. `LibraryScanner` calls `CoverCache::ensure` after reading a file. | — |
 | 002, 003 | Final fix wave: `ScanGate` serialises scans and edits; `TrackFileWriter` refuses a file whose stamp and fingerprint no longer match its row; a scan re-caches a missing cover for an unchanged track; known-artist changes re-guess stored names without reading files; the UI shows `LibraryData.loadError` (FR-002-12). | `library/`, `metadata/`, `src/` |
 | 003 | `TextNormalizer` is created here (in `search/`) because `KnownArtists` needs it; spec 006 extends it and adds a TypeScript twin tested against `docs/design/normalization-cases.json`. `DurationProbe`, `GuessedName`. | `search/`, `metadata/` |
-| 004 | `Clock`, `NewTrackNotifier` traits; `IGNORED_TEMP_PATTERNS`; uses `LibraryScanner::scan_one` and `mark_missing_path` (spec 002) | `watcher/`, `constants/` |
+| 004 | Watcher: `FolderWatcher` (notify `=8.2.0`, notify-debouncer-full `=0.7.0`), `WatchHealth`, `WatchTiming`, `FolderWatchController`, `FolderChooser`; `PendingDownloads` (shared set of files still being written, skipped by the scanner); `LibraryService::scan_for_watcher` (reuses spec 002's missing/restore logic, R92); `WindowFocus` trait (`AlwaysFocused`, `TauriWindowFocus` in `desktop/`); `NewTrackNotifier` trait with `NoopNewTrackNotifier` (spec 009 implements it); `Id3v2Prefix`/`OffsetSource` (the decoder skips the ID3v2 tag before decoding, R104); volume-only `player_state` save (`PlayerStateStore::save_volume`, R105/R106); `IGNORED_TEMP_PATTERNS`; reuses `TickClock` | `watcher/`, `desktop/`, `player/`, `constants/` |
 | 005 | `EngineCommand`, `EngineEvent` (every `Load` is answered with `Loaded`, so the player drops events about an older track), `SavedSession`, `DecodedInfo`, `PreviousAction`, `LocatedTrack`; `AudioOutput` trait (real and silent); `volume_curve.rs`; `PlayerService::play_external(path)` (used by spec 010; plays alone, never stored or recorded, `PlayerState.current` is `None`); `PlayHistory`; `ServiceHandle<S>` replaces `LibraryHandle` for every service that needs the database (R28) | `player/`, `types/`, `app/` |
 | 006 | `Settings.ui` (`UiPrefs`, above, crosses to the UI); `FileManager` for "Show in folder" | `types/`, `desktop/` |
 | 007 | `AddResult` (crosses to the UI), `PLAYLIST_NAME_MAX`; `useRowReorder` hook | `types/`, `constants/`, `src/hooks/` |
