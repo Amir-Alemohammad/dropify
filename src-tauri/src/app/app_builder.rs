@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use tauri::{App, AppHandle, Builder, Manager, RunEvent, Window, WindowEvent, Wry};
@@ -14,8 +14,8 @@ use crate::constants::window_title::MAIN_WINDOW_LABEL;
 use crate::db::Database;
 use crate::desktop::{
     CoreEventHub, DbusSuspendBackend, DesktopNotifier, FreedesktopNotifications, MprisObserver,
-    NotificationSender, NowPlayingObserver, SuspendInhibitor, SuspendObserver, TitleObserver,
-    TrayCommands, TrayMenu, TrayPlayback, WindowLifecycle,
+    NotificationSender, NowPlayingObserver, OpenFileLauncher, SuspendInhibitor, SuspendObserver,
+    TitleObserver, TrayCommands, TrayMenu, TrayPlayback, WindowLifecycle,
 };
 use crate::errors::AppError;
 use crate::events::{EventEmitter, EventSink};
@@ -60,9 +60,10 @@ impl AppBuilder {
                 Ok(())
             })
             // First among the plugins, as the plugin requires: a second launch shows this
-            // instance's window instead of starting another player.
-            .plugin(tauri_plugin_single_instance::init(|handle, _args, _cwd| {
+            // instance's window instead of starting another player, and plays the files it was given.
+            .plugin(tauri_plugin_single_instance::init(|handle, args, cwd| {
                 Self::show_main_window(handle);
+                OpenFileLauncher::new(handle.clone()).open(&args, Path::new(&cwd));
             }))
             .plugin(tauri_plugin_dialog::init())
             .on_window_event(Self::on_window_event)
@@ -242,10 +243,18 @@ impl AppBuilder {
                 if let Ok(service) = library.service() {
                     service.start();
                 }
+                Self::open_startup_files(&handle);
             });
         if let Err(error) = spawned {
             tracing::error!("cannot start the library thread: {error}");
         }
+    }
+
+    /// Plays the file the first launch was asked to open, once the stored library is sent.
+    fn open_startup_files(handle: &AppHandle<Wry>) {
+        let args: Vec<String> = std::env::args().collect();
+        let cwd = std::env::current_dir().unwrap_or_default();
+        OpenFileLauncher::new(handle.clone()).open(&args, &cwd);
     }
 
     /// Starts watching the stored folder, without waiting for the start-up scan.

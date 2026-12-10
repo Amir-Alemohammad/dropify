@@ -1,6 +1,8 @@
-use std::path::Path;
+use std::ffi::OsString;
+use std::os::unix::ffi::OsStringExt;
+use std::path::{Path, PathBuf};
 
-use crate::constants::file_manager::FILE_URI_PREFIX;
+use crate::constants::file_manager::{FILE_URI_PREFIX, LOCALHOST_URI_HOST};
 
 /// Builds `file://` URIs from absolute paths, percent-encoding every byte outside the
 /// unreserved set and `/`, so Persian names and quotes are safe inside a D-Bus argument.
@@ -17,6 +19,46 @@ impl FileUri {
             }
         }
         uri
+    }
+
+    /// The local path a `file://` URI names, percent-decoded; `None` for another scheme or a
+    /// remote host.
+    pub fn to_path(uri: &str) -> Option<PathBuf> {
+        let rest = uri.strip_prefix(FILE_URI_PREFIX)?;
+        let rest = rest.strip_prefix(LOCALHOST_URI_HOST).unwrap_or(rest);
+        rest.starts_with('/')
+            .then(|| PathBuf::from(OsString::from_vec(Self::decode(rest))))
+    }
+
+    fn decode(text: &str) -> Vec<u8> {
+        let bytes = text.as_bytes();
+        let mut decoded = Vec::with_capacity(bytes.len());
+        let mut index = 0;
+        while index < bytes.len() {
+            match Self::escaped_byte(bytes, index) {
+                Some(byte) => {
+                    decoded.push(byte);
+                    index += 3;
+                }
+                None => {
+                    decoded.push(bytes[index]);
+                    index += 1;
+                }
+            }
+        }
+        decoded
+    }
+
+    /// The byte of a `%XX` escape starting at `index`.
+    fn escaped_byte(bytes: &[u8], index: usize) -> Option<u8> {
+        let [b'%', high, low] = bytes.get(index..index + 3)? else {
+            return None;
+        };
+        let digits = [*high, *low].map(|digit| char::from(digit).to_digit(16));
+        let [Some(high), Some(low)] = digits else {
+            return None;
+        };
+        u8::try_from(high * 16 + low).ok()
     }
 
     fn is_plain(byte: u8) -> bool {
