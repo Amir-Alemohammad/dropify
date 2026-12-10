@@ -3,13 +3,15 @@ use std::sync::Arc;
 
 use tauri::{App, AppHandle, Builder, Manager, RunEvent, Wry};
 
-use super::{AppState, Logger, LoggerSlot};
+use super::{AppState, Logger, LoggerSlot, ServiceHandle};
 use crate::commands;
 use crate::constants::db::DB_FILE_NAME;
+use crate::constants::threads::STARTUP_THREAD_NAME;
 use crate::db::Database;
 use crate::desktop::TitleSyncSink;
 use crate::errors::AppError;
 use crate::events::EventEmitter;
+use crate::library::LibraryService;
 use crate::metadata::TagBackupOrphans;
 use crate::paths::AppPaths;
 use crate::settings::SettingsStore;
@@ -36,12 +38,7 @@ impl AppBuilder {
                     title_sink.bind(service.catalog());
                 }
                 app.manage(state);
-                // The watcher first, so downloads already going on are pending before the
-                // start-up scan walks the folder (R97).
-                Self::start_watcher(app.handle());
-                if let Ok(service) = library.service() {
-                    service.start();
-                }
+                Self::start_library_in_background(app.handle().clone(), library);
                 Ok(())
             })
             .plugin(tauri_plugin_dialog::init())
@@ -97,6 +94,23 @@ impl AppBuilder {
             if let Some(slot) = handle.try_state::<LoggerSlot>() {
                 slot.release();
             }
+        }
+    }
+
+    /// Starts the watcher, then the library, on one background thread so that the walk the
+    /// watcher does first does not delay the window. The order matters (R97): downloads already
+    /// going on must be pending before the start-up scan walks the folder.
+    fn start_library_in_background(handle: AppHandle<Wry>, library: ServiceHandle<LibraryService>) {
+        let spawned = std::thread::Builder::new()
+            .name(STARTUP_THREAD_NAME.to_owned())
+            .spawn(move || {
+                Self::start_watcher(&handle);
+                if let Ok(service) = library.service() {
+                    service.start();
+                }
+            });
+        if let Err(error) = spawned {
+            tracing::error!("cannot start the library thread: {error}");
         }
     }
 

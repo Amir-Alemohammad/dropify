@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::{DecodeProbe, NewTracksSink, PendingDownloads, WatchHealth};
+use super::{DecodeProbe, NewTracksSink, PendingDownloads, WatchHealth, WatchStarter};
 use crate::library::{LibraryService, TickClock};
 use crate::types::{ScanLimits, WatchTiming};
 
@@ -16,6 +16,7 @@ pub struct WatcherDeps {
     pub pending: PendingDownloads,
     pub clock: Arc<dyn TickClock>,
     pub probe: Arc<dyn DecodeProbe>,
+    pub starter: Arc<dyn WatchStarter>,
     pub timing: WatchTiming,
     pub limits: ScanLimits,
 }
@@ -35,6 +36,7 @@ impl WatcherDeps {
             pending,
             clock: Arc::new(crate::library::SystemTickClock::new()),
             probe: Arc::new(super::PlayableProbe),
+            starter: Arc::new(super::NotifyWatchStarter),
             timing: WatchTiming::default(),
             limits,
         }

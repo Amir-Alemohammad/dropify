@@ -196,7 +196,8 @@ impl LibraryService {
         Ok(true)
     }
 
-    fn validated_folder(path: &str) -> Result<PathBuf, AppError> {
+    /// The folder as a path, if it is absolute and exists.
+    pub fn validated_folder(path: &str) -> Result<PathBuf, AppError> {
         let folder = PathBuf::from(path);
         if !folder.is_absolute() {
             return Err(AppError::InvalidInput(format!(

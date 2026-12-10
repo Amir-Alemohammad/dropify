@@ -10,3 +10,5 @@ pub const SESSION_AUTOSAVE_THREAD_NAME: &str = "dropify-session-autosave";
 pub const WINDOW_TITLE_THREAD_NAME: &str = "dropify-window-title";
 /// The thread that watches the music folder and settles new downloads.
 pub const FOLDER_WATCHER_THREAD_NAME: &str = "folder-watcher";
+/// The thread that starts the folder watcher and then the library.
+pub const STARTUP_THREAD_NAME: &str = "dropify-startup";

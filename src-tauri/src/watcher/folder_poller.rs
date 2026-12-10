@@ -21,6 +21,11 @@ impl FolderPoller {
         })
     }
 
+    /// How the folder looked at the last poll.
+    pub fn snapshot(&self) -> &FolderSnapshot {
+        &self.previous
+    }
+
     /// The changes since the last poll, or `None` when no poll is due yet.
     pub fn poll_if_due(
         &mut self,

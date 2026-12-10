@@ -2,7 +2,9 @@ mod common;
 
 use std::fs::{self, File};
 use std::io::Write;
+use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -19,8 +21,9 @@ use dropify_lib::paths::AppPaths;
 use dropify_lib::settings::SettingsStore;
 use dropify_lib::types::{ScanLimits, Settings, Track, TrackId, WatchTiming};
 use dropify_lib::watcher::{
-    FolderWatchController, FolderWatcher, NewTracksSink, PendingDownloads, PlayableProbe,
-    WatchHealth, WatcherDeps,
+    FolderChooser, FolderWatchController, FolderWatcher, NativeWatch, NewTracksSink,
+    NotifyWatchStarter, PendingDownloads, PlayableProbe, WatchFailure, WatchHealth, WatchMessage,
+    WatchStarter, WatcherDeps,
 };
 use tempfile::TempDir;
 
@@ -46,10 +49,49 @@ impl NewTracksSink for RecordingIds {
     }
 }
 
+/// The real OS watch, plus the channel it reports into, so a test can deliver an error as if
+/// the OS had.
+#[derive(Default)]
+struct CapturingStarter {
+    events: Mutex<Option<Sender<WatchMessage>>>,
+}
+
+impl CapturingStarter {
+    fn send_error(&self, error: notify::Error) {
+        let events = self.events.lock().unwrap();
+        let events = events.as_ref().expect("the watch has started");
+        events.send(WatchMessage::Events(Err(vec![error]))).unwrap();
+    }
+}
+
+impl WatchStarter for CapturingStarter {
+    fn start(
+        &self,
+        folder: &Path,
+        debounce: Duration,
+        events: Sender<WatchMessage>,
+    ) -> Result<NativeWatch, WatchFailure> {
+        *self.events.lock().unwrap() = Some(events.clone());
+        NotifyWatchStarter.start(folder, debounce, events)
+    }
+}
+
+/// Makes a folder readable again, however the test ends.
+struct RestoreMode(PathBuf);
+
+impl Drop for RestoreMode {
+    fn drop(&mut self) {
+        let _ = fs::set_permissions(&self.0, fs::Permissions::from_mode(0o755));
+    }
+}
+
 struct Harness {
     _home: TempDir,
     root: TempDir,
     events: Arc<RecordingSink>,
+    db: Arc<Database>,
+    settings: Arc<SettingsStore>,
+    starter: Arc<CapturingStarter>,
     source: Arc<FakeMetadataSource>,
     ids: Arc<RecordingIds>,
     library: Arc<LibraryService>,
@@ -80,9 +122,11 @@ impl Harness {
             ..ScanLimits::default()
         };
         let source = Arc::new(FakeMetadataSource::default());
+        let db = Arc::new(Database::open_in_memory().unwrap());
+        let starter = Arc::new(CapturingStarter::default());
         let mut library_deps = LibraryDeps::new(
-            Arc::new(Database::open_in_memory().unwrap()),
-            settings,
+            db.clone(),
+            settings.clone(),
             EventEmitter::new(events.clone()),
             source.clone(),
             Arc::new(CoverCache::new(&paths.cache_dir().join("covers"))),
@@ -100,6 +144,7 @@ impl Harness {
             pending,
             clock: Arc::new(SystemTickClock::new()),
             probe: Arc::new(PlayableProbe),
+            starter: starter.clone(),
             timing: WatchTiming {
                 stable_for: Duration::from_millis(300),
                 give_up_after: Duration::from_secs(60),
@@ -113,6 +158,9 @@ impl Harness {
             _home: home,
             root,
             events,
+            db,
+            settings,
+            starter,
             source,
             ids,
             library,
@@ -211,7 +259,9 @@ fn a_download_going_on_when_the_watch_starts_is_not_listed_by_the_startup_scan()
 
 #[test]
 fn a_download_going_on_when_polling_begins_is_not_listed() {
-    let h = Harness::new();
+    let mut h = Harness::new();
+    // Seeded files settle on size alone, so the window must outlast a slow rescan.
+    h.deps.timing.stable_for = Duration::from_secs(2);
     let (_path, file) = h.open_download("tone-cbr.mp3", "running.mp3");
     let watcher = FolderWatcher::start_polling(h.music(), h.deps.clone());
     h.library.rescan().unwrap();
@@ -223,7 +273,9 @@ fn a_download_going_on_when_polling_begins_is_not_listed() {
 
 #[test]
 fn a_download_going_on_when_the_folder_returns_is_not_listed() {
-    let h = Harness::new();
+    let mut h = Harness::new();
+    // Seeded files settle on size alone, so the window must outlast a slow rescan.
+    h.deps.timing.stable_for = Duration::from_secs(2);
     let watcher = h.start();
     fs::remove_dir_all(h.music()).unwrap();
     wait_for("not watching", || !h.health.is_watching());
@@ -271,6 +323,8 @@ fn exit_does_not_wait_for_a_scan_the_watcher_is_running() {
     controller.shutdown();
     assert!(started.elapsed() < Duration::from_secs(1));
     drop(release);
+    // The detached thread ends once its scan is done; wait so it cannot outlive the test.
+    wait_for("the watcher thread to end", || !h.health.is_watching());
 }
 
 #[test]
@@ -360,14 +414,17 @@ fn the_polling_fallback_reports_its_reason_and_lists_new_files_once() {
 
 #[test]
 fn an_unwatchable_folder_that_exists_is_polled_with_its_reason_and_watched_when_it_recovers() {
-    use std::os::unix::fs::PermissionsExt;
+    if fs::metadata("/proc/self").unwrap().uid() == 0 {
+        return; // root can read any folder
+    }
     let h = Harness::new();
+    let _restore = RestoreMode(h.music());
     // A folder the process cannot read: the OS watch fails with something other than the limit.
     fs::set_permissions(h.music(), fs::Permissions::from_mode(0o000)).unwrap();
     let watcher = FolderWatcher::start(h.music(), h.deps.clone());
     let status = h.library.folder_status().unwrap();
-    fs::set_permissions(h.music(), fs::Permissions::from_mode(0o755)).unwrap();
     assert!(!status.watching);
+    fs::set_permissions(h.music(), fs::Permissions::from_mode(0o755)).unwrap();
     let reason = status.watch_error.expect("a reason");
     assert!(reason.starts_with("Could not watch"), "{reason}");
     assert!(!reason.contains("missing"), "{reason}");
@@ -380,7 +437,8 @@ fn an_unwatchable_folder_that_exists_is_polled_with_its_reason_and_watched_when_
 fn an_error_the_watch_reports_later_switches_to_polling_with_its_reason() {
     let h = Harness::new();
     let watcher = h.start();
-    watcher.report_watch_error(notify::Error::generic("backend failed"));
+    h.starter
+        .send_error(notify::Error::generic("backend failed"));
     wait_for("not watching", || !h.health.is_watching());
     let reason = h.health.error().expect("a reason");
     assert!(reason.contains("backend failed"), "{reason}");
@@ -403,4 +461,47 @@ fn stopping_clears_the_health_and_the_pending_set() {
     assert!(!h.health.is_watching());
     assert_eq!(h.health.error(), None);
     assert!(h.deps.pending.snapshot().is_empty());
+}
+
+fn chooser(h: &Harness) -> (FolderChooser, Arc<FolderWatchController>) {
+    let controller = Arc::new(FolderWatchController::new(h.deps.clone()));
+    controller.start(h.music());
+    let chooser = FolderChooser::new(h.library.clone(), controller.clone(), h.settings.clone());
+    (chooser, controller)
+}
+
+#[test]
+fn choosing_a_folder_moves_the_watcher_before_its_scan() {
+    let h = Harness::new();
+    let (chooser, controller) = chooser(&h);
+    let other = h.root.path().join("other");
+    fs::create_dir(&other).unwrap();
+    chooser.choose(other.to_str().unwrap()).unwrap();
+    assert!(controller.is_watching(&other));
+    controller.stop();
+}
+
+#[test]
+fn a_rejected_choice_leaves_the_watcher_alone() {
+    let h = Harness::new();
+    let (chooser, controller) = chooser(&h);
+    let missing = h.root.path().join("not-there");
+    assert!(chooser.choose(missing.to_str().unwrap()).is_err());
+    assert!(controller.is_watching(&h.music()));
+    controller.stop();
+}
+
+#[test]
+fn a_choice_saved_but_not_scanned_still_moves_the_watcher_to_the_stored_folder() {
+    let h = Harness::new();
+    let (chooser, controller) = chooser(&h);
+    let other = h.root.path().join("other");
+    fs::create_dir(&other).unwrap();
+    // The scan fails after the new folder has been saved: its tables are gone.
+    h.db.with_conn(|conn| Ok(conn.execute_batch("DROP TABLE tracks")?))
+        .unwrap();
+    assert!(chooser.choose(other.to_str().unwrap()).is_err());
+    assert_eq!(PathBuf::from(h.settings.get().watched_folder), other);
+    assert!(controller.is_watching(&other));
+    controller.stop();
 }

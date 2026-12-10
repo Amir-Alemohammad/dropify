@@ -37,11 +37,6 @@ impl FolderWatcher {
         }
     }
 
-    /// Delivers an error as if the OS watch had reported it later (tests drive the handler).
-    pub fn report_watch_error(&self, error: notify::Error) {
-        let _ = self.control.send(WatchMessage::Events(Err(vec![error])));
-    }
-
     /// Tells the thread to stop and returns at once (app exit, R99): the thread ends by itself
     /// when its current scan, if any, is done.
     pub fn detach(self) {}
@@ -51,6 +46,7 @@ impl FolderWatcher {
         let events_in = control.clone();
         let health = deps.health.clone();
         let library = deps.library.clone();
+        let pending = deps.pending.clone();
         let mut watch_loop = WatchLoop::new(folder, deps, events_in, messages);
         watch_loop.prepare(mode);
         let thread = thread::Builder::new()
@@ -58,6 +54,8 @@ impl FolderWatcher {
             .spawn(move || watch_loop.run())
             .inspect_err(|error| {
                 warn!(%error, "cannot start the folder watcher thread");
+                // The loop (and its OS watch) is dropped without running: release what it held.
+                pending.clear();
                 health.set_failed(WATCH_ERROR_THREAD);
                 library.publish_folder_status();
             })
