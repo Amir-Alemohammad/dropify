@@ -1,7 +1,7 @@
 use super::{PlayerState, TrackId};
 
-/// A core event as the desktop observers (window title, MPRIS, and later the tray and the
-/// notifier) get it from `CoreEventHub`: parsed once, and reduced to what they use.
+/// A core event as the desktop observers (window title, MPRIS, tray, notifier and suspend
+/// inhibitor) get it from `CoreEventHub`: parsed once, and reduced to what they use.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CoreEvent {
     /// `player:state`.
@@ -13,4 +13,6 @@ pub enum CoreEvent {
     /// The main window was created again (closed to the background, then shown): observers
     /// that put state on the window show it again.
     WindowCreated,
+    /// The settings were saved: observers that follow a setting read it again (R112).
+    SettingsChanged,
 }

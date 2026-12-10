@@ -39,7 +39,7 @@ impl CoreObserver for TitleObserver {
             // A tag edit of the playing track, or a new window that starts with the configured
             // title: show the last title again.
             CoreEvent::CurrentTrackEdited(_) | CoreEvent::WindowCreated => updater.refresh(),
-            CoreEvent::Position(_) => {}
+            CoreEvent::Position(_) | CoreEvent::SettingsChanged => {}
         }
     }
 }

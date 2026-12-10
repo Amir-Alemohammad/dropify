@@ -46,7 +46,7 @@ impl MprisPublisher {
             CoreEvent::Player(state) => self.player_changed(state),
             CoreEvent::Position(position_ms) => self.seeks.position(position_ms),
             CoreEvent::CurrentTrackEdited(id) => self.track_edited(id),
-            CoreEvent::WindowCreated => {}
+            CoreEvent::WindowCreated | CoreEvent::SettingsChanged => {}
         }
     }
 

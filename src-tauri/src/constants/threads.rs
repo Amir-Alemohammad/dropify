@@ -20,3 +20,9 @@ pub const MPRIS_THREAD_NAME: &str = "dropify-mpris";
 pub const TRAY_THREAD_NAME: &str = "dropify-tray";
 /// The thread that runs the tray's Play/Pause and Next requests.
 pub const TRAY_PLAYBACK_THREAD_NAME: &str = "dropify-tray-playback";
+/// The thread that hands notifications to the desktop's notification service.
+pub const NOTIFICATIONS_THREAD_NAME: &str = "dropify-notifications";
+/// The thread that announces the track that starts playing.
+pub const NOW_PLAYING_THREAD_NAME: &str = "dropify-now-playing";
+/// The thread that keeps the computer awake while music plays.
+pub const SUSPEND_THREAD_NAME: &str = "dropify-suspend";

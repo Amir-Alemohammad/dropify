@@ -1,0 +1,202 @@
+mod common;
+
+use std::sync::{Arc, Mutex};
+
+use common::TempHome;
+use dropify_lib::desktop::{CoreObserver, SuspendBackend, SuspendInhibitor, SuspendObserver};
+use dropify_lib::errors::AppError;
+use dropify_lib::paths::AppPaths;
+use dropify_lib::settings::SettingsStore;
+use dropify_lib::types::{CoreEvent, InhibitHandle, PlayerState, RepeatMode, SettingsPatch};
+
+/// Counts the inhibitions it hands out and the ones given back; no D-Bus.
+#[derive(Default)]
+struct FakeBackend {
+    log: Mutex<Vec<String>>,
+    next_cookie: Mutex<u32>,
+    failing: bool,
+}
+
+impl FakeBackend {
+    fn failing() -> Self {
+        Self {
+            failing: true,
+            ..Self::default()
+        }
+    }
+
+    fn log(&self) -> Vec<String> {
+        self.log.lock().unwrap().clone()
+    }
+
+    fn held(&self) -> usize {
+        let count = |prefix: &str| self.log().iter().filter(|e| e.starts_with(prefix)).count();
+        count("inhibit") - count("release")
+    }
+}
+
+impl SuspendBackend for FakeBackend {
+    fn inhibit(&self) -> Result<InhibitHandle, AppError> {
+        if self.failing {
+            self.log.lock().unwrap().push("failed".into());
+            return Err(AppError::Internal("no session bus".into()));
+        }
+        let mut cookie = self.next_cookie.lock().unwrap();
+        *cookie += 1;
+        self.log.lock().unwrap().push(format!("inhibit {cookie}"));
+        Ok(InhibitHandle::Cookie(*cookie))
+    }
+
+    fn release(&self, handle: InhibitHandle) {
+        if let InhibitHandle::Cookie(cookie) = handle {
+            self.log.lock().unwrap().push(format!("release {cookie}"));
+        }
+    }
+}
+
+struct Setup {
+    _home: TempHome,
+    backend: Arc<FakeBackend>,
+    settings: Arc<SettingsStore>,
+    observer: SuspendObserver,
+    inhibitor: Arc<SuspendInhibitor>,
+}
+
+impl Setup {
+    fn new(inhibit_suspend: bool) -> Self {
+        Self::with_backend(inhibit_suspend, FakeBackend::default())
+    }
+
+    fn with_backend(inhibit_suspend: bool, backend: FakeBackend) -> Self {
+        let home = TempHome::new();
+        let paths = AppPaths::with_root(home.path());
+        paths.ensure_dirs().unwrap();
+        let settings = Arc::new(SettingsStore::load(&paths));
+        let backend = Arc::new(backend);
+        let inhibitor = Arc::new(SuspendInhibitor::new(backend.clone(), settings.clone()));
+        let setup = Self {
+            _home: home,
+            backend,
+            settings,
+            observer: SuspendObserver::new(inhibitor.clone()),
+            inhibitor,
+        };
+        setup.set_inhibit(inhibit_suspend);
+        setup
+    }
+
+    fn set_inhibit(&self, inhibit_suspend: bool) {
+        let patch = SettingsPatch {
+            inhibit_suspend: Some(inhibit_suspend),
+            ..SettingsPatch::default()
+        };
+        self.settings.update_patch(&patch).unwrap();
+        self.observer.observe(CoreEvent::SettingsChanged);
+    }
+
+    fn player(&self, playing: bool) {
+        self.observer.observe(player_state(playing));
+    }
+}
+
+fn player_state(playing: bool) -> CoreEvent {
+    CoreEvent::Player(PlayerState {
+        current: None,
+        playing,
+        position_ms: 0,
+        duration_ms: 60_000,
+        volume: 50,
+        muted: false,
+        shuffle: false,
+        repeat: RepeatMode::Off,
+        context_label: None,
+    })
+}
+
+#[test]
+fn playing_inhibits_suspend_once() {
+    let setup = Setup::new(true);
+    setup.player(true);
+    assert_eq!(setup.backend.log(), ["inhibit 1"]);
+}
+
+#[test]
+fn more_player_states_while_playing_do_not_inhibit_again() {
+    let setup = Setup::new(true);
+    setup.player(true);
+    setup.player(true);
+    setup.observer.observe(CoreEvent::Position(5_000));
+    setup.observer.observe(CoreEvent::SettingsChanged);
+    assert_eq!(setup.backend.log(), ["inhibit 1"]);
+}
+
+#[test]
+fn pausing_releases_the_inhibition() {
+    let setup = Setup::new(true);
+    setup.player(true);
+    setup.player(false);
+    assert_eq!(setup.backend.log(), ["inhibit 1", "release 1"]);
+    setup.player(true);
+    assert_eq!(setup.backend.log(), ["inhibit 1", "release 1", "inhibit 2"]);
+}
+
+#[test]
+fn nothing_is_inhibited_when_the_setting_is_off() {
+    let setup = Setup::new(false);
+    setup.player(true);
+    setup.player(false);
+    assert!(setup.backend.log().is_empty());
+}
+
+#[test]
+fn turning_the_setting_off_while_playing_releases() {
+    let setup = Setup::new(true);
+    setup.player(true);
+    setup.set_inhibit(false);
+    assert_eq!(setup.backend.log(), ["inhibit 1", "release 1"]);
+}
+
+#[test]
+fn turning_the_setting_on_while_playing_inhibits() {
+    let setup = Setup::new(false);
+    setup.player(true);
+    setup.set_inhibit(true);
+    assert_eq!(setup.backend.log(), ["inhibit 1"]);
+}
+
+#[test]
+fn shutting_down_releases_and_keeps_it_released() {
+    let setup = Setup::new(true);
+    setup.player(true);
+    setup.inhibitor.shut_down();
+    setup.player(true);
+    setup.set_inhibit(true);
+    assert_eq!(setup.backend.log(), ["inhibit 1", "release 1"]);
+}
+
+#[test]
+fn dropping_the_inhibitor_releases() {
+    let Setup {
+        _home,
+        backend,
+        settings: _settings,
+        observer,
+        inhibitor,
+    } = Setup::new(true);
+    observer.observe(player_state(true));
+    drop(observer);
+    drop(inhibitor);
+    assert_eq!(backend.log(), ["inhibit 1", "release 1"]);
+    assert_eq!(backend.held(), 0);
+}
+
+#[test]
+fn a_failed_inhibition_is_not_retried_until_playback_starts_again() {
+    let setup = Setup::with_backend(true, FakeBackend::failing());
+    setup.player(true);
+    setup.player(true);
+    assert_eq!(setup.backend.log(), ["failed"]);
+    setup.player(false);
+    setup.player(true);
+    assert_eq!(setup.backend.log(), ["failed", "failed"]);
+}

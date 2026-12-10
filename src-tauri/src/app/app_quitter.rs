@@ -1,6 +1,9 @@
+use std::sync::Arc;
+
 use tauri::{AppHandle, Manager};
 
 use super::{AppState, LoggerSlot};
+use crate::desktop::SuspendInhibitor;
 
 /// The one way Dropify quits (FR-009-9): Ctrl+Q, closing the window when it does not keep
 /// playing, and the tray's Quit all go through here.
@@ -20,13 +23,21 @@ impl AppQuitter {
         self.handle.exit(0);
     }
 
-    /// The last steps on `RunEvent::Exit`: stop the watcher, save the session and drop the
-    /// logger guard so the last lines are written.
+    /// The last steps on `RunEvent::Exit`: let the computer suspend again, stop the watcher,
+    /// save the session and drop the logger guard so the last lines are written.
     pub fn shut_down(&self) {
+        self.release_suspend();
         self.stop_watcher();
         self.save_player();
         if let Some(slot) = self.handle.try_state::<LoggerSlot>() {
             slot.release();
+        }
+    }
+
+    /// The observer threads are not joined on exit, so the inhibition is given back here.
+    fn release_suspend(&self) {
+        if let Some(inhibitor) = self.handle.try_state::<Arc<SuspendInhibitor>>() {
+            inhibitor.shut_down();
         }
     }
 

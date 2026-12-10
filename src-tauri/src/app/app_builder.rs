@@ -6,12 +6,16 @@ use tauri::{App, AppHandle, Builder, Manager, RunEvent, Window, WindowEvent, Wry
 use super::{AppQuitter, AppState, Logger, LoggerSlot, ServiceHandle};
 use crate::commands;
 use crate::constants::db::DB_FILE_NAME;
-use crate::constants::threads::{MPRIS_THREAD_NAME, STARTUP_THREAD_NAME, WINDOW_TITLE_THREAD_NAME};
+use crate::constants::threads::{
+    MPRIS_THREAD_NAME, NOW_PLAYING_THREAD_NAME, STARTUP_THREAD_NAME, SUSPEND_THREAD_NAME,
+    WINDOW_TITLE_THREAD_NAME,
+};
 use crate::constants::window_title::MAIN_WINDOW_LABEL;
 use crate::db::Database;
 use crate::desktop::{
-    CoreEventHub, MprisObserver, TitleObserver, TrayCommands, TrayMenu, TrayPlayback,
-    WindowLifecycle,
+    CoreEventHub, DbusSuspendBackend, DesktopNotifier, FreedesktopNotifications, MprisObserver,
+    NotificationSender, NowPlayingObserver, SuspendInhibitor, SuspendObserver, TitleObserver,
+    TrayCommands, TrayMenu, TrayPlayback, WindowLifecycle,
 };
 use crate::errors::AppError;
 use crate::events::{EventEmitter, EventSink};
@@ -19,7 +23,7 @@ use crate::library::LibraryService;
 use crate::metadata::TagBackupOrphans;
 use crate::paths::AppPaths;
 use crate::settings::SettingsStore;
-use crate::types::CloseAction;
+use crate::types::{CloseAction, CoreEvent};
 
 /// Assembles the Tauri builder: state, setup hooks and (later) commands and plugins.
 #[derive(Debug, Default)]
@@ -37,13 +41,19 @@ impl AppBuilder {
                 let hub = Arc::new(CoreEventHub::new(Arc::new(app.handle().clone())));
                 let lifecycle = Arc::new(WindowLifecycle::new(app.handle().clone(), hub.clone()));
                 app.manage(lifecycle.clone());
-                let state = Self::create_state(app, hub.clone(), lifecycle.clone())?;
+                let notifications: Arc<dyn NotificationSender> =
+                    Arc::new(FreedesktopNotifications::start());
+                let state =
+                    Self::create_state(app, hub.clone(), lifecycle.clone(), notifications.clone())?;
                 let library = state.library.clone();
                 if let Ok(service) = library.service() {
                     title_observer.bind(service.catalog());
                     hub.register(WINDOW_TITLE_THREAD_NAME, title_observer.clone());
                 }
+                Self::publish_settings_changes(&state, &hub);
                 Self::start_mpris(app.handle(), &state, &hub);
+                Self::start_now_playing(&state, &hub, notifications, lifecycle.clone());
+                Self::start_suspend_inhibitor(app, &state, &hub);
                 Self::start_tray(app.handle(), &state, &hub, lifecycle);
                 app.manage(state);
                 Self::start_library_in_background(app.handle().clone(), library);
@@ -165,6 +175,46 @@ impl AppBuilder {
         }
     }
 
+    /// Tells the observers that follow a setting to read it again (R110, R112).
+    fn publish_settings_changes(state: &AppState, hub: &Arc<CoreEventHub>) {
+        let hub = hub.clone();
+        state
+            .settings
+            .subscribe(Arc::new(move |_| hub.publish(CoreEvent::SettingsChanged)));
+    }
+
+    /// Announces the track that starts playing while the window is not in front (FR-009-8).
+    fn start_now_playing(
+        state: &AppState,
+        hub: &CoreEventHub,
+        notifications: Arc<dyn NotificationSender>,
+        lifecycle: Arc<WindowLifecycle>,
+    ) {
+        if let Ok(library) = state.library.service() {
+            let observer = NowPlayingObserver::new(
+                notifications,
+                state.settings.clone(),
+                lifecycle,
+                library.catalog(),
+            );
+            hub.register(NOW_PLAYING_THREAD_NAME, Arc::new(observer));
+        }
+    }
+
+    /// Keeps the computer awake while music plays (FR-009-12). Managed, so that quitting
+    /// releases it.
+    fn start_suspend_inhibitor(app: &App<Wry>, state: &AppState, hub: &CoreEventHub) {
+        let inhibitor = Arc::new(SuspendInhibitor::new(
+            Arc::new(DbusSuspendBackend::default()),
+            state.settings.clone(),
+        ));
+        app.manage(inhibitor.clone());
+        hub.register(
+            SUSPEND_THREAD_NAME,
+            Arc::new(SuspendObserver::new(inhibitor)),
+        );
+    }
+
     /// Shows the tray icon (when the setting is on) and keeps it in step with the setting and
     /// the player (FR-009-7).
     fn start_tray(
@@ -213,6 +263,7 @@ impl AppBuilder {
         app: &App<Wry>,
         events_sink: Arc<dyn EventSink>,
         focus: Arc<WindowLifecycle>,
+        notifications: Arc<dyn NotificationSender>,
     ) -> Result<AppState, AppError> {
         let paths = AppPaths::from_env()?;
         paths.ensure_dirs()?;
@@ -225,7 +276,12 @@ impl AppBuilder {
             tracing::error!("could not open the library database: {error}");
         }
         Ok(AppState::with_window_focus(
-            paths, settings, events, database, focus,
+            paths,
+            settings,
+            events,
+            database,
+            focus,
+            Arc::new(DesktopNotifier::new(notifications)),
         ))
     }
 }

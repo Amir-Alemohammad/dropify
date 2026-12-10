@@ -10,8 +10,8 @@ use crate::player::{PlayerDeps, PlayerService, RodioOutput};
 use crate::playlists::PlaylistService;
 use crate::settings::SettingsStore;
 use crate::watcher::{
-    AlwaysFocused, FolderChooser, FolderWatchController, NewTrackAnnouncer, NoopNewTrackNotifier,
-    PendingDownloads, WatchHealth, WatcherDeps, WindowFocus,
+    AlwaysFocused, FolderChooser, FolderWatchController, NewTrackAnnouncer, NewTrackNotifier,
+    NoopNewTrackNotifier, PendingDownloads, WatchHealth, WatcherDeps, WindowFocus,
 };
 
 /// Shared state managed by Tauri. Grows as services are added.
@@ -40,16 +40,25 @@ impl AppState {
         events: EventEmitter,
         database: Result<Database, AppError>,
     ) -> Self {
-        Self::with_window_focus(paths, settings, events, database, Arc::new(AlwaysFocused))
+        Self::with_window_focus(
+            paths,
+            settings,
+            events,
+            database,
+            Arc::new(AlwaysFocused),
+            Arc::new(NoopNewTrackNotifier),
+        )
     }
 
-    /// State that notifies new downloads while `focus` says the window is not in front.
+    /// State that notifies new downloads through `notifier` while `focus` says the window is
+    /// not in front.
     pub fn with_window_focus(
         paths: AppPaths,
         settings: SettingsStore,
         events: EventEmitter,
         database: Result<Database, AppError>,
         focus: Arc<dyn WindowFocus>,
+        notifier: Arc<dyn NewTrackNotifier>,
     ) -> Self {
         let settings = Arc::new(settings);
         let (library, player, playlists, watcher, chooser) = match database {
@@ -71,7 +80,7 @@ impl AppState {
                     library.catalog(),
                     events.clone(),
                     settings.clone(),
-                    Arc::new(NoopNewTrackNotifier),
+                    notifier,
                     focus,
                     Arc::new(SystemTickClock::new()),
                 ));
