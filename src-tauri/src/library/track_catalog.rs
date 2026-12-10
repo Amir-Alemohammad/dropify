@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use tracing::warn;
 
-use super::{Clock, TrackDetailsMapper, TrackMapper, TrackRepository, TrackRow};
+use super::{Clock, NewBaseline, TrackDetailsMapper, TrackMapper, TrackRepository, TrackRow};
 use crate::db::Database;
 use crate::errors::AppError;
 use crate::metadata::CoverCache;
@@ -11,11 +11,11 @@ use crate::types::{Track, TrackDetails, TrackId};
 
 /// Present tracks as the UI sees them. "New" means first seen after the last scan of the
 /// previous session, which is fixed when the catalog is created, and until a play or a week
-/// has passed.
+/// has passed. Without a previous session the first finished scan sets it (R103).
 pub struct TrackCatalog {
     repo: TrackRepository,
     covers: Arc<CoverCache>,
-    previous_scan_at: Option<i64>,
+    baseline: NewBaseline,
     clock: Arc<dyn Clock>,
 }
 
@@ -29,8 +29,18 @@ impl TrackCatalog {
         Self {
             repo,
             covers,
-            previous_scan_at,
+            baseline: NewBaseline::starting_at(previous_scan_at),
             clock,
+        }
+    }
+
+    /// Call after a scan finishes: in a first-ever session, the start of that scan becomes the
+    /// "New" baseline, so tracks it found stay not new and later ones are new.
+    pub fn adopt_latest_scan_as_baseline(&self) {
+        match self.repo.last_scan_started_at() {
+            Ok(Some(started_at)) => self.baseline.set_if_unset(started_at),
+            Ok(None) => {}
+            Err(error) => warn!(%error, "cannot read the last scan start"),
         }
     }
 
@@ -69,6 +79,6 @@ impl TrackCatalog {
     }
 
     fn to_track(&self, row: &TrackRow) -> Track {
-        TrackMapper::to_track(row, self.previous_scan_at, self.clock.now(), &self.covers)
+        TrackMapper::to_track(row, self.baseline.get(), self.clock.now(), &self.covers)
     }
 }

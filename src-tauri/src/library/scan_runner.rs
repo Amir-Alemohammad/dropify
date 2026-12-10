@@ -82,6 +82,7 @@ impl ScanRunner {
         let before = self.catalog.all()?;
         self.known_artists.refresh();
         let report = self.scan(root, options)?;
+        self.catalog.adopt_latest_scan_as_baseline();
         self.known_artists.refresh();
         self.events.emit(LIBRARY_SCAN_FINISHED, &report);
         let after = self.catalog.all()?;

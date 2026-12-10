@@ -10,7 +10,7 @@ pub struct TrackMapper;
 
 impl TrackMapper {
     /// `previous_scan_at` is the last scan of the previous session (unix seconds); `None`
-    /// means no scan has ever finished, so nothing is new. `now` (unix seconds) ends the
+    /// means no scan has finished yet this session, so nothing is new. `now` (unix seconds) ends the
     /// "New" badge after a week. `covers` supplies the cached cover file path.
     pub fn to_track(
         row: &TrackRow,
