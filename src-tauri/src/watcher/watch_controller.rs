@@ -24,8 +24,16 @@ impl FolderWatchController {
         *running = Some(FolderWatcher::start(folder, self.deps.clone()));
     }
 
+    /// Stops the watcher and waits for its thread.
     pub fn stop(&self) {
         Self::stop_running(&mut self.lock());
+    }
+
+    /// Signals the watcher to stop without waiting for it: the app is exiting (R99).
+    pub fn shutdown(&self) {
+        if let Some(watcher) = self.lock().take() {
+            watcher.detach();
+        }
     }
 
     /// Watches `folder` from scratch, e.g. after the owner chose it or pressed Retry.

@@ -19,7 +19,8 @@ use dropify_lib::paths::AppPaths;
 use dropify_lib::settings::SettingsStore;
 use dropify_lib::types::{ScanLimits, Settings, Track, TrackId, WatchTiming};
 use dropify_lib::watcher::{
-    FolderWatcher, NewTracksSink, PendingDownloads, PlayableProbe, WatchHealth, WatcherDeps,
+    FolderWatchController, FolderWatcher, NewTracksSink, PendingDownloads, PlayableProbe,
+    WatchHealth, WatcherDeps,
 };
 use tempfile::TempDir;
 
@@ -49,6 +50,7 @@ struct Harness {
     _home: TempDir,
     root: TempDir,
     events: Arc<RecordingSink>,
+    source: Arc<FakeMetadataSource>,
     ids: Arc<RecordingIds>,
     library: Arc<LibraryService>,
     health: WatchHealth,
@@ -77,11 +79,12 @@ impl Harness {
             min_bytes: 1,
             ..ScanLimits::default()
         };
+        let source = Arc::new(FakeMetadataSource::default());
         let mut library_deps = LibraryDeps::new(
             Arc::new(Database::open_in_memory().unwrap()),
             settings,
             EventEmitter::new(events.clone()),
-            Arc::new(FakeMetadataSource::default()),
+            source.clone(),
             Arc::new(CoverCache::new(&paths.cache_dir().join("covers"))),
             Arc::new(KnownArtists::default()),
         );
@@ -110,6 +113,7 @@ impl Harness {
             _home: home,
             root,
             events,
+            source,
             ids,
             library,
             health,
@@ -129,6 +133,16 @@ impl Harness {
 
     fn tracks(&self) -> Vec<Track> {
         self.library.list_tracks().unwrap()
+    }
+
+    /// A complete file that its writer still has open and has just written.
+    fn open_download(&self, fixture_name: &str, name: &str) -> (PathBuf, File) {
+        let path = self.music().join(name);
+        let mut file = File::create(&path).unwrap();
+        file.write_all(&fs::read(fixture(fixture_name)).unwrap())
+            .unwrap();
+        file.flush().unwrap();
+        (path, file)
     }
 
     fn drop_in(&self, fixture_name: &str, name: &str) {
@@ -168,7 +182,12 @@ fn a_file_being_written_is_not_listed_and_is_listed_once_after_it_settles() {
     let watcher = h.start();
     let dest = h.music().join("download.mp3");
     write_slowly("tone-cbr.mp3", &dest, 5, Duration::from_millis(150), || {
-        assert!(h.tracks().is_empty(), "listed while still being written");
+        wait_for("the path to be pending", || h.deps.pending.contains(&dest));
+        h.library.rescan().unwrap();
+        assert!(
+            h.tracks().is_empty(),
+            "listed by a scan while being written"
+        );
     });
     wait_for("the track to be listed", || h.tracks().len() == 1);
     thread::sleep(Duration::from_millis(600));
@@ -176,6 +195,82 @@ fn a_file_being_written_is_not_listed_and_is_listed_once_after_it_settles() {
     let listed = h.tracks()[0].id;
     assert_eq!(h.ids.pushes(), vec![vec![listed]]);
     watcher.stop();
+}
+
+#[test]
+fn a_download_going_on_when_the_watch_starts_is_not_listed_by_the_startup_scan() {
+    let h = Harness::new();
+    let (_path, file) = h.open_download("tone-cbr.mp3", "running.mp3");
+    let watcher = FolderWatcher::start(h.music(), h.deps.clone());
+    h.library.rescan().unwrap(); // the start-up scan, which follows the watcher's start
+    assert!(h.tracks().is_empty());
+    drop(file);
+    wait_for("the track once it is closed", || h.tracks().len() == 1);
+    watcher.stop();
+}
+
+#[test]
+fn a_download_going_on_when_polling_begins_is_not_listed() {
+    let h = Harness::new();
+    let (_path, file) = h.open_download("tone-cbr.mp3", "running.mp3");
+    let watcher = FolderWatcher::start_polling(h.music(), h.deps.clone());
+    h.library.rescan().unwrap();
+    thread::sleep(Duration::from_millis(150)); // its own rescan runs in here, inside the settle window
+    assert!(h.tracks().is_empty());
+    drop(file);
+    watcher.stop();
+}
+
+#[test]
+fn a_download_going_on_when_the_folder_returns_is_not_listed() {
+    let h = Harness::new();
+    let watcher = h.start();
+    fs::remove_dir_all(h.music()).unwrap();
+    wait_for("not watching", || !h.health.is_watching());
+    fs::create_dir(h.music()).unwrap();
+    let (_path, file) = h.open_download("tone-cbr.mp3", "running.mp3");
+    wait_for("watching again", || h.health.is_watching());
+    thread::sleep(Duration::from_millis(150)); // the recovery rescan runs in here, inside the settle window
+    assert!(h.tracks().is_empty());
+    drop(file);
+    watcher.stop();
+}
+
+#[test]
+fn a_download_that_gave_up_is_not_listed_by_a_rescan() {
+    let mut h = Harness::new();
+    h.deps.timing.give_up_after = Duration::from_millis(700);
+    let watcher = h.start();
+    let (path, file) = h.open_download("tone-cbr.mp3", "stalled.mp3");
+    thread::sleep(Duration::from_millis(1500)); // idle and open for twice the give-up time
+    h.library.rescan().unwrap();
+    assert!(h.tracks().is_empty());
+    assert!(h.deps.pending.contains(&path));
+    drop(file); // new activity: it settles and is listed
+    wait_for("the track after its close", || h.tracks().len() == 1);
+    watcher.stop();
+}
+
+#[test]
+fn exit_does_not_wait_for_a_scan_the_watcher_is_running() {
+    let h = Harness::new();
+    let (entered, entered_rx) = std::sync::mpsc::channel();
+    let (release, release_rx) = std::sync::mpsc::channel::<()>();
+    let (entered, release_rx) = (Mutex::new(entered), Mutex::new(release_rx));
+    h.source.on_read(move |_| {
+        let _ = entered.lock().unwrap().send(());
+        let _ = release_rx.lock().unwrap().recv();
+    });
+    let controller = FolderWatchController::new(h.deps.clone());
+    controller.start(h.music());
+    h.drop_in("tone-cbr.mp3", "song.mp3");
+    entered_rx
+        .recv_timeout(DEADLINE)
+        .expect("the scan to start");
+    let started = Instant::now();
+    controller.shutdown();
+    assert!(started.elapsed() < Duration::from_secs(1));
+    drop(release);
 }
 
 #[test]

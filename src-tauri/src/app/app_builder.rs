@@ -36,10 +36,12 @@ impl AppBuilder {
                     title_sink.bind(service.catalog());
                 }
                 app.manage(state);
+                // The watcher first, so downloads already going on are pending before the
+                // start-up scan walks the folder (R97).
+                Self::start_watcher(app.handle());
                 if let Ok(service) = library.service() {
                     service.start();
                 }
-                Self::start_watcher(app.handle());
                 Ok(())
             })
             .plugin(tauri_plugin_dialog::init())
@@ -113,7 +115,7 @@ impl AppBuilder {
             return;
         };
         if let Ok(watcher) = state.watcher.service() {
-            watcher.stop();
+            watcher.shutdown();
         }
     }
 

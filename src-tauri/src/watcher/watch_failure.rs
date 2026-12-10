@@ -1,11 +1,8 @@
 use notify::ErrorKind;
 
 use crate::constants::watch::{
-    WATCH_ERROR_FOLDER_MISSING, WATCH_ERROR_INOTIFY_LIMIT, WATCH_ERROR_PREFIX,
+    NO_SPACE_OS_ERROR, WATCH_ERROR_FOLDER_MISSING, WATCH_ERROR_INOTIFY_LIMIT, WATCH_ERROR_PREFIX,
 };
-
-/// ENOSPC: inotify reports a full watch table this way too.
-const NO_SPACE_OS_ERROR: i32 = 28;
 
 /// Why the OS watch could not start or went away.
 #[derive(Debug, Clone, PartialEq, Eq)]

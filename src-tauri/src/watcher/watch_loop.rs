@@ -8,18 +8,10 @@ use tracing::{info, warn};
 use super::watch_message::WatchMessage;
 use super::watch_source::WatchSource;
 use super::{
-    DownloadSettler, FolderPoller, NativeWatch, WatchEventMapper, WatchFailure, WatcherDeps,
+    DownloadSettler, FolderPoller, FolderSnapshot, NativeWatch, WatchEventMapper, WatchFailure,
+    WatcherDeps,
 };
-use crate::types::{FileActivity, SettleOutcome, WatchChange};
-
-/// How the loop picks its first source.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum StartMode {
-    /// Try the OS watch; fall back when it fails.
-    Native,
-    /// Poll from the start (tests drive the fallback without exhausting inotify).
-    Polling,
-}
+use crate::types::{SettleOutcome, WatchChange, WatchStartMode};
 
 /// The body of the `folder-watcher` thread: feeds OS events or polls into the settler, asks the
 /// library to rescan when something settles or goes away, and keeps the watch healthy.
@@ -57,30 +49,37 @@ impl WatchLoop {
         }
     }
 
-    pub fn run(mut self, mode: StartMode) {
-        self.begin(mode);
-        while self.wait_for_work() {
-            self.tick();
+    /// Picks the first source and seeds the settler (R97). Runs on the caller's thread, so
+    /// that when it returns the watch is up and in-progress downloads are already pending:
+    /// the start-up scan can follow at once.
+    pub fn prepare(&mut self, mode: WatchStartMode) {
+        match mode {
+            WatchStartMode::Native => self.try_native(false),
+            WatchStartMode::Polling => self.enter_polling(&WatchFailure::InotifyLimit),
+        }
+    }
+
+    pub fn run(mut self) {
+        let mut next_tick = Instant::now() + self.deps.timing.tick;
+        while self.wait_until(next_tick) {
+            if Instant::now() >= next_tick {
+                self.tick();
+                next_tick = Instant::now() + self.deps.timing.tick;
+            }
         }
         self.finish();
     }
 
-    /// Waits for a message or the next tick; false when the loop should end.
-    fn wait_for_work(&mut self) -> bool {
-        match self.messages.recv_timeout(self.deps.timing.tick) {
+    /// Waits for a message or the deadline; false when the loop should end.
+    fn wait_until(&mut self, deadline: Instant) -> bool {
+        let wait = deadline.saturating_duration_since(Instant::now());
+        match self.messages.recv_timeout(wait) {
             Ok(WatchMessage::Events(result)) => {
                 self.handle_events(result);
                 true
             }
             Ok(WatchMessage::Stop) | Err(RecvTimeoutError::Disconnected) => false,
             Err(RecvTimeoutError::Timeout) => true,
-        }
-    }
-
-    fn begin(&mut self, mode: StartMode) {
-        match mode {
-            StartMode::Native => self.try_native(false),
-            StartMode::Polling => self.enter_polling(&WatchFailure::InotifyLimit),
         }
     }
 
@@ -105,14 +104,12 @@ impl WatchLoop {
 
     fn apply(&mut self, change: WatchChange) {
         match change {
-            WatchChange::Activity(path, activity) => self.observe(&path, activity),
+            WatchChange::Activity(path, activity) => {
+                self.settler.observe(&path, activity);
+            }
             WatchChange::Gone(path) => self.settler.forget(&path),
             WatchChange::RescanNeeded => self.rescan_needed = true,
         }
-    }
-
-    fn observe(&mut self, path: &std::path::Path, activity: FileActivity) {
-        self.settler.observe(path, activity);
     }
 
     fn tick(&mut self) {
@@ -150,6 +147,7 @@ impl WatchLoop {
         match started {
             Ok(watch) => {
                 self.source = WatchSource::Native(watch);
+                self.seed_recent_downloads();
                 self.rescan_needed |= rescan_after;
                 self.report(self.deps.health.set_watching());
             }
@@ -166,10 +164,22 @@ impl WatchLoop {
         ) {
             Ok(poller) => {
                 self.source = WatchSource::Polling(poller);
+                self.seed_recent_downloads();
                 self.rescan_needed = true;
                 self.report(self.deps.health.set_failed(&failure.message()));
             }
             Err(_) => self.enter_missing(),
+        }
+    }
+
+    /// Makes recently modified files pending before any scan walks them (R97): a download
+    /// already going on when the watch (re)starts has no event the watcher could have seen.
+    fn seed_recent_downloads(&mut self) {
+        let Ok(snapshot) = FolderSnapshot::take(&self.folder, self.deps.limits) else {
+            return;
+        };
+        for path in snapshot.modified_within(self.deps.timing.give_up_after) {
+            self.settler.observe_polled(&path);
         }
     }
 
@@ -214,7 +224,9 @@ impl WatchLoop {
 
     /// At most one scan per tick, however many things asked for it.
     fn rescan_if_needed(&mut self) {
-        if !std::mem::take(&mut self.rescan_needed) {
+        let wanted = std::mem::take(&mut self.rescan_needed);
+        // With the folder missing there is nothing to scan; recovery asks for a rescan itself.
+        if !wanted || matches!(self.source, WatchSource::Missing { .. }) {
             return;
         }
         match self.deps.library.scan_for_watcher() {

@@ -179,6 +179,30 @@ fn gives_up_on_a_download_left_idle_and_open() {
     h.wait(0);
     assert!(h.wait(GIVE_UP_MS - 1).is_empty());
     assert_eq!(h.wait(1), vec![SettleOutcome::GaveUp(path.clone())]);
+    assert!(
+        h.settler.pending().contains(&path),
+        "a given-up path stays held (R98)"
+    );
+}
+
+#[test]
+fn a_given_up_path_is_released_by_its_removal_and_held_again_by_new_activity() {
+    let mut h = Harness::new();
+    let path = h.file("a.mp3", BIG);
+    h.settler.observe(&path, FileActivity::Written);
+    h.wait(GIVE_UP_MS);
+    assert!(h.settler.pending().contains(&path));
+    assert!(h.wait(STABLE_MS).is_empty(), "no longer probed or reported");
+    h.settler.observe(&path, FileActivity::Closed);
+    assert_eq!(
+        h.wait(STABLE_MS),
+        vec![SettleOutcome::Settled(path.clone())]
+    );
+    assert!(!h.settler.pending().contains(&path));
+
+    h.settler.observe(&path, FileActivity::Written);
+    h.wait(GIVE_UP_MS);
+    h.settler.forget(&path);
     assert!(!h.settler.pending().contains(&path));
 }
 

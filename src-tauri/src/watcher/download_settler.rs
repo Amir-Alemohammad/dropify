@@ -14,7 +14,8 @@ use crate::types::{AudioFormat, FileActivity, SettleOutcome};
 
 /// Holds new files back until they are complete (FR-004-2, R91): the size has not changed for
 /// [`SETTLE_STABLE_FOR`], no writer has the file open, and it decodes. A download with no
-/// activity for [`SETTLE_GIVE_UP_AFTER`] is given up on; a growing one is held for good.
+/// activity for [`SETTLE_GIVE_UP_AFTER`] is given up on: it stops being probed but stays in
+/// `pending` (so no scan lists it) until a new event for it or its removal.
 pub struct DownloadSettler {
     clock: Arc<dyn TickClock>,
     probe: Arc<dyn DecodeProbe>,
@@ -103,6 +104,12 @@ impl DownloadSettler {
         for path in paths {
             match self.check(&path, now) {
                 Some(SettleOutcome::Pending) => {}
+                Some(outcome @ SettleOutcome::GaveUp(_)) => {
+                    // Held for good (R98): no longer probed, still skipped by every scan until
+                    // a new event for it arrives or it is removed.
+                    self.candidates.remove(&path);
+                    outcomes.push(outcome);
+                }
                 Some(outcome) => {
                     self.forget(&path);
                     outcomes.push(outcome);

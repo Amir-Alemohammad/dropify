@@ -1,9 +1,9 @@
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use super::folder_snapshot::{FolderSnapshot, SnapshotChanges};
+use super::folder_snapshot::FolderSnapshot;
 use crate::errors::AppError;
-use crate::types::ScanLimits;
+use crate::types::{ScanLimits, SnapshotChanges};
 
 /// The polling fallback: every `interval` it compares the folder with how it looked last time.
 pub struct FolderPoller {

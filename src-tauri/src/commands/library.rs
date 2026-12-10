@@ -18,14 +18,23 @@ pub async fn choose_folder(
     state: State<'_, AppState>,
     path: String,
 ) -> Result<FolderStatus, AppError> {
-    let folder = PathBuf::from(&path);
-    let status = run_blocking(&state, move |library| library.choose_folder(&path)).await?;
+    let previous = PathBuf::from(state.settings.get().watched_folder);
+    // The watcher goes first, so downloads going on in the new folder are pending before its
+    // scan (R97); a failed choice puts the old folder back.
+    restart_watcher(&state, PathBuf::from(&path)).await?;
+    let result = run_blocking(&state, move |library| library.choose_folder(&path)).await;
+    if result.is_err() {
+        restart_watcher(&state, previous).await?;
+    }
+    result
+}
+
+/// Stopping the old watcher waits for its thread, so this stays off the async runtime.
+async fn restart_watcher(state: &AppState, folder: PathBuf) -> Result<(), AppError> {
     let watcher = state.watcher.service()?.clone();
-    // Stopping the old watcher waits for its thread, so keep it off the async runtime.
     tauri::async_runtime::spawn_blocking(move || watcher.restart(folder))
         .await
-        .map_err(|error| AppError::Internal(format!("background task failed: {error}")))?;
-    Ok(status)
+        .map_err(|error| AppError::Internal(format!("background task failed: {error}")))
 }
 
 #[tauri::command(rename_all = "snake_case")]

@@ -21,7 +21,7 @@ mod watcher_deps;
 pub use decode_probe::{DecodeProbe, PlayableProbe};
 pub use download_settler::DownloadSettler;
 pub use folder_poller::FolderPoller;
-pub use folder_snapshot::{FolderSnapshot, SnapshotChanges};
+pub use folder_snapshot::FolderSnapshot;
 pub use folder_watcher::FolderWatcher;
 pub use native_watch::NativeWatch;
 pub use new_tracks_sink::{NewTracksSink, NoopNewTracksSink};
