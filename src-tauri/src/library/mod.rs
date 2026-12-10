@@ -47,6 +47,7 @@ pub use library_deps::LibraryDeps;
 pub use library_scanner::LibraryScanner;
 pub use library_service::LibraryService;
 pub use missing_pool::MissingPool;
+pub use ogg_probe::OggProbe;
 pub use override_repository::OverrideRepository;
 pub use progress_throttle::ProgressThrottle;
 pub use scan_gate::ScanGate;

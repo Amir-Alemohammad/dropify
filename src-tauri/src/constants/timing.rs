@@ -23,3 +23,13 @@ pub const OUTPUT_IDLE_RELEASE_TICKS: u32 =
 pub const LISTEN_STEP_MAX: std::time::Duration = std::time::Duration::from_secs(1);
 /// How often a playing session is saved, so a crash loses little (FR-005-16).
 pub const SESSION_AUTOSAVE_INTERVAL: std::time::Duration = std::time::Duration::from_secs(15);
+/// A downloaded file must keep the same size this long before it is listed (FR-004-2).
+pub const SETTLE_STABLE_FOR: std::time::Duration = std::time::Duration::from_secs(3);
+/// A download that has not settled this long after it was first seen is given up on.
+pub const SETTLE_GIVE_UP_AFTER: std::time::Duration = std::time::Duration::from_secs(10 * 60);
+/// New tracks found within this window are announced together in one notification.
+pub const NEW_TRACKS_GROUP_WINDOW: std::time::Duration = std::time::Duration::from_secs(10);
+/// How often the folder is rescanned when the OS watcher is unavailable.
+pub const POLL_FALLBACK_INTERVAL: std::time::Duration = std::time::Duration::from_secs(60);
+/// A track keeps its "New" badge at most this long.
+pub const NEW_BADGE_MAX_AGE: std::time::Duration = std::time::Duration::from_secs(7 * 86_400);

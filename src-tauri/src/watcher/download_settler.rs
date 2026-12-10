@@ -1,0 +1,138 @@
+use std::collections::HashMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use super::candidate::Candidate;
+use super::{DecodeProbe, PendingDownloads};
+use crate::constants::formats::{IGNORED_TEMP_PATTERNS, SUPPORTED_EXTENSIONS};
+use crate::constants::limits::MIN_AUDIO_BYTES;
+use crate::constants::timing::{SETTLE_GIVE_UP_AFTER, SETTLE_STABLE_FOR};
+use crate::library::TickClock;
+use crate::types::{FileActivity, SettleOutcome};
+
+/// Holds new files back until they are complete (FR-004-2, R91): the size has not changed for
+/// [`SETTLE_STABLE_FOR`], no writer has the file open, and it decodes.
+pub struct DownloadSettler {
+    clock: Arc<dyn TickClock>,
+    probe: Arc<dyn DecodeProbe>,
+    candidates: HashMap<PathBuf, Candidate>,
+    pending: PendingDownloads,
+}
+
+impl DownloadSettler {
+    pub fn new(clock: Arc<dyn TickClock>, probe: Arc<dyn DecodeProbe>) -> Self {
+        Self {
+            clock,
+            probe,
+            candidates: HashMap::new(),
+            pending: PendingDownloads::new(),
+        }
+    }
+
+    /// The shared set of paths still held; the scanner reads it.
+    pub fn pending(&self) -> PendingDownloads {
+        self.pending.clone()
+    }
+
+    /// Registers or refreshes a path the OS reported.
+    pub fn observe(&mut self, path: &Path, activity: FileActivity) -> SettleOutcome {
+        if Self::is_ignored(path) {
+            return SettleOutcome::Ignored;
+        }
+        let now = self.clock.now_ms();
+        let candidate = self.track(path, now, false);
+        candidate.polled = false;
+        match activity {
+            FileActivity::Written => {
+                candidate.open_for_write = true;
+                candidate.stable_since = now;
+            }
+            FileActivity::Closed => candidate.open_for_write = false,
+        }
+        SettleOutcome::Pending
+    }
+
+    /// Registers a path found by polling; it has no events, so it never needs a close.
+    pub fn observe_polled(&mut self, path: &Path) -> SettleOutcome {
+        if Self::is_ignored(path) {
+            return SettleOutcome::Ignored;
+        }
+        let now = self.clock.now_ms();
+        self.track(path, now, true);
+        SettleOutcome::Pending
+    }
+
+    pub fn forget(&mut self, path: &Path) {
+        self.candidates.remove(path);
+        self.pending.remove(path);
+    }
+
+    /// Re-checks every candidate and returns the ones that reached an end state.
+    pub fn poll(&mut self) -> Vec<SettleOutcome> {
+        let now = self.clock.now_ms();
+        let paths: Vec<PathBuf> = self.candidates.keys().cloned().collect();
+        let mut outcomes = Vec::new();
+        for path in paths {
+            match self.check(&path, now) {
+                Some(SettleOutcome::Pending) => {}
+                Some(outcome) => {
+                    self.forget(&path);
+                    outcomes.push(outcome);
+                }
+                None => self.forget(&path),
+            }
+        }
+        outcomes
+    }
+
+    fn track(&mut self, path: &Path, now: u64, polled: bool) -> &mut Candidate {
+        self.pending.insert(path);
+        self.candidates
+            .entry(path.to_path_buf())
+            .or_insert_with(|| Candidate::new(now, polled))
+    }
+
+    /// One candidate's verdict: `Pending` keeps it, another outcome ends it, `None` means the
+    /// file vanished.
+    fn check(&mut self, path: &Path, now: u64) -> Option<SettleOutcome> {
+        let size = fs::metadata(path).ok()?.len();
+        let candidate = self.candidates.get_mut(path).expect("candidate exists");
+        if candidate.last_size != Some(size) {
+            candidate.last_size = Some(size);
+            candidate.stable_since = now;
+        }
+        let stable =
+            now.saturating_sub(candidate.stable_since) >= SETTLE_STABLE_FOR.as_millis() as u64;
+        let closed = candidate.polled || !candidate.open_for_write;
+        let gave_up =
+            now.saturating_sub(candidate.first_seen) >= SETTLE_GIVE_UP_AFTER.as_millis() as u64;
+        if stable && closed {
+            if size < MIN_AUDIO_BYTES {
+                return Some(SettleOutcome::Ignored);
+            }
+            if self.probe.is_playable(path) {
+                return Some(SettleOutcome::Settled(path.to_path_buf()));
+            }
+        }
+        if gave_up {
+            return Some(SettleOutcome::GaveUp(path.to_path_buf()));
+        }
+        Some(SettleOutcome::Pending)
+    }
+
+    fn is_ignored(path: &Path) -> bool {
+        let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
+            return true;
+        };
+        name.starts_with('.')
+            || !Self::is_audio(path)
+            || IGNORED_TEMP_PATTERNS.iter().any(|p| name.contains(p))
+    }
+
+    fn is_audio(path: &Path) -> bool {
+        path.extension()
+            .and_then(|e| e.to_str())
+            .is_some_and(|e| SUPPORTED_EXTENSIONS.contains(&e.to_lowercase().as_str()))
+    }
+}
