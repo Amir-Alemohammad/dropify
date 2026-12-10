@@ -6,11 +6,14 @@ use tauri::tray::TrayIconBuilder;
 use tauri::AppHandle;
 use tracing::warn;
 
-use super::{CoreEventHub, TrayCommands, TrayIconImage, TrayObserver, TrayPlanner};
+use super::{
+    CoreEventHub, InstalledTray, TrayCommands, TrayIconImage, TrayIdSequence, TrayObserver,
+    TrayPlanner,
+};
 use crate::constants::threads::TRAY_THREAD_NAME;
 use crate::constants::tray::{
-    TRAY_ID, TRAY_NEXT_ID, TRAY_NEXT_LABEL, TRAY_PAUSE_LABEL, TRAY_PLAY_ID, TRAY_PLAY_LABEL,
-    TRAY_QUIT_ID, TRAY_QUIT_LABEL, TRAY_SHOW_ID, TRAY_SHOW_LABEL, TRAY_TOOLTIP,
+    TRAY_NEXT_ID, TRAY_NEXT_LABEL, TRAY_PAUSE_LABEL, TRAY_PLAY_ID, TRAY_PLAY_LABEL, TRAY_QUIT_ID,
+    TRAY_QUIT_LABEL, TRAY_SHOW_ID, TRAY_SHOW_LABEL, TRAY_TOOLTIP,
 };
 use crate::settings::SettingsStore;
 use crate::types::{TrayAction, TrayChange, TrayLabels};
@@ -28,8 +31,9 @@ pub struct TrayMenu {
     /// Whether the player is playing, from the last player state: it picks the Play/Pause
     /// label, also for an icon installed later.
     playing: AtomicBool,
-    /// The Play/Pause item of the installed icon.
-    play_pause: Mutex<Option<MenuItem<tauri::Wry>>>,
+    ids: TrayIdSequence,
+    /// The icon that is showing, if any. Only touched on the main thread.
+    installed: Mutex<Option<InstalledTray>>,
 }
 
 impl TrayMenu {
@@ -43,7 +47,8 @@ impl TrayMenu {
             settings,
             commands: Arc::new(commands),
             playing: AtomicBool::new(false),
-            play_pause: Mutex::new(None),
+            ids: TrayIdSequence::new(),
+            installed: Mutex::new(None),
         })
     }
 
@@ -93,7 +98,7 @@ impl TrayMenu {
     /// trusted: listeners can run out of order (R112), so the setting is read here.
     fn reconcile(&self) {
         let wanted = self.settings.get().show_tray_icon;
-        let installed = self.handle.tray_by_id(TRAY_ID).is_some();
+        let installed = self.lock_installed().is_some();
         match TrayPlanner::decide(wanted, installed) {
             TrayChange::Install => self.install(),
             TrayChange::Remove => self.remove(),
@@ -108,6 +113,7 @@ impl TrayMenu {
     }
 
     fn build_icon(&self) -> tauri::Result<()> {
+        let id = self.ids.next_id();
         let labels = Self::labels(self.playing.load(Ordering::SeqCst));
         let play_pause = self.item(TRAY_PLAY_ID, labels.play_pause)?;
         let next = self.item(TRAY_NEXT_ID, labels.next)?;
@@ -119,7 +125,7 @@ impl TrayMenu {
             &[&play_pause, &next, &show, &separator, &quit],
         )?;
         let commands = self.commands.clone();
-        let mut builder = TrayIconBuilder::with_id(TRAY_ID)
+        let mut builder = TrayIconBuilder::with_id(id.as_str())
             .tooltip(TRAY_TOOLTIP)
             .menu(&menu)
             .on_menu_event(move |_app, event| {
@@ -132,7 +138,7 @@ impl TrayMenu {
             None => warn!("the tray icon has no image"),
         }
         builder.build(&self.handle)?;
-        *self.lock_play_pause() = Some(play_pause);
+        *self.lock_installed() = Some(InstalledTray { id, play_pause });
         Ok(())
     }
 
@@ -141,23 +147,25 @@ impl TrayMenu {
     }
 
     /// Drops the icon: the app's tray registry holds it, so it must be removed from there
-    /// for it to leave the top bar.
+    /// for it to leave the top bar. The library keeps its (passive) object; a later install
+    /// uses a new id so it does not collide with it.
     fn remove(&self) {
-        *self.lock_play_pause() = None;
-        drop(self.handle.remove_tray_by_id(TRAY_ID));
+        if let Some(tray) = self.lock_installed().take() {
+            drop(self.handle.remove_tray_by_id(tray.id.as_str()));
+        }
     }
 
     fn show_play_pause_label(&self) {
         let labels = Self::labels(self.playing.load(Ordering::SeqCst));
-        if let Some(item) = self.lock_play_pause().as_ref() {
-            if let Err(error) = item.set_text(labels.play_pause) {
+        if let Some(tray) = self.lock_installed().as_ref() {
+            if let Err(error) = tray.play_pause.set_text(labels.play_pause) {
                 warn!(%error, "cannot update the tray Play/Pause text");
             }
         }
     }
 
-    fn lock_play_pause(&self) -> std::sync::MutexGuard<'_, Option<MenuItem<tauri::Wry>>> {
-        self.play_pause
+    fn lock_installed(&self) -> std::sync::MutexGuard<'_, Option<InstalledTray>> {
+        self.installed
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
     }

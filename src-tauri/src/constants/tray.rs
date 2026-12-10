@@ -1,7 +1,7 @@
 //! The tray icon and its menu (FR-009-7).
 
-/// The id the tray icon is registered under, to find and remove it again.
-pub const TRAY_ID: &str = "dropify-tray";
+/// Start of the id each tray icon is registered under; a number follows (see `TrayIdSequence`).
+pub const TRAY_ID_PREFIX: &str = "dropify-tray";
 pub const TRAY_TOOLTIP: &str = "Dropify";
 
 pub const TRAY_PLAY_ID: &str = "tray-play";

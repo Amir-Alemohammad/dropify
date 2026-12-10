@@ -2,7 +2,7 @@ use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use dropify_lib::desktop::{TrayMenu, TrayPlanner, TrayPlayback, TrayPlayer};
+use dropify_lib::desktop::{TrayIdSequence, TrayMenu, TrayPlanner, TrayPlayback, TrayPlayer};
 use dropify_lib::errors::AppError;
 use dropify_lib::types::{PlaybackCommand, TrayAction, TrayChange};
 
@@ -90,4 +90,13 @@ fn a_tray_request_returns_without_waiting_for_the_player_and_keeps_order() {
         *player.log.lock().unwrap(),
         [PlaybackCommand::TogglePlay, PlaybackCommand::Next]
     );
+}
+
+#[test]
+fn each_install_gets_a_new_tray_id() {
+    let ids = TrayIdSequence::new();
+    let first = ids.next_id();
+    let second = ids.next_id();
+    assert_ne!(first, second);
+    assert!(first.starts_with("dropify-tray-"));
 }
