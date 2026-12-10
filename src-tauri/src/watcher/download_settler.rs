@@ -5,14 +5,15 @@ use std::sync::Arc;
 
 use super::candidate::Candidate;
 use super::{DecodeProbe, PendingDownloads};
-use crate::constants::formats::{IGNORED_TEMP_PATTERNS, SUPPORTED_EXTENSIONS};
+use crate::constants::formats::IGNORED_TEMP_PATTERNS;
 use crate::constants::limits::MIN_AUDIO_BYTES;
 use crate::constants::timing::{SETTLE_GIVE_UP_AFTER, SETTLE_STABLE_FOR};
 use crate::library::TickClock;
-use crate::types::{FileActivity, SettleOutcome};
+use crate::types::{AudioFormat, FileActivity, SettleOutcome};
 
 /// Holds new files back until they are complete (FR-004-2, R91): the size has not changed for
-/// [`SETTLE_STABLE_FOR`], no writer has the file open, and it decodes.
+/// [`SETTLE_STABLE_FOR`], no writer has the file open, and it decodes. A download with no
+/// activity for [`SETTLE_GIVE_UP_AFTER`] is given up on; a growing one is held for good.
 pub struct DownloadSettler {
     clock: Arc<dyn TickClock>,
     probe: Arc<dyn DecodeProbe>,
@@ -46,7 +47,7 @@ impl DownloadSettler {
         match activity {
             FileActivity::Written => {
                 candidate.open_for_write = true;
-                candidate.stable_since = now;
+                candidate.last_activity = now;
             }
             FileActivity::Closed => candidate.open_for_write = false,
         }
@@ -88,31 +89,35 @@ impl DownloadSettler {
 
     fn track(&mut self, path: &Path, now: u64, polled: bool) -> &mut Candidate {
         self.pending.insert(path);
+        let size = fs::metadata(path).ok().map(|m| m.len());
         self.candidates
             .entry(path.to_path_buf())
-            .or_insert_with(|| Candidate::new(now, polled))
+            .or_insert_with(|| Candidate::new(now, polled, size))
     }
 
     /// One candidate's verdict: `Pending` keeps it, another outcome ends it, `None` means the
     /// file vanished.
     fn check(&mut self, path: &Path, now: u64) -> Option<SettleOutcome> {
         let size = fs::metadata(path).ok()?.len();
-        let candidate = self.candidates.get_mut(path).expect("candidate exists");
+        let candidate = self.candidates.get_mut(path)?;
         if candidate.last_size != Some(size) {
             candidate.last_size = Some(size);
-            candidate.stable_since = now;
+            candidate.last_activity = now;
         }
         let stable =
-            now.saturating_sub(candidate.stable_since) >= SETTLE_STABLE_FOR.as_millis() as u64;
+            now.saturating_sub(candidate.last_activity) >= SETTLE_STABLE_FOR.as_millis() as u64;
         let closed = candidate.polled || !candidate.open_for_write;
         let gave_up =
-            now.saturating_sub(candidate.first_seen) >= SETTLE_GIVE_UP_AFTER.as_millis() as u64;
+            now.saturating_sub(candidate.last_activity) >= SETTLE_GIVE_UP_AFTER.as_millis() as u64;
         if stable && closed {
             if size < MIN_AUDIO_BYTES {
                 return Some(SettleOutcome::Ignored);
             }
-            if self.probe.is_playable(path) {
-                return Some(SettleOutcome::Settled(path.to_path_buf()));
+            if candidate.failed_probe_at != Some(candidate.last_activity) {
+                if self.probe.is_playable(path) {
+                    return Some(SettleOutcome::Settled(path.to_path_buf()));
+                }
+                candidate.failed_probe_at = Some(candidate.last_activity);
             }
         }
         if gave_up {
@@ -121,6 +126,9 @@ impl DownloadSettler {
         Some(SettleOutcome::Pending)
     }
 
+    /// Hidden means the file name starts with a dot. FolderWalker also skips hidden folders below
+    /// the watched root, but the settler knows no root; such a path is released, and the rescan
+    /// it triggers does not walk it.
     fn is_ignored(path: &Path) -> bool {
         let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
             return true;
@@ -133,6 +141,7 @@ impl DownloadSettler {
     fn is_audio(path: &Path) -> bool {
         path.extension()
             .and_then(|e| e.to_str())
-            .is_some_and(|e| SUPPORTED_EXTENSIONS.contains(&e.to_lowercase().as_str()))
+            .and_then(AudioFormat::from_extension)
+            .is_some()
     }
 }

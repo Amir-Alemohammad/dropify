@@ -3,7 +3,7 @@ mod common;
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::Arc;
 
 use common::fixture;
@@ -33,11 +33,15 @@ impl TickClock for FakeTicks {
     }
 }
 
-struct FakeProbe(AtomicBool);
+struct FakeProbe {
+    playable: AtomicBool,
+    calls: AtomicUsize,
+}
 
 impl DecodeProbe for FakeProbe {
     fn is_playable(&self, _path: &Path) -> bool {
-        self.0.load(Ordering::SeqCst)
+        self.calls.fetch_add(1, Ordering::SeqCst);
+        self.playable.load(Ordering::SeqCst)
     }
 }
 
@@ -51,7 +55,10 @@ struct Harness {
 impl Harness {
     fn new() -> Self {
         let clock = Arc::new(FakeTicks::default());
-        let playable = Arc::new(FakeProbe(AtomicBool::new(true)));
+        let playable = Arc::new(FakeProbe {
+            playable: AtomicBool::new(true),
+            calls: AtomicUsize::new(0),
+        });
         let settler = DownloadSettler::new(clock.clone(), playable.clone());
         Self {
             dir: TempDir::new().unwrap(),
@@ -130,20 +137,42 @@ fn reopen_after_close_waits_for_the_next_close() {
 }
 
 #[test]
-fn undecodable_file_stays_pending_until_it_decodes() {
+fn undecodable_file_is_probed_once_until_it_changes() {
     let mut h = Harness::new();
     let path = h.file("a.mp3", BIG);
-    h.playable.0.store(false, Ordering::SeqCst);
+    h.playable.playable.store(false, Ordering::SeqCst);
     h.settler.observe(&path, FileActivity::Written);
     h.settler.observe(&path, FileActivity::Closed);
     h.wait(0);
+    assert!(h.wait(STABLE_MS).is_empty());
     assert!(h.wait(STABLE_MS * 5).is_empty());
-    h.playable.0.store(true, Ordering::SeqCst);
+    assert_eq!(h.playable.calls.load(Ordering::SeqCst), 1);
+    h.playable.playable.store(true, Ordering::SeqCst);
+    h.append(&path, 10);
+    h.settler.observe(&path, FileActivity::Written);
+    h.settler.observe(&path, FileActivity::Closed);
+    h.wait(0);
+    assert!(h.wait(STABLE_MS - 1).is_empty());
     assert_eq!(h.wait(1), vec![SettleOutcome::Settled(path)]);
 }
 
 #[test]
-fn gives_up_on_a_download_that_never_closes() {
+fn telegram_reopen_sequence_waits_three_seconds_after_the_last_write() {
+    let mut h = Harness::new();
+    let path = h.file("a.mp3", BIG);
+    h.settler.observe(&path, FileActivity::Written);
+    h.settler.observe(&path, FileActivity::Closed);
+    h.clock.advance(STABLE_MS);
+    assert_eq!(h.wait(0), vec![SettleOutcome::Settled(path.clone())]);
+    h.settler.observe(&path, FileActivity::Written);
+    h.settler.observe(&path, FileActivity::Written);
+    h.settler.observe(&path, FileActivity::Closed);
+    assert!(h.wait(STABLE_MS - 1).is_empty());
+    assert_eq!(h.wait(1), vec![SettleOutcome::Settled(path)]);
+}
+
+#[test]
+fn gives_up_on_a_download_left_idle_and_open() {
     let mut h = Harness::new();
     let path = h.file("a.mp3", BIG);
     h.settler.observe(&path, FileActivity::Written);
@@ -154,7 +183,21 @@ fn gives_up_on_a_download_that_never_closes() {
 }
 
 #[test]
-fn hidden_unsupported_and_temp_names_are_ignored() {
+fn growing_download_is_held_past_the_give_up_time() {
+    let mut h = Harness::new();
+    let path = h.file("a.mp3", BIG);
+    h.settler.observe(&path, FileActivity::Written);
+    for _ in 0..(GIVE_UP_MS / 200_000 + 2) {
+        h.append(&path, 10);
+        h.settler.observe(&path, FileActivity::Written);
+        assert!(h.wait(200_000).is_empty());
+    }
+    assert!(h.settler.pending().contains(&path));
+    assert_eq!(h.wait(GIVE_UP_MS), vec![SettleOutcome::GaveUp(path)]);
+}
+
+#[test]
+fn hidden_and_unsupported_names_are_ignored() {
     let mut h = Harness::new();
     for name in [".hidden.mp3", "notes.txt", "noext"] {
         let path = h.file(name, BIG);
