@@ -8,6 +8,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use common::copy_fixture;
+use common::fake_clock::FakeClock;
 use common::fake_metadata_source::FakeMetadataSource;
 use dropify_lib::app::AppState;
 use dropify_lib::constants::events::{
@@ -17,7 +18,8 @@ use dropify_lib::db::Database;
 use dropify_lib::errors::AppError;
 use dropify_lib::events::{EventEmitter, EventSink};
 use dropify_lib::library::{
-    LibraryDeps, LibraryService, ProgressThrottle, TickClock, TrackMetadataSource,
+    Clock, LibraryDeps, LibraryService, ProgressThrottle, SystemClock, TickClock,
+    TrackMetadataSource,
 };
 use dropify_lib::metadata::{CoverCache, KnownArtists, TagReader};
 use dropify_lib::paths::AppPaths;
@@ -91,6 +93,20 @@ impl Harness {
         make_metadata: impl FnOnce(Arc<KnownArtists>) -> Arc<dyn TrackMetadataSource>,
         source: Arc<FakeMetadataSource>,
     ) -> Self {
+        Self::build_with_clock(make_metadata, source, Arc::new(SystemClock))
+    }
+
+    fn with_clock(clock: Arc<dyn Clock>) -> Self {
+        let source = Arc::new(FakeMetadataSource::default());
+        let metadata = source.clone();
+        Self::build_with_clock(move |_| metadata, source, clock)
+    }
+
+    fn build_with_clock(
+        make_metadata: impl FnOnce(Arc<KnownArtists>) -> Arc<dyn TrackMetadataSource>,
+        source: Arc<FakeMetadataSource>,
+        clock: Arc<dyn Clock>,
+    ) -> Self {
         let music = TempDir::new().unwrap();
         let home = TempDir::new().unwrap();
         let paths = AppPaths::with_root(home.path());
@@ -113,6 +129,7 @@ impl Harness {
             Arc::new(CoverCache::new(&paths.cache_dir().join("covers"))),
             known.clone(),
         );
+        deps.clock = clock;
         deps.limits = ScanLimits {
             min_bytes: 1,
             ..ScanLimits::default()
@@ -192,6 +209,56 @@ fn start_then_scan_reports_added_tracks_after_the_finished_event() {
         serde_json::from_value(h.sink.payloads(LIBRARY_CHANGED).pop().unwrap()).unwrap();
     assert_eq!(delta.changed.len(), 1);
     assert_eq!(names.last().unwrap(), FOLDER_STATUS);
+}
+
+fn is_new_by_path(h: &Harness) -> Vec<(String, bool)> {
+    let mut tracks: Vec<_> = h
+        .service
+        .list_tracks()
+        .unwrap()
+        .into_iter()
+        .map(|t| (t.rel_path, t.is_new))
+        .collect();
+    tracks.sort();
+    tracks
+}
+
+#[test]
+fn in_a_first_session_only_songs_found_after_the_first_scan_are_new() {
+    let clock = Arc::new(FakeClock::new(1_800_000_000));
+    let h = Harness::with_clock(clock.clone());
+    h.add("tone.flac", "a.flac");
+    h.service.start().unwrap().join().unwrap();
+    assert_eq!(is_new_by_path(&h), [("a.flac".to_owned(), false)]);
+
+    clock.advance_days(1);
+    h.add("tone.flac", "b.flac");
+    h.service.rescan().unwrap();
+
+    assert_eq!(
+        is_new_by_path(&h),
+        [("a.flac".to_owned(), false), ("b.flac".to_owned(), true)]
+    );
+    let delta: LibraryChanged =
+        serde_json::from_value(h.sink.payloads(LIBRARY_CHANGED).pop().unwrap()).unwrap();
+    assert!(delta
+        .changed
+        .iter()
+        .any(|t| t.rel_path == "b.flac" && t.is_new));
+}
+
+#[test]
+fn a_second_scan_does_not_move_the_first_session_baseline() {
+    let clock = Arc::new(FakeClock::new(1_800_000_000));
+    let h = Harness::with_clock(clock.clone());
+    h.service.start().unwrap().join().unwrap();
+    clock.advance_days(1);
+    h.add("tone.flac", "b.flac");
+    h.service.rescan().unwrap();
+    clock.advance_days(1);
+    h.service.rescan().unwrap();
+
+    assert_eq!(is_new_by_path(&h), [("b.flac".to_owned(), true)]);
 }
 
 #[test]

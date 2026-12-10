@@ -8,7 +8,8 @@ use crate::errors::AppError;
 use crate::types::{PlayContext, RepeatMode, SavedSession, TrackId};
 
 /// The last playback session in the library database: one row, written on quit and now and
-/// then while playing, read once at start (FR-005-16).
+/// then while playing, read once at start (FR-005-16). The volume and mute are also written on
+/// their own soon after they change, with or without a track (R105, R106).
 pub struct PlayerStateStore {
     db: Arc<Database>,
 }
@@ -34,16 +35,36 @@ impl PlayerStateStore {
 
     /// Replaces the saved session.
     pub fn save(&self, session: &SavedSession) -> Result<(), AppError> {
+        self.upsert(session, "OR REPLACE", "")
+    }
+
+    /// Stores only the volume and mute, keeping any saved track and queue; with no row yet,
+    /// one with no track is created (R106).
+    pub fn save_volume(&self, volume: u8, muted: bool) -> Result<(), AppError> {
+        self.upsert(
+            &SavedSession::volume_only(volume, muted),
+            "",
+            " ON CONFLICT(id) DO UPDATE SET volume = excluded.volume, \
+             muted = excluded.muted, saved_at = excluded.saved_at",
+        )
+    }
+
+    /// Writes the one row from `session`: `or` picks the conflict rule of the insert, and
+    /// `on_conflict` is an upsert clause that keeps the columns it does not set.
+    fn upsert(&self, session: &SavedSession, or: &str, on_conflict: &str) -> Result<(), AppError> {
         let context_json = Self::to_json(&session.context)?;
         let up_next_json = Self::to_json(&session.up_next)?;
         let order_json = Self::to_json(&session.order)?;
         let repeat = Self::to_json(&session.repeat)?;
+        let sql = format!(
+            "INSERT {or} INTO player_state (id, current_track_id, position_ms, \
+             context_json, up_next_json, order_json, order_cursor, shuffle, repeat, volume, \
+             muted, saved_at) \
+             VALUES (1, ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, strftime('%s', 'now')){on_conflict}"
+        );
         self.db.with_conn(|conn| {
             conn.execute(
-                "INSERT OR REPLACE INTO player_state (id, current_track_id, position_ms, \
-                 context_json, up_next_json, order_json, order_cursor, shuffle, repeat, volume, \
-                 muted, saved_at) \
-                 VALUES (1, ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, strftime('%s', 'now'))",
+                &sql,
                 params![
                     session.current_track_id.map(|id| id.0),
                     session.position_ms as i64,

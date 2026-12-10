@@ -4,11 +4,15 @@ use super::ServiceHandle;
 use crate::db::Database;
 use crate::errors::AppError;
 use crate::events::EventEmitter;
-use crate::library::{LibraryDeps, LibraryService, SystemClock};
+use crate::library::{LibraryDeps, LibraryService, SystemClock, SystemTickClock};
 use crate::paths::AppPaths;
 use crate::player::{PlayerDeps, PlayerService, RodioOutput};
 use crate::playlists::PlaylistService;
 use crate::settings::SettingsStore;
+use crate::watcher::{
+    AlwaysFocused, FolderChooser, FolderWatchController, NewTrackAnnouncer, NoopNewTrackNotifier,
+    PendingDownloads, WatchHealth, WatcherDeps, WindowFocus,
+};
 
 /// Shared state managed by Tauri. Grows as services are added.
 #[derive(Debug, Clone)]
@@ -22,25 +26,64 @@ pub struct AppState {
     pub player: ServiceHandle<PlayerService>,
     /// Playlists and likes, or the reason the database could not be opened.
     pub playlists: ServiceHandle<PlaylistService>,
+    /// The folder watcher, or the reason the database could not be opened.
+    pub watcher: ServiceHandle<FolderWatchController>,
+    /// Chooses the watched folder and keeps the watcher on it.
+    pub chooser: ServiceHandle<FolderChooser>,
 }
 
 impl AppState {
+    /// State for a window whose focus is unknown: new downloads are never notified.
     pub fn new(
         paths: AppPaths,
         settings: SettingsStore,
         events: EventEmitter,
         database: Result<Database, AppError>,
     ) -> Self {
+        Self::with_window_focus(paths, settings, events, database, Arc::new(AlwaysFocused))
+    }
+
+    /// State that notifies new downloads while `focus` says the window is not in front.
+    pub fn with_window_focus(
+        paths: AppPaths,
+        settings: SettingsStore,
+        events: EventEmitter,
+        database: Result<Database, AppError>,
+        focus: Arc<dyn WindowFocus>,
+    ) -> Self {
         let settings = Arc::new(settings);
-        let (library, player, playlists) = match database {
+        let (library, player, playlists, watcher, chooser) = match database {
             Ok(database) => {
                 let database = Arc::new(database);
-                let library = LibraryService::new(LibraryDeps::production(
+                let mut library_deps = LibraryDeps::production(
                     database.clone(),
                     settings.clone(),
                     events.clone(),
                     &paths,
+                );
+                let pending = PendingDownloads::new();
+                let health = WatchHealth::new();
+                library_deps.pending = pending.clone();
+                library_deps.watch_health = health.clone();
+                let limits = library_deps.limits;
+                let library = Arc::new(LibraryService::new(library_deps));
+                let announcer = Arc::new(NewTrackAnnouncer::new(
+                    library.catalog(),
+                    events.clone(),
+                    settings.clone(),
+                    Arc::new(NoopNewTrackNotifier),
+                    focus,
+                    Arc::new(SystemTickClock::new()),
                 ));
+                let watcher = Arc::new(FolderWatchController::new(WatcherDeps::production(
+                    library.clone(),
+                    announcer,
+                    pending,
+                    health,
+                    limits,
+                )));
+                let chooser =
+                    FolderChooser::new(library.clone(), watcher.clone(), settings.clone());
                 let playlists = PlaylistService::new(
                     database.clone(),
                     Arc::new(SystemClock),
@@ -56,14 +99,18 @@ impl AppState {
                 ));
                 player.restore();
                 (
-                    ServiceHandle::ready(library),
+                    ServiceHandle::shared(library),
                     ServiceHandle::ready(player),
                     ServiceHandle::ready(playlists),
+                    ServiceHandle::shared(watcher),
+                    ServiceHandle::ready(chooser),
                 )
             }
             Err(error) => {
                 let message = Self::database_message(error);
                 (
+                    ServiceHandle::unavailable(message.clone()),
+                    ServiceHandle::unavailable(message.clone()),
                     ServiceHandle::unavailable(message.clone()),
                     ServiceHandle::unavailable(message.clone()),
                     ServiceHandle::unavailable(message),
@@ -77,6 +124,8 @@ impl AppState {
             library,
             player,
             playlists,
+            watcher,
+            chooser,
         }
     }
 

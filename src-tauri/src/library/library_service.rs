@@ -35,10 +35,15 @@ pub struct LibraryService {
 
 impl LibraryService {
     pub fn new(deps: LibraryDeps) -> Self {
-        let catalog = Arc::new(TrackCatalog::new(deps.db.clone(), deps.covers.clone()));
+        let catalog = Arc::new(TrackCatalog::new(
+            deps.db.clone(),
+            deps.covers.clone(),
+            deps.clock.clone(),
+        ));
         let status = Arc::new(FolderStatusReader::new(
             TrackRepository::new(deps.db.clone()),
             deps.settings.clone(),
+            deps.watch_health.clone(),
         ));
         let gate = Arc::new(ScanGate::new());
         let editor = TrackEditor::new(
@@ -118,6 +123,14 @@ impl LibraryService {
         self.status.read()
     }
 
+    /// Sends the current folder status to the UI (the watcher's health changed).
+    pub fn publish_folder_status(&self) {
+        match self.folder_status() {
+            Ok(status) => self.events.emit(FOLDER_STATUS, &status),
+            Err(error) => warn!(%error, "cannot read the folder status"),
+        }
+    }
+
     /// Requests waiting behind a running scan (for tests and diagnostics).
     pub fn waiting_scans(&self) -> usize {
         self.gate.waiting()
@@ -129,6 +142,20 @@ impl LibraryService {
             let folder = self.watched_folder()?;
             self.scan_folder(&folder)
         })
+    }
+
+    /// Scans the watched folder for the folder watcher and returns the ids of the tracks that
+    /// scan added (R93). It waits for a running scan and then scans itself rather than joining
+    /// it: a joined scan may have skipped the very download the watcher just released.
+    pub fn scan_for_watcher(&self) -> Result<Vec<TrackId>, AppError> {
+        let mut added = Vec::new();
+        self.gate.run_after_current(|| {
+            let folder = self.watched_folder()?;
+            let (report, ids) = self.scan_folder_collecting(&folder)?;
+            added = ids;
+            Ok(report)
+        })?;
+        Ok(added)
     }
 
     /// Makes `path` the watched folder (nothing is cleared) and scans it. Until a scan of a
@@ -146,12 +173,20 @@ impl LibraryService {
     }
 
     fn scan_folder(&self, folder: &Path) -> Result<ScanReport, AppError> {
+        self.scan_folder_collecting(folder)
+            .map(|(report, _)| report)
+    }
+
+    fn scan_folder_collecting(
+        &self,
+        folder: &Path,
+    ) -> Result<(ScanReport, Vec<TrackId>), AppError> {
         let options = ScanOptions {
             allow_path_reuse: !self.first_scan_pending.load(Ordering::SeqCst),
         };
-        let report = self.runner.run(folder, options)?;
+        let outcome = self.runner.run_collecting(folder, options)?;
         self.first_scan_pending.store(false, Ordering::SeqCst);
-        Ok(report)
+        Ok(outcome)
     }
 
     /// Stores `path` as the watched folder; true when that changed it.
@@ -165,7 +200,8 @@ impl LibraryService {
         Ok(true)
     }
 
-    fn validated_folder(path: &str) -> Result<PathBuf, AppError> {
+    /// The folder as a path, if it is absolute and exists.
+    pub fn validated_folder(path: &str) -> Result<PathBuf, AppError> {
         let folder = PathBuf::from(path);
         if !folder.is_absolute() {
             return Err(AppError::InvalidInput(format!(

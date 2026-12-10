@@ -1,6 +1,7 @@
 use crossbeam_channel::Sender;
 use tracing::warn;
 
+use super::changed_tracks_publisher::ChangedTracksPublisher;
 use super::error_mark_writer::ErrorMarkWriter;
 use super::play_history::PlayHistory;
 use super::player_effects::PlayerEffects;
@@ -9,11 +10,12 @@ use crate::events::EventEmitter;
 use crate::types::{EngineCommand, PlayerPosition, TrackId};
 
 /// Carries out a batch of effects: commands to the engine, plays and errors to the database,
-/// events to the UI (a stored error also announces its track). Never runs with the player's state lock held.
+/// events to the UI (a stored error or a recorded play also announces its track). Never runs with the player's state lock held.
 pub(super) struct EffectRunner {
     engine: Sender<EngineCommand>,
     history: PlayHistory,
     error_marks: ErrorMarkWriter,
+    publisher: ChangedTracksPublisher,
     events: EventEmitter,
 }
 
@@ -22,12 +24,14 @@ impl EffectRunner {
         engine: Sender<EngineCommand>,
         history: PlayHistory,
         error_marks: ErrorMarkWriter,
+        publisher: ChangedTracksPublisher,
         events: EventEmitter,
     ) -> Self {
         Self {
             engine,
             history,
             error_marks,
+            publisher,
             events,
         }
     }
@@ -61,10 +65,18 @@ impl EffectRunner {
     }
 
     fn write_plays(&self, plays: &[(TrackId, bool)]) {
-        for (id, completed) in plays {
-            if let Err(error) = self.history.record(*id, *completed) {
-                warn!(%error, track = id.0, "cannot record a play");
-            }
-        }
+        let recorded: Vec<TrackId> = plays
+            .iter()
+            .filter(|(id, completed)| self.record(*id, *completed))
+            .map(|(id, _)| *id)
+            .collect();
+        self.publisher.publish(&recorded);
+    }
+
+    fn record(&self, id: TrackId, completed: bool) -> bool {
+        self.history
+            .record(id, completed)
+            .inspect_err(|error| warn!(%error, track = id.0, "cannot record a play"))
+            .is_ok()
     }
 }

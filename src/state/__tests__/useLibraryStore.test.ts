@@ -10,6 +10,7 @@ vi.mock("../../services/LibraryService", () => ({
     onScanProgress: vi.fn(),
     onScanFinished: vi.fn(),
     onFolderStatus: vi.fn(),
+    onNewTracks: vi.fn(),
   },
 }));
 
@@ -18,6 +19,7 @@ import type { FolderStatus } from "../../types/generated/FolderStatus";
 import type { ScanReport } from "../../types/generated/ScanReport";
 import type { Track } from "../../types/generated/Track";
 import { useLibraryStore } from "../useLibraryStore";
+import { useUiStore } from "../useUiStore";
 
 const service = vi.mocked(LibraryService);
 
@@ -98,6 +100,7 @@ describe("useLibraryStore", () => {
     service.onScanProgress.mockImplementation(subscribe("progress"));
     service.onScanFinished.mockImplementation(subscribe("finished"));
     service.onFolderStatus.mockImplementation(subscribe("status"));
+    service.onNewTracks.mockImplementation(subscribe("newTracks"));
     service.folderStatus.mockResolvedValue(folder);
     service.listTracks.mockResolvedValue([track(1, "a")]);
 
@@ -111,7 +114,21 @@ describe("useLibraryStore", () => {
     expect(useLibraryStore.getState().scanning).toBe(false);
 
     stop();
-    expect(unsubscribe).toHaveBeenCalledTimes(4);
+    expect(unsubscribe).toHaveBeenCalledTimes(5);
+  });
+
+  it("toasts new downloads without adding the tracks a second time", async () => {
+    const { handlers } = captureSubscriptions();
+    service.folderStatus.mockResolvedValue(folder);
+    service.listTracks.mockResolvedValue([]);
+    useUiStore.setState({ toast: null });
+    const stop = await useLibraryStore.getState().start();
+
+    handlers.newTracks({ tracks: [track(1, "a"), track(2, "b")] } as never);
+
+    expect(useUiStore.getState().toast?.text).toBe("2 new tracks from Telegram");
+    expect(useLibraryStore.getState().order).toEqual([]);
+    stop();
   });
 
   function captureSubscriptions() {
@@ -125,6 +142,7 @@ describe("useLibraryStore", () => {
     service.onScanProgress.mockImplementation(subscribe("progress"));
     service.onScanFinished.mockImplementation(subscribe("finished"));
     service.onFolderStatus.mockImplementation(subscribe("status"));
+    service.onNewTracks.mockImplementation(subscribe("newTracks"));
     return { handlers, unsubscribe };
   }
 
@@ -134,7 +152,7 @@ describe("useLibraryStore", () => {
     service.listTracks.mockResolvedValue([]);
 
     await expect(useLibraryStore.getState().start()).rejects.toBeDefined();
-    expect(unsubscribe).toHaveBeenCalledTimes(4);
+    expect(unsubscribe).toHaveBeenCalledTimes(5);
 
     service.folderStatus.mockResolvedValue(folder);
     const stop = await useLibraryStore.getState().start();

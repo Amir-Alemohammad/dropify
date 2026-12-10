@@ -11,9 +11,12 @@ use common::fake_clock::FakeClock;
 use common::fake_metadata_source::FakeMetadataSource;
 use common::{copy_fixture, fixture};
 use dropify_lib::db::Database;
-use dropify_lib::library::{Fingerprinter, LibraryScanner, ScanOptions, TrackRepository};
+use dropify_lib::library::{
+    Fingerprinter, LibraryScanner, ScanOptions, SystemTickClock, TrackRepository,
+};
 use dropify_lib::metadata::{CoverCache, KnownArtists, TagReader};
-use dropify_lib::types::{ScanLimits, ScanReport};
+use dropify_lib::types::{FileActivity, ScanLimits, ScanReport};
+use dropify_lib::watcher::{DownloadSettler, PendingDownloads, PlayableProbe};
 use rusqlite::params;
 use tempfile::TempDir;
 
@@ -537,4 +540,64 @@ fn a_wiped_cover_cache_is_rebuilt_for_unchanged_tracks_on_the_next_scan() {
 
     assert_eq!((report.added, report.updated), (0, 0));
     assert!(cache.existing(&row.fingerprint).is_some());
+}
+
+/// A pending set holding `rel` of the harness folder, filled the way the watcher does it.
+fn pending_with(h: &Harness, rel: &str) -> (PendingDownloads, DownloadSettler) {
+    let mut settler =
+        DownloadSettler::new(Arc::new(SystemTickClock::new()), Arc::new(PlayableProbe));
+    settler.observe(&h.path(rel), FileActivity::Written);
+    (settler.pending(), settler)
+}
+
+fn pending_scanner(h: &Harness, pending: PendingDownloads) -> LibraryScanner {
+    LibraryScanner::new(h.db.clone(), h.source.clone(), no_min_bytes())
+        .with_clock(h.clock.clone())
+        .with_pending(pending)
+}
+
+#[test]
+fn a_pending_download_is_not_added_until_it_is_released() {
+    let h = Harness::new();
+    h.add("tone-cbr.mp3", "download.mp3");
+    let (pending, mut settler) = pending_with(&h, "download.mp3");
+    let scanner = pending_scanner(&h, pending);
+    let report = scanner.scan(h.root(), |_, _| {}).unwrap();
+    assert_eq!((report.added, report.total), (0, 0));
+    assert_eq!(h.source.read_count(), 0);
+
+    settler.forget(&h.path("download.mp3"));
+    let report = scanner.scan(h.root(), |_, _| {}).unwrap();
+    assert_eq!((report.added, report.total), (1, 1));
+}
+
+#[test]
+fn a_track_at_a_pending_path_is_not_marked_missing_or_updated() {
+    let h = Harness::new();
+    h.add("tone-cbr.mp3", "song.mp3");
+    h.scan();
+    let id = h.id_at("song.mp3");
+    let before = h.repo.find_by_rel_path("song.mp3").unwrap().unwrap();
+    h.add("tone.flac", "song.mp3"); // rewritten: a different size
+    let (pending, _settler) = pending_with(&h, "song.mp3");
+    let report = pending_scanner(&h, pending)
+        .scan(h.root(), |_, _| {})
+        .unwrap();
+    assert_eq!((report.added, report.updated, report.missing), (0, 0, 0));
+    let after = h.repo.find_by_rel_path("song.mp3").unwrap().unwrap();
+    assert_eq!((after.id.0, after.missing_since), (id, None));
+    assert_eq!(after.fingerprint, before.fingerprint);
+}
+
+#[test]
+fn a_pending_path_whose_file_is_gone_is_still_marked_missing() {
+    let h = Harness::new();
+    h.add("tone-cbr.mp3", "song.mp3");
+    h.scan();
+    let (pending, _settler) = pending_with(&h, "song.mp3");
+    fs::remove_file(h.path("song.mp3")).unwrap();
+    let report = pending_scanner(&h, pending)
+        .scan(h.root(), |_, _| {})
+        .unwrap();
+    assert_eq!(report.missing, 1);
 }

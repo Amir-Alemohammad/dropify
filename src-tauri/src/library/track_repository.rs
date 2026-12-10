@@ -147,6 +147,15 @@ impl TrackRepository {
         })
     }
 
+    /// When the latest recorded scan started (unix seconds).
+    pub fn last_scan_started_at(&self) -> Result<Option<i64>, AppError> {
+        self.db.with_conn(|conn| {
+            let latest: Option<i64> =
+                conn.query_row("SELECT MAX(started_at) FROM scans", [], |row| row.get(0))?;
+            Ok(latest)
+        })
+    }
+
     /// Deletes tracks missing since before `cutoff` (unix seconds); their overrides go with
     /// them through the foreign key cascade (FR-002-7). Returns how many were removed.
     pub fn purge_missing_older_than(&self, cutoff: i64) -> Result<u32, AppError> {

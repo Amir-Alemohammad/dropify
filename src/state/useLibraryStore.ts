@@ -1,9 +1,11 @@
 import { create } from "zustand";
 
 import { LibraryService } from "../services/LibraryService";
+import { NewTracksMessage } from "../services/NewTracksMessage";
 import { TauriBridge } from "../services/TauriBridge";
 import type { HeldEvents, LibraryState } from "../types/library";
 import { LibraryChange } from "./LibraryChange";
+import { useUiStore } from "./useUiStore";
 
 /** Resolves to the unsubscribe function; set while started, so a second `start()` shares it. */
 let started: Promise<() => void> | null = null;
@@ -20,6 +22,10 @@ export const useLibraryStore = create<LibraryState>((set, get) => {
       LibraryService.onScanFinished(() => set({ scanning: false, progress: null })),
       LibraryService.onFolderStatus((folder) =>
         held.loading ? (held.folder = folder) : set({ folder }),
+      ),
+      // The tracks themselves arrive by `library:changed`; this event only announces them.
+      LibraryService.onNewTracks(({ tracks }) =>
+        useUiStore.getState().showToast(NewTracksMessage.build(tracks)),
       ),
     ]);
     const unsubscribeAll = () => unsubscribers.forEach((unsubscribe) => unsubscribe());

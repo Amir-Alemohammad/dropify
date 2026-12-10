@@ -6,16 +6,21 @@ use symphonia::core::formats::{FormatOptions, FormatReader};
 use symphonia::core::io::MediaSourceStream;
 use symphonia::core::meta::MetadataOptions;
 
+use super::offset_source::OffsetSource;
+use super::Id3v2Prefix;
 use crate::errors::AppError;
 
 /// Opens an audio file as a symphonia container reader, the shared probe setup for duration
-/// probing, first-packet checks and playback. Reads from the file on demand.
+/// probing, first-packet checks and playback. Reads from the file on demand. Leading ID3v2 tags
+/// are skipped: symphonia is handed the bytes after them (R104).
 pub(crate) struct ContainerOpener;
 
 impl ContainerOpener {
     pub(crate) fn open(path: &Path) -> Result<Box<dyn FormatReader + 'static>, AppError> {
-        let file = File::open(path)?;
-        let stream = MediaSourceStream::new(Box::new(file), Default::default());
+        let mut file = File::open(path)?;
+        let audio_start = Id3v2Prefix::length(&mut file)?;
+        let source = OffsetSource::new(file, audio_start)?;
+        let stream = MediaSourceStream::new(Box::new(source), Default::default());
         symphonia::default::get_probe()
             .probe(
                 &Self::hint(path),

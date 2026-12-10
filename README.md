@@ -81,7 +81,7 @@ Where the app writes while running:
 | `001-design-system` | Design system | first | ready for review | done | done |
 | `002-library-scan` | Library scan and database | first | done | done | done |
 | `003-names-and-tags` | Track names and tags | first | done | done | done |
-| `004-folder-watcher` | Folder watcher | first | ready for review | ready for review | ready for review |
+| `004-folder-watcher` | Folder watcher | first | done | done | done |
 | `005-playback-engine` | Playback engine | first | done | done | done |
 | `006-library-views-and-search` | Library views and search | first | done | done | done |
 | `007-playlists-and-likes` | Playlists and likes | first | done | done | done |

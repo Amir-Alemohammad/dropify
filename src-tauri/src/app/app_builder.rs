@@ -1,14 +1,17 @@
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use tauri::{App, AppHandle, Builder, Manager, RunEvent, Wry};
 
-use super::{AppState, Logger, LoggerSlot};
+use super::{AppState, Logger, LoggerSlot, ServiceHandle};
 use crate::commands;
 use crate::constants::db::DB_FILE_NAME;
+use crate::constants::threads::STARTUP_THREAD_NAME;
 use crate::db::Database;
-use crate::desktop::TitleSyncSink;
+use crate::desktop::{TauriWindowFocus, TitleSyncSink};
 use crate::errors::AppError;
 use crate::events::EventEmitter;
+use crate::library::LibraryService;
 use crate::metadata::TagBackupOrphans;
 use crate::paths::AppPaths;
 use crate::settings::SettingsStore;
@@ -35,9 +38,7 @@ impl AppBuilder {
                     title_sink.bind(service.catalog());
                 }
                 app.manage(state);
-                if let Ok(service) = library.service() {
-                    service.start();
-                }
+                Self::start_library_in_background(app.handle().clone(), library);
                 Ok(())
             })
             .plugin(tauri_plugin_dialog::init())
@@ -88,10 +89,47 @@ impl AppBuilder {
     /// Handles run-loop events; on exit it saves the player session and drops the logger guard so the last lines are written.
     pub fn on_run_event(handle: &AppHandle<Wry>, event: RunEvent) {
         if matches!(event, RunEvent::Exit) {
+            Self::stop_watcher(handle);
             Self::save_player(handle);
             if let Some(slot) = handle.try_state::<LoggerSlot>() {
                 slot.release();
             }
+        }
+    }
+
+    /// Starts the watcher, then the library, on one background thread so that the walk the
+    /// watcher does first does not delay the window. The order matters (R97): downloads already
+    /// going on must be pending before the start-up scan walks the folder.
+    fn start_library_in_background(handle: AppHandle<Wry>, library: ServiceHandle<LibraryService>) {
+        let spawned = std::thread::Builder::new()
+            .name(STARTUP_THREAD_NAME.to_owned())
+            .spawn(move || {
+                Self::start_watcher(&handle);
+                if let Ok(service) = library.service() {
+                    service.start();
+                }
+            });
+        if let Err(error) = spawned {
+            tracing::error!("cannot start the library thread: {error}");
+        }
+    }
+
+    /// Starts watching the stored folder, without waiting for the start-up scan.
+    fn start_watcher(handle: &AppHandle<Wry>) {
+        let Some(state) = handle.try_state::<AppState>() else {
+            return;
+        };
+        if let Ok(watcher) = state.watcher.service() {
+            watcher.start(PathBuf::from(state.settings.get().watched_folder));
+        }
+    }
+
+    fn stop_watcher(handle: &AppHandle<Wry>) {
+        let Some(state) = handle.try_state::<AppState>() else {
+            return;
+        };
+        if let Ok(watcher) = state.watcher.service() {
+            watcher.shutdown();
         }
     }
 
@@ -117,6 +155,9 @@ impl AppBuilder {
         if let Err(error) = &database {
             tracing::error!("could not open the library database: {error}");
         }
-        Ok(AppState::new(paths, settings, events, database))
+        let focus = Arc::new(TauriWindowFocus::new(app.handle().clone()));
+        Ok(AppState::with_window_focus(
+            paths, settings, events, database, focus,
+        ))
     }
 }

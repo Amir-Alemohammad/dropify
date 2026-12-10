@@ -56,6 +56,12 @@ describe("TrackRow", () => {
     expect(screen.getByText("x.mp3").getAttribute("dir")).toBe("auto");
   });
 
+  it("hides the New badge on the track that is playing now", () => {
+    renderRow(makeTrack(1, { is_new: true }), { current: true });
+
+    expect(screen.queryByText(TRACK_ROW_LABELS.new)).toBeNull();
+  });
+
   it("shows the New, Needs tags and error badges from the track flags", () => {
     renderRow(makeTrack(1, { is_new: true, needs_tags: true, last_error: "Cannot decode" }));
 

@@ -16,7 +16,11 @@ pub async fn choose_folder(
     state: State<'_, AppState>,
     path: String,
 ) -> Result<FolderStatus, AppError> {
-    run_blocking(&state, move |library| library.choose_folder(&path)).await
+    let chooser = state.chooser.service()?.clone();
+    // Stopping the old watcher and scanning both block, so this stays off the async runtime.
+    tauri::async_runtime::spawn_blocking(move || chooser.choose(&path))
+        .await
+        .map_err(|error| AppError::Internal(format!("background task failed: {error}")))?
 }
 
 #[tauri::command(rename_all = "snake_case")]

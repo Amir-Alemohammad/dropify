@@ -9,6 +9,7 @@ use crate::metadata::{CoverCache, KnownArtists, TagReader};
 use crate::paths::AppPaths;
 use crate::settings::SettingsStore;
 use crate::types::ScanLimits;
+use crate::watcher::{PendingDownloads, WatchHealth};
 
 /// Everything a `LibraryService` is built from. Fields are public so tests can swap the
 /// metadata source, limits and clocks.
@@ -24,6 +25,10 @@ pub struct LibraryDeps {
     pub tick_clock: Arc<dyn TickClock>,
     /// Where copies of files are kept while their tags are written.
     pub backup_dir: PathBuf,
+    /// Downloads the folder watcher still holds back; scans skip them.
+    pub pending: PendingDownloads,
+    /// What the folder watcher reports for the folder status.
+    pub watch_health: WatchHealth,
 }
 
 impl LibraryDeps {
@@ -48,6 +53,8 @@ impl LibraryDeps {
             clock: Arc::new(SystemClock),
             tick_clock: Arc::new(SystemTickClock::new()),
             backup_dir: std::env::temp_dir().join(TAG_BACKUP_DIR_NAME),
+            pending: PendingDownloads::new(),
+            watch_health: WatchHealth::new(),
         }
     }
 

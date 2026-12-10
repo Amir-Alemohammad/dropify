@@ -3,7 +3,9 @@ mod common;
 use std::path::Path;
 
 use common::fixture;
+use common::handmade_id3_tag::HandmadeId3Tag;
 use dropify_lib::errors::AppError;
+use dropify_lib::metadata::DurationProbe;
 use dropify_lib::player::TrackDecoder;
 use rodio::Source;
 
@@ -13,7 +15,12 @@ const SEEK_TARGET_MS: u64 = 2_000;
 
 /// Decodes the whole file and returns its length in milliseconds.
 fn decoded_length_ms(name: &str) -> i64 {
-    let mut decoder = TrackDecoder::open(&fixture(name)).expect("open");
+    decoded_path_length_ms(&fixture(name))
+}
+
+fn decoded_path_length_ms(path: &Path) -> i64 {
+    let name = path.display();
+    let mut decoder = TrackDecoder::open(path).expect("open");
     let failure = decoder.failure_slot();
     let (rate, channels) = (
         u64::from(decoder.sample_rate().get()),
@@ -137,7 +144,12 @@ fn missing_file_is_an_io_error() {
 /// Seeks to `target_ms`, decodes to the end and checks position plus remainder against the
 /// real length: a wrong landing spot shifts the sum.
 fn assert_seek_keeps_the_timeline(name: &str, target_ms: u64, total_ms: i64) {
-    let mut decoder = TrackDecoder::open(&fixture(name)).expect("open");
+    assert_seek_keeps_the_path_timeline(&fixture(name), target_ms, total_ms);
+}
+
+fn assert_seek_keeps_the_path_timeline(path: &Path, target_ms: u64, total_ms: i64) {
+    let name = &path.display().to_string();
+    let mut decoder = TrackDecoder::open(path).expect("open");
     let landed = decoder.seek(target_ms).expect("seek") as i64;
     assert_close(landed, target_ms as i64, SEEK_TOLERANCE_MS, name);
     let per_ms = i64::from(decoder.sample_rate().get()) * i64::from(decoder.channels().get());
@@ -207,4 +219,46 @@ fn a_failure_is_readable_after_the_source_is_moved() {
 fn seek_past_the_end_fails() {
     let mut decoder = TrackDecoder::open(&fixture("tone.wav")).expect("open");
     assert!(decoder.seek(60_000).is_err());
+}
+
+/// A large cover whose bytes look like MPEG Layer I frames, as in some Telegram downloads (R104).
+const LARGE_COVER_BYTES: usize = 150 * 1024;
+const TONE_CBR_MS: i64 = 3_000;
+
+/// The file opens as MP3 (not as the false frames inside its tags), and its length, decoding
+/// and seeking all match the audio behind the tags.
+fn assert_plays_the_audio_behind_its_tags(path: &Path) {
+    let info = TrackDecoder::probe(path).expect("probe");
+    assert_close(info.duration_ms as i64, TONE_CBR_MS, 100, "probe");
+    let probed = DurationProbe::probe(path).expect("duration") as i64;
+    assert_close(probed, TONE_CBR_MS, 100, "duration probe");
+    assert_close(decoded_path_length_ms(path), TONE_CBR_MS, 100, "decode");
+    assert_seek_keeps_the_path_timeline(path, 1_000, TONE_CBR_MS);
+}
+
+#[test]
+fn mp3_behind_a_large_id3v2_3_tag_with_false_frame_headers_plays() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let tags = [HandmadeId3Tag::v2_3(LARGE_COVER_BYTES)];
+    let path = HandmadeId3Tag::write_mp3(dir.path(), "tagged.mp3", &tags, &fixture("tone-cbr.mp3"));
+    assert_plays_the_audio_behind_its_tags(&path);
+}
+
+#[test]
+fn mp3_behind_several_id3v2_tags_plays() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let tags = [
+        HandmadeId3Tag::v2_3(LARGE_COVER_BYTES),
+        HandmadeId3Tag::v2_3(LARGE_COVER_BYTES / 2),
+    ];
+    let path = HandmadeId3Tag::write_mp3(dir.path(), "twice.mp3", &tags, &fixture("tone-cbr.mp3"));
+    assert_plays_the_audio_behind_its_tags(&path);
+}
+
+#[test]
+fn mp3_behind_an_id3v2_4_tag_with_a_footer_plays() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let tags = [HandmadeId3Tag::v2_4_with_footer(LARGE_COVER_BYTES)];
+    let path = HandmadeId3Tag::write_mp3(dir.path(), "footer.mp3", &tags, &fixture("tone-cbr.mp3"));
+    assert_plays_the_audio_behind_its_tags(&path);
 }

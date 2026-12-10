@@ -103,6 +103,7 @@ pub fn copy_fixture(name: &str, dest: &Path) {
 pub mod embedded_picture;
 pub mod fake_clock;
 pub mod fake_metadata_source;
+pub mod handmade_id3_tag;
 pub mod null_audio_output;
 pub mod null_device;
 pub mod null_device_state;

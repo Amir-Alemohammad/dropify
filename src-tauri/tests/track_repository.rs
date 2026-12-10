@@ -285,3 +285,23 @@ fn play_count_counts_only_completed_plays() {
 
     assert_eq!(repo.get(id).unwrap().unwrap().play_count, 2);
 }
+
+#[test]
+fn has_play_is_true_for_any_play_completed_or_not() {
+    let (db, repo) = setup();
+    let unplayed = insert(&repo, "a/unplayed.mp3", "fp1");
+    let skipped = insert(&repo, "a/skipped.mp3", "fp2");
+    db.with_conn(|conn| {
+        conn.execute(
+            "INSERT INTO plays (track_id, played_at, completed) VALUES (?1, ?2, 0)",
+            rusqlite::params![skipped.0, NOW],
+        )?;
+        Ok(())
+    })
+    .unwrap();
+
+    assert!(!repo.get(unplayed).unwrap().unwrap().has_play);
+    let row = repo.get(skipped).unwrap().unwrap();
+    assert!(row.has_play);
+    assert_eq!(row.play_count, 0);
+}

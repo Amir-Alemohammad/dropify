@@ -1,6 +1,7 @@
 import { BidiText } from "../components/BidiText";
 import { SCAN_LABELS } from "../constants/labels";
 import { FORMAT_LABELS } from "../constants/library";
+import { FolderWatchStatus } from "./FolderWatchStatus";
 import { useRescan } from "../hooks/useRescan";
 import { useLibraryStore } from "../state/useLibraryStore";
 import { formatScanTime } from "../utils/formatScanTime";
@@ -17,6 +18,7 @@ export function FolderBox() {
 
   return (
     <section className="folder-box" aria-label="Music folder">
+      <FolderWatchStatus folder={folder} />
       <BidiText className="folder-path" text={folder.path} />
       <p className="t-secondary">{trackCount} tracks</p>
       <ul className="folder-formats">

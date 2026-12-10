@@ -6,7 +6,7 @@ use rand::rngs::StdRng;
 use rand::{Rng, SeedableRng};
 
 use super::AudioOutput;
-use crate::constants::timing::SESSION_AUTOSAVE_INTERVAL;
+use crate::constants::timing::{SESSION_AUTOSAVE_INTERVAL, VOLUME_SAVE_CHECK_INTERVAL};
 use crate::db::Database;
 use crate::events::EventEmitter;
 use crate::library::{Clock, SystemClock, TrackCatalog};
@@ -27,6 +27,9 @@ pub struct PlayerDeps {
     pub rng: Box<dyn Rng + Send>,
     /// Each tick saves a playing session; tests send their own instead of waiting.
     pub autosave_ticks: Receiver<Instant>,
+    /// Each tick counts down a pending save after a volume or mute change (R105); tests send
+    /// their own.
+    pub volume_save_ticks: Receiver<Instant>,
 }
 
 impl PlayerDeps {
@@ -47,6 +50,7 @@ impl PlayerDeps {
             clock: Arc::new(SystemClock),
             rng: Box::new(StdRng::seed_from_u64(Self::time_seed())),
             autosave_ticks: crossbeam_channel::tick(SESSION_AUTOSAVE_INTERVAL),
+            volume_save_ticks: crossbeam_channel::tick(VOLUME_SAVE_CHECK_INTERVAL),
         }
     }
 

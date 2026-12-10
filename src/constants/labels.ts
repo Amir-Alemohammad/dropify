@@ -26,6 +26,22 @@ export const SCAN_LABELS = {
   scanning: "Scanning…",
 } as const;
 
+/** Folder box head: whether the folder is being watched for new downloads (FR-004-8). */
+export const WATCH_LABELS = {
+  watching: "Watching folder",
+  notWatching: "Not watching",
+  retry: "Retry",
+  retrying: "Retrying…",
+} as const;
+
+/** Toast texts for new downloads (FR-004-6). */
+export const NEW_TRACKS_LABELS = {
+  one: (name: string) => `New from Telegram: ${name}`,
+  oneWithArtist: (title: string, artist: string) => `New from Telegram: ${title} — ${artist}`,
+  oneNeedsName: (fileName: string) => `New from Telegram: ${fileName} · needs a name`,
+  many: (count: number) => `${count} new tracks from Telegram`,
+} as const;
+
 export const CHOOSE_FOLDER_LABELS = {
   choose: "Choose folder",
   scanning: SCAN_LABELS.scanning,
