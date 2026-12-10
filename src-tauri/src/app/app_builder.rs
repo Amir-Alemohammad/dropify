@@ -9,9 +9,9 @@ use crate::constants::db::DB_FILE_NAME;
 use crate::constants::threads::STARTUP_THREAD_NAME;
 use crate::constants::window_title::MAIN_WINDOW_LABEL;
 use crate::db::Database;
-use crate::desktop::{TitleSyncSink, WindowLifecycle};
+use crate::desktop::{MprisSyncSink, TitleSyncSink, WindowLifecycle};
 use crate::errors::AppError;
-use crate::events::EventEmitter;
+use crate::events::{EventEmitter, EventSink};
 use crate::library::LibraryService;
 use crate::metadata::TagBackupOrphans;
 use crate::paths::AppPaths;
@@ -38,12 +38,14 @@ impl AppBuilder {
                     app.handle().clone(),
                     title_sink.clone(),
                 ));
+                let mpris_sink = Arc::new(MprisSyncSink::new(title_sink.clone()));
                 app.manage(lifecycle.clone());
-                let state = Self::create_state(app, title_sink.clone(), lifecycle)?;
+                let state = Self::create_state(app, mpris_sink.clone(), lifecycle)?;
                 let library = state.library.clone();
                 if let Ok(service) = library.service() {
                     title_sink.bind(service.catalog());
                 }
+                Self::start_mpris(app.handle(), &state, &mpris_sink);
                 app.manage(state);
                 Self::start_library_in_background(app.handle().clone(), library);
                 Ok(())
@@ -154,6 +156,14 @@ impl AppBuilder {
         }
     }
 
+    /// Exports the player for media keys and the sound menu (FR-009-1). Without the database
+    /// there is no player, and so no MPRIS.
+    fn start_mpris(handle: &AppHandle<Wry>, state: &AppState, mpris_sink: &MprisSyncSink) {
+        if let (Ok(player), Ok(library)) = (state.player.service(), state.library.service()) {
+            mpris_sink.bind(player.clone(), library.catalog(), Arc::new(handle.clone()));
+        }
+    }
+
     /// Starts the watcher, then the library, on one background thread so that the walk the
     /// watcher does first does not delay the window. The order matters (R97): downloads already
     /// going on must be pending before the start-up scan walks the folder.
@@ -184,7 +194,7 @@ impl AppBuilder {
     /// Builds every service, sending events through `events_sink`; each later spec adds its wiring here.
     fn create_state(
         app: &App<Wry>,
-        events_sink: Arc<TitleSyncSink>,
+        events_sink: Arc<dyn EventSink>,
         focus: Arc<WindowLifecycle>,
     ) -> Result<AppState, AppError> {
         let paths = AppPaths::from_env()?;

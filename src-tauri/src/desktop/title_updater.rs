@@ -42,9 +42,7 @@ impl TitleUpdater {
         let Some(current) = state.current else {
             return;
         };
-        let touched = change.changed.iter().any(|track| track.id == current)
-            || change.removed.contains(&current);
-        if touched {
+        if change.touches(current) {
             self.show(&state);
         }
     }

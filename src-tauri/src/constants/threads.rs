@@ -14,3 +14,5 @@ pub const WINDOW_TITLE_THREAD_NAME: &str = "dropify-window-title";
 pub const FOLDER_WATCHER_THREAD_NAME: &str = "folder-watcher";
 /// The thread that starts the folder watcher and then the library.
 pub const STARTUP_THREAD_NAME: &str = "dropify-startup";
+/// The thread that tells the MPRIS clients (sound menu, media keys) of player changes.
+pub const MPRIS_THREAD_NAME: &str = "dropify-mpris";

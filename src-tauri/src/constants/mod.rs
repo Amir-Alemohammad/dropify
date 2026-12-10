@@ -10,6 +10,7 @@ pub mod junk_tags;
 pub mod limits;
 pub mod logging;
 pub mod mpeg;
+pub mod mpris;
 pub mod name_rules;
 pub mod paths;
 pub mod player_messages;

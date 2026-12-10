@@ -40,6 +40,11 @@ impl LibraryChanged {
         }
     }
 
+    /// Whether the track `id` was changed or removed.
+    pub fn touches(&self, id: TrackId) -> bool {
+        self.changed.iter().any(|track| track.id == id) || self.removed.contains(&id)
+    }
+
     pub fn is_empty(&self) -> bool {
         self.changed.is_empty() && self.removed.is_empty()
     }
