@@ -43,11 +43,11 @@ Run from top to bottom for every release (spec 010, FR-010-7). Tests run one fil
 
 ## 6a. Spec 009 desktop checks on the installed build
 
-Run on the installed `.deb` (R117), where the dock and desktop entry are real.
+Run on the installed `.deb` (R117), where the dock and desktop entry are real. The owner installs `playerctl` first (`sudo apt install playerctl`).
 
 - [ ] Close while playing, reopen from the dock (AC-009-4): music keeps playing with the window closed (`playerctl -p dropify status` prints `Playing`), then click the dock icon and the window returns with the same state
-- [ ] Hidden-window memory (AC-005-9): with the window closed, `scripts/measure-memory.sh window-closed` is under 80 MB PSS
-- [ ] Second launch (AC-009-5): start `dropify` again from the dock, then `pgrep -c -x dropify` prints `1` and the existing window comes to the front
+- [ ] Hidden-window memory (AC-005-9) is the `window-closed` measurement in section 6
+- [ ] Second launch (AC-009-5): with Dropify running, run `dropify` in a terminal, then `pgrep -c -x dropify` prints `1` after a second and the existing window comes to the front (clicking the dock icon only raises the window and does not test this)
 - [ ] Ctrl+Q in the window quits at once, and `pgrep -x dropify` prints nothing afterwards
 - [ ] Lock screen (AC-009-3): lock while playing, the lock screen shows the title and artist, and `playerctl -p dropify metadata` lists the same
 - [ ] New-download notification with the window closed (FR-004-7, FR-009-8): copy a song into the watched folder, a desktop notification appears and the song is marked New when the window opens

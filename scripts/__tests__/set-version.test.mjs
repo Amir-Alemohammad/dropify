@@ -15,12 +15,14 @@ const COPIED = [
 describe("VersionFiles", () => {
   let root;
   let files;
+  let current;
 
   beforeEach(() => {
     root = mkdtempSync(join(tmpdir(), "dropify-version-"));
     mkdirSync(join(root, "src-tauri"));
     for (const file of COPIED) cpSync(join(REPO_ROOT, file), join(root, file));
     files = new VersionFiles(root);
+    current = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version;
   });
 
   afterEach(() => rmSync(root, { recursive: true, force: true }));
@@ -42,7 +44,7 @@ describe("VersionFiles", () => {
     const changedLines = lockBefore
       .split("\n")
       .filter((line, i) => line !== read("src-tauri/Cargo.lock").split("\n")[i]);
-    expect(changedLines).toEqual(['version = "0.1.0"']);
+    expect(changedLines).toEqual([`version = "${current}"`]);
     expect(JSON.parse(read("package.json")).dependencies.react).toBe("18.3.1");
   });
 
@@ -57,8 +59,8 @@ describe("VersionFiles", () => {
   it("detects drift", () => {
     writeFileSync(
       join(root, "package.json"),
-      read("package.json").replace('"version": "0.1.0"', '"version": "0.3.0"'),
+      read("package.json").replace(`"version": "${current}"`, '"version": "99.0.0"'),
     );
-    expect(files.differing("0.1.0")).toEqual(["package.json"]);
+    expect(files.differing(current)).toEqual(["package.json"]);
   });
 });

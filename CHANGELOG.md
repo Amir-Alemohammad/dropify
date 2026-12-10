@@ -48,8 +48,8 @@ Memory: to be measured
 ### Spec 009: Ubuntu desktop integration
 
 - Media keys, sound menu and lock screen controls, a tray icon with a playback menu, close to background, single instance, new-download notifications and suspend inhibit while playing.
-- Quitting never waits on D-Bus, and the last interface changes before closing are kept.
 
 ### Spec 010: Packaging and release
 
 - `.deb` and AppImage bundles for Ubuntu 24.04 with a desktop entry that opens audio files, a version sync script, a memory measurement script and a release checklist.
+- Quitting never waits on D-Bus, and the last interface changes before closing are kept.

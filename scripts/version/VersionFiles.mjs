@@ -1,7 +1,9 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const SEMVER = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$/;
+const IDENT = "[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*";
+const NUM = "(?:0|[1-9]\\d*)";
+const SEMVER = new RegExp(`^${NUM}\\.${NUM}\\.${NUM}(?:-${IDENT})?(?:\\+${IDENT})?$`);
 const PACKAGE_NAME = "dropify";
 
 /** Reads and rewrites the app version in package.json, Cargo.toml, Cargo.lock and tauri.conf.json. */
@@ -58,6 +60,8 @@ export class VersionFiles {
     for (const target of this.targets) {
       const before = this.#text(target.file);
       const after = target.write(before, version);
+      if (target.read(after) !== version)
+        throw new Error(`Could not set the version in ${target.file}`);
       if (after !== before) {
         writeFileSync(join(this.root, target.file), after);
         changed.push(target.file);
@@ -75,7 +79,7 @@ export class VersionFiles {
   }
 
   #setJson(text, version) {
-    return text.replace(/^(\s*"version":\s*")[^"]*(")/m, `$1${version}$2`);
+    return text.replace(/^(  "version":\s*")[^"]*(")/m, `$1${version}$2`);
   }
 
   #packageSection(text) {
