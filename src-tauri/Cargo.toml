@@ -2,6 +2,7 @@
 name = "dropify"
 version = "0.1.0"
 description = "Ubuntu music player for a watched download folder"
+license = "MIT"
 edition = "2021"
 
 [lib]
