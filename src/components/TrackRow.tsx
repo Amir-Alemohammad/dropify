@@ -64,7 +64,7 @@ export const TrackRow = memo(function TrackRow({
     >
       <TrackIndexCell index={index} current={current} playing={playing} />
       <Cover coverPath={track.cover_path ?? undefined} label={track.artist || title} size="md" />
-      <TrackTitleCell track={track} />
+      <TrackTitleCell track={track} current={current} />
       <TrackArtistCell artist={track.artist} onOpenArtist={onOpenArtist} />
       <span className="t-date">{formatAddedDate(track.first_seen_at)}</span>
       <span className="t-dur num">{formatClock(track.duration_ms)}</span>

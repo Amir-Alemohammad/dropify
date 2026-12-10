@@ -1,11 +1,13 @@
 import {
   FOLDER_STATUS,
   LIBRARY_CHANGED,
+  LIBRARY_NEW_TRACKS,
   LIBRARY_SCAN_FINISHED,
   LIBRARY_SCAN_PROGRESS,
 } from "../constants/events";
 import type { FolderStatus } from "../types/generated/FolderStatus";
 import type { LibraryChanged } from "../types/generated/LibraryChanged";
+import type { NewTracks } from "../types/generated/NewTracks";
 import type { ScanProgress } from "../types/generated/ScanProgress";
 import type { ScanReport } from "../types/generated/ScanReport";
 import type { TrackId } from "../types/generated/TrackId";
@@ -37,6 +39,11 @@ export class LibraryService {
 
   static onChanged(handler: (change: LibraryChanged) => void): Promise<() => void> {
     return TauriBridge.listen<LibraryChanged>(LIBRARY_CHANGED, handler);
+  }
+
+  /** Downloads that finished close together, once per group (FR-004-6). They also arrive by `library:changed`. */
+  static onNewTracks(handler: (group: NewTracks) => void): Promise<() => void> {
+    return TauriBridge.listen<NewTracks>(LIBRARY_NEW_TRACKS, handler);
   }
 
   static onScanProgress(handler: (progress: ScanProgress) => void): Promise<() => void> {

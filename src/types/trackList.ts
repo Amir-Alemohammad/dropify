@@ -127,6 +127,8 @@ export interface TrackIndexCellProps {
 
 export interface TrackTitleCellProps {
   track: Track;
+  /** The track is the one playing now: its "New" badge is hidden. */
+  current: boolean;
 }
 
 export interface EqualizerBarsProps {

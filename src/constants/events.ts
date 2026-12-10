@@ -3,6 +3,7 @@ export const SETTINGS_CHANGED = "settings:changed";
 export const LIBRARY_CHANGED = "library:changed";
 export const LIBRARY_SCAN_PROGRESS = "library:scan-progress";
 export const LIBRARY_SCAN_FINISHED = "library:scan-finished";
+export const LIBRARY_NEW_TRACKS = "library:new-tracks";
 export const FOLDER_STATUS = "folder:status";
 export const PLAYER_STATE = "player:state";
 export const PLAYER_POSITION = "player:position";

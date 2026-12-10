@@ -13,6 +13,7 @@ vi.mock("../../services/LibraryService", () => ({
     onScanProgress: vi.fn(),
     onScanFinished: vi.fn(),
     onFolderStatus: vi.fn(),
+    onNewTracks: vi.fn(),
   },
 }));
 
@@ -49,6 +50,7 @@ describe("AppShell", () => {
     service.onScanProgress.mockResolvedValue(unsubscribe);
     service.onScanFinished.mockResolvedValue(unsubscribe);
     service.onFolderStatus.mockResolvedValue(unsubscribe);
+    service.onNewTracks.mockResolvedValue(unsubscribe);
     service.folderStatus.mockRejectedValue({ code: "database", message: "disk is read-only" });
     service.listTracks.mockRejectedValue({ code: "database", message: "disk is read-only" });
     render(<AppShell />);
