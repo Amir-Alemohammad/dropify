@@ -5,8 +5,11 @@ export type ViewId = "all" | "recent" | "liked" | "needsTags" | "artist" | "play
 /** A view that lists tracks. */
 export type TrackViewId = ViewId;
 
-/** Where the user is: a track view, or the grid of artists. */
-export type ViewRoute = TrackViewId | "artists";
+/** Where the user is: a track view, the grid of artists, or the settings screen. */
+export type ViewRoute = TrackViewId | "artists" | "settings";
+
+/** A route that lists library items (everything but the settings screen). */
+export type ListRoute = Exclude<ViewRoute, "settings">;
 
 /** What a library view shows. A playlist view is given its tracks in playlist order. */
 export type ViewSpec =
@@ -55,7 +58,7 @@ export interface TextKeys {
 }
 
 /** A view with its own sidebar item; the Artist view sits under Artists. */
-export type NavViewId = Exclude<ViewRoute, "artist" | "playlist">;
+export type NavViewId = Exclude<ListRoute, "artist" | "playlist">;
 
 /** The count shown beside each sidebar view. */
 export type NavCountTable = Record<NavViewId, number>;

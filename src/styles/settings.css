@@ -1,0 +1,62 @@
+/* Settings screen (spec 009 FR-009-10). */
+.settings {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  overflow-y: auto;
+  padding-block-end: 24px;
+}
+
+.settings-section {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  margin-inline: 28px;
+  padding-block: 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.settings-section h2,
+.settings-section p,
+.settings-section dl {
+  margin: 0;
+}
+
+.settings-path {
+  max-width: 100%;
+  font-family: var(--font-mono);
+}
+
+.settings-switch,
+.settings-choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.settings-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+
+.settings-switch input,
+.settings-choice input {
+  accent-color: var(--accent);
+}
+
+.settings-locations {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 16px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.settings-locations dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

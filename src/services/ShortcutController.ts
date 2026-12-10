@@ -4,6 +4,7 @@ import type {
   LibraryShortcuts,
   ShortcutActionName,
   ShortcutBinding,
+  ShortcutNavigation,
   ShortcutPlayer,
 } from "../types/shortcuts";
 import { FocusTarget } from "../utils/FocusTarget";
@@ -14,6 +15,7 @@ export class ShortcutController {
   constructor(
     private readonly player: ShortcutPlayer,
     private readonly library: LibraryShortcuts,
+    private readonly navigation: ShortcutNavigation,
     private readonly bindings: readonly ShortcutBinding[] = SHORTCUT_BINDINGS,
   ) {}
 
@@ -72,6 +74,8 @@ export class ShortcutController {
         return this.library.openRowMenu();
       case "dismiss":
         return this.library.dismiss();
+      case "openSettings":
+        return this.done(() => this.navigation.openSettings());
     }
   }
 

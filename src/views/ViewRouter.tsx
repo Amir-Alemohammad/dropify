@@ -1,11 +1,15 @@
 import { useUiStore } from "../state/useUiStore";
 import { ArtistsView } from "./ArtistsView";
+import { SettingsView } from "./SettingsView";
 import { TracksView } from "./TracksView";
 
 /** Shows the open view. */
 export function ViewRouter() {
   const view = useUiStore((state) => state.view);
   const playlistId = useUiStore((state) => state.playlistId);
+  if (view === "settings") {
+    return <SettingsView />;
+  }
   if (view === "artists") {
     return <ArtistsView />;
   }

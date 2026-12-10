@@ -8,7 +8,8 @@ export type ShortcutActionName =
   | "focusSearch"
   | "playFocusedRow"
   | "openRowMenu"
-  | "dismiss";
+  | "dismiss"
+  | "openSettings";
 
 export interface ShortcutBinding {
   /** `KeyboardEvent.key` value. */
@@ -43,4 +44,9 @@ export interface LibraryShortcuts {
   openRowMenu: () => boolean;
   /** Esc: clears the selection. False when there was none. (The open menu closes itself.) */
   dismiss: () => boolean;
+}
+
+/** Where the shortcuts that change the open view take the user. */
+export interface ShortcutNavigation {
+  openSettings: () => void;
 }

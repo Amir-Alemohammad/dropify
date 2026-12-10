@@ -7,7 +7,9 @@ export class SettingsService {
     return TauriBridge.invoke<Settings>("get_settings");
   }
 
-  static update(settings: Settings): Promise<Settings> {
+  /** Saves `patch` on top of the current settings. The watched folder only changes through choose_folder. */
+  static async update(patch: Partial<Settings>): Promise<Settings> {
+    const settings = { ...(await SettingsService.get()), ...patch };
     return TauriBridge.invoke<Settings>("update_settings", { settings });
   }
 

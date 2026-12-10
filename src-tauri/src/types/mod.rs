@@ -2,6 +2,7 @@
 
 mod add_result;
 mod app_error_payload;
+mod app_locations;
 mod audio;
 mod audio_format;
 mod context_kind;
@@ -44,6 +45,7 @@ mod watch_timing;
 
 pub use add_result::AddResult;
 pub use app_error_payload::AppErrorPayload;
+pub use app_locations::AppLocations;
 pub use audio::DecodedInfo;
 pub use audio_format::AudioFormat;
 pub use context_kind::ContextKind;

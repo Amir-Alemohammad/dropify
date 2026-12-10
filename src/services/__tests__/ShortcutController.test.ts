@@ -16,6 +16,8 @@ const library = {
   dismiss: vi.fn(),
 };
 
+const navigation = { openSettings: vi.fn() };
+
 const press = (key: string, init: KeyboardEventInit = {}, target?: HTMLElement) => {
   const event = new KeyboardEvent("keydown", { key, ...init });
   if (target) {
@@ -34,7 +36,7 @@ describe("ShortcutController", () => {
     library.playFocusedRow.mockReturnValue(true);
     library.openRowMenu.mockReturnValue(true);
     library.dismiss.mockReturnValue(true);
-    controller = new ShortcutController(player, library);
+    controller = new ShortcutController(player, library, navigation);
   });
 
   it("Ctrl+Right is next and Ctrl+Left is previous", () => {
@@ -187,5 +189,16 @@ describe("ShortcutController", () => {
       expect(library.playFocusedRow).not.toHaveBeenCalled();
       expect(library.dismiss).not.toHaveBeenCalled();
     });
+  });
+
+  it("Ctrl+Comma opens settings by physical key, so the Persian layout works too", () => {
+    expect(controller.handle(press("،", { code: "Comma", ctrlKey: true }), false)).toBe(true);
+    expect(controller.handle(press(",", { code: "Comma", ctrlKey: true }), false)).toBe(true);
+    expect(navigation.openSettings).toHaveBeenCalledTimes(2);
+  });
+
+  it("a plain comma does not open settings", () => {
+    expect(controller.handle(press(",", { code: "Comma" }), false)).toBe(false);
+    expect(navigation.openSettings).not.toHaveBeenCalled();
   });
 });

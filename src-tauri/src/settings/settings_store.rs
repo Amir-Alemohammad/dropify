@@ -2,6 +2,7 @@ use std::path::Path;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use super::settings_file::SettingsFile;
+use super::settings_listeners::{SettingsListener, SettingsListeners};
 use crate::constants::settings::WATCHED_FOLDER_CHANGE_MESSAGE;
 use crate::errors::AppError;
 use crate::paths::AppPaths;
@@ -12,6 +13,7 @@ use crate::types::{Settings, UiPrefs};
 pub struct SettingsStore {
     file: SettingsFile,
     current: Mutex<Settings>,
+    listeners: SettingsListeners,
 }
 
 impl SettingsStore {
@@ -19,7 +21,17 @@ impl SettingsStore {
     pub fn load(paths: &AppPaths) -> Self {
         let file = SettingsFile::new(paths);
         let current = Mutex::new(file.load_or_default());
-        Self { file, current }
+        Self {
+            file,
+            current,
+            listeners: SettingsListeners::default(),
+        }
+    }
+
+    /// Calls `listener` with the saved settings after every successful update. It runs while
+    /// the store is locked, so it must not call back into the store.
+    pub fn subscribe(&self, listener: SettingsListener) {
+        self.listeners.add(listener);
     }
 
     pub fn get(&self) -> Settings {
@@ -81,6 +93,7 @@ impl SettingsStore {
     ) -> Result<Settings, AppError> {
         self.file.save(&settings)?;
         **current = settings.clone();
+        self.listeners.notify(&settings);
         Ok(settings)
     }
 

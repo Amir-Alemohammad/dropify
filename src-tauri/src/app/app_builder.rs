@@ -44,6 +44,7 @@ impl AppBuilder {
             .plugin(tauri_plugin_dialog::init())
             .invoke_handler(tauri::generate_handler![
                 commands::app::app_version,
+                commands::app::app_paths,
                 commands::settings::get_settings,
                 commands::settings::update_settings,
                 commands::settings::update_ui_prefs,

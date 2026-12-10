@@ -76,8 +76,16 @@
   padding-inline: 10px;
 }
 
+.side-foot {
+  display: flex;
+  margin-block-start: auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .about {
-  margin: auto 0 0;
+  margin: 0;
   padding-inline: 10px;
 }
 
