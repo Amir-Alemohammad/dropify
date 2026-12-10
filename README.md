@@ -86,5 +86,5 @@ Where the app writes while running:
 | `006-library-views-and-search` | Library views and search | first | done | done | done |
 | `007-playlists-and-likes` | Playlists and likes | first | done | done | done |
 | `008-now-playing-and-queue` | Now playing bar and queue | first | done | done | done |
-| `009-desktop-integration` | Ubuntu desktop integration | first | ready for review | ready for review | ready for review |
+| `009-desktop-integration` | Ubuntu desktop integration | first | done | done | done |
 | `010-packaging-and-release` | Packaging and release | first | ready for review | ready for review | ready for review |
