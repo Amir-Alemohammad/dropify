@@ -18,5 +18,3 @@ pub const MPRIS_FULL_VOLUME: f64 = 1.0;
 pub const MPRIS_MAX_VOLUME_LEVEL: u8 = 100;
 /// The only playback rate Dropify plays at.
 pub const MPRIS_PLAYBACK_RATE: f64 = 1.0;
-/// `LoopStatus` set from the bus cycles the repeat mode at most this many times.
-pub const MPRIS_REPEAT_MODES: usize = 3;

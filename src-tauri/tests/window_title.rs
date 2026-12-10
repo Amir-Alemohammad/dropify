@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
-use dropify_lib::desktop::{TitleSyncSink, TitleTarget, TrackLookup, WindowTitle};
+use dropify_lib::desktop::{CoreEventHub, TitleSyncSink, TitleTarget, TrackLookup, WindowTitle};
 use dropify_lib::events::EventSink;
 use dropify_lib::types::{
     AudioFormat, LibraryChanged, NameSource, PlayerState, RepeatMode, Track, TrackId,
@@ -124,21 +124,48 @@ fn state(current: Option<i64>, playing: bool) -> Value {
     .unwrap()
 }
 
-fn bound_sink() -> (TitleSyncSink, Arc<RecordingTarget>, Arc<ForwardedSink>) {
+/// A hub feeding a title sink, the way the app wires them.
+struct Wired {
+    hub: CoreEventHub,
+    sink: Arc<TitleSyncSink>,
+    target: Arc<RecordingTarget>,
+    inner: Arc<ForwardedSink>,
+}
+
+fn wired(tracks: Option<Arc<dyn TrackLookup>>) -> Wired {
     let target = Arc::new(RecordingTarget::default());
     let inner = Arc::new(ForwardedSink::default());
-    let sink = TitleSyncSink::new(inner.clone(), target.clone());
+    let sink = Arc::new(TitleSyncSink::new(target.clone()));
+    if let Some(tracks) = tracks {
+        sink.bind(tracks);
+    }
+    let hub = CoreEventHub::new(inner.clone());
+    hub.register("test-window-title", sink.clone());
+    Wired {
+        hub,
+        sink,
+        target,
+        inner,
+    }
+}
+
+fn bound_sink() -> (
+    CoreEventHub,
+    Arc<TitleSyncSink>,
+    Arc<RecordingTarget>,
+    Arc<ForwardedSink>,
+) {
     let tracks = HashMap::from([(1, track(1, Some("Song"), Some("Singer")))]);
-    sink.bind(Arc::new(FakeLookup(tracks)));
-    (sink, target, inner)
+    let wired = wired(Some(Arc::new(FakeLookup(tracks))));
+    (wired.hub, wired.sink, wired.target, wired.inner)
 }
 
 #[test]
 fn player_state_events_set_the_title_and_still_reach_the_ui() {
-    let (sink, target, inner) = bound_sink();
+    let (hub, _sink, target, inner) = bound_sink();
 
-    sink.send("player:state", state(Some(1), true)).unwrap();
-    sink.send("player:state", state(Some(1), false)).unwrap();
+    hub.send("player:state", state(Some(1), true)).unwrap();
+    hub.send("player:state", state(Some(1), false)).unwrap();
 
     assert_eq!(
         target.wait_for_count(2),
@@ -149,11 +176,11 @@ fn player_state_events_set_the_title_and_still_reach_the_ui() {
 
 #[test]
 fn other_events_and_unknown_tracks_leave_the_app_name() {
-    let (sink, target, inner) = bound_sink();
+    let (hub, _sink, target, inner) = bound_sink();
 
-    sink.send("player:position", json!({ "position_ms": 5 }))
+    hub.send("player:position", json!({ "position_ms": 5 }))
         .unwrap();
-    sink.send("player:state", state(Some(99), true)).unwrap();
+    hub.send("player:state", state(Some(99), true)).unwrap();
 
     assert_eq!(target.wait_for_count(1), ["Dropify"]);
     assert_eq!(
@@ -164,14 +191,16 @@ fn other_events_and_unknown_tracks_leave_the_app_name() {
 
 #[test]
 fn events_before_binding_are_forwarded_without_a_title() {
-    let target = Arc::new(RecordingTarget::default());
-    let inner = Arc::new(ForwardedSink::default());
-    let sink = TitleSyncSink::new(inner.clone(), target.clone());
+    let wired = wired(None);
 
-    sink.send("player:state", state(Some(1), true)).unwrap();
+    wired
+        .hub
+        .send("player:state", state(Some(1), true))
+        .unwrap();
+    wired.sink.refresh();
 
-    assert_eq!(*inner.0.lock().unwrap(), ["player:state"]);
-    assert!(target.titles.lock().unwrap().is_empty());
+    assert_eq!(*wired.inner.0.lock().unwrap(), ["player:state"]);
+    assert!(wired.target.titles.lock().unwrap().is_empty());
 }
 
 #[derive(Clone, Default)]
@@ -189,21 +218,19 @@ fn library_changed(tracks: Vec<Track>) -> Value {
 
 #[test]
 fn a_library_change_of_the_playing_track_refreshes_the_title() {
-    let target = Arc::new(RecordingTarget::default());
-    let sink = TitleSyncSink::new(Arc::new(ForwardedSink::default()), target.clone());
     let lookup = SharedLookup::default();
     lookup
         .0
         .lock()
         .unwrap()
         .insert(1, track(1, Some("Song"), Some("Singer")));
-    sink.bind(Arc::new(lookup.clone()));
-    sink.send("player:state", state(Some(1), true)).unwrap();
+    let Wired { hub, target, .. } = wired(Some(Arc::new(lookup.clone())));
+    hub.send("player:state", state(Some(1), true)).unwrap();
     target.wait_for_count(1);
 
     let edited = track(1, Some("Better"), Some("Singer"));
     lookup.0.lock().unwrap().insert(1, edited.clone());
-    sink.send("library:changed", library_changed(vec![edited]))
+    hub.send("library:changed", library_changed(vec![edited]))
         .unwrap();
 
     assert_eq!(
@@ -214,24 +241,22 @@ fn a_library_change_of_the_playing_track_refreshes_the_title() {
 
 #[test]
 fn a_library_change_of_another_track_leaves_the_title_alone() {
-    let target = Arc::new(RecordingTarget::default());
-    let sink = TitleSyncSink::new(Arc::new(ForwardedSink::default()), target.clone());
     let lookup = SharedLookup::default();
     lookup
         .0
         .lock()
         .unwrap()
         .insert(1, track(1, Some("Song"), Some("Singer")));
-    sink.bind(Arc::new(lookup));
-    sink.send("player:state", state(Some(1), true)).unwrap();
+    let Wired { hub, target, .. } = wired(Some(Arc::new(lookup)));
+    hub.send("player:state", state(Some(1), true)).unwrap();
     target.wait_for_count(1);
 
-    sink.send(
+    hub.send(
         "library:changed",
         library_changed(vec![track(2, Some("Other"), None)]),
     )
     .unwrap();
-    sink.send("player:state", state(Some(1), false)).unwrap();
+    hub.send("player:state", state(Some(1), false)).unwrap();
 
     assert_eq!(
         target.wait_for_count(2),
@@ -241,8 +266,8 @@ fn a_library_change_of_another_track_leaves_the_title_alone() {
 
 #[test]
 fn refresh_shows_the_last_title_again_for_a_new_window() {
-    let (sink, target, _inner) = bound_sink();
-    sink.send("player:state", state(Some(1), true)).unwrap();
+    let (hub, sink, target, _inner) = bound_sink();
+    hub.send("player:state", state(Some(1), true)).unwrap();
     target.wait_for_count(1);
 
     sink.refresh();
@@ -255,10 +280,10 @@ fn refresh_shows_the_last_title_again_for_a_new_window() {
 
 #[test]
 fn refresh_before_any_player_state_sets_nothing() {
-    let (sink, target, _inner) = bound_sink();
+    let (hub, sink, target, _inner) = bound_sink();
 
     sink.refresh();
-    sink.send("player:state", state(Some(1), false)).unwrap();
+    hub.send("player:state", state(Some(1), false)).unwrap();
 
     assert_eq!(target.wait_for_count(1), ["Dropify"]);
 }

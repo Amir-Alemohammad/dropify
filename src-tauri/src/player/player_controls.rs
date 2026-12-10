@@ -80,6 +80,14 @@ impl PlayerControls {
             RepeatMode::All => RepeatMode::One,
             RepeatMode::One => RepeatMode::Off,
         };
+        Self::set_repeat(session, repeat, effects)
+    }
+
+    pub(super) fn set_repeat(
+        session: &mut PlayerSession,
+        repeat: RepeatMode,
+        effects: &mut PlayerEffects,
+    ) -> Result<(), AppError> {
         session.queue_mut().set_repeat(repeat);
         effects.state_changed();
         session.refresh_preload(effects)

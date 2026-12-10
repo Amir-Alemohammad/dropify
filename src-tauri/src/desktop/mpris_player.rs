@@ -1,6 +1,6 @@
 use crate::errors::AppError;
 use crate::player::PlayerService;
-use crate::types::PlayerState;
+use crate::types::{PlayerState, RepeatMode};
 
 /// What the MPRIS bridge asks of the player. Abstracts `PlayerService` so the call mapping
 /// can be tested without audio or a bus.
@@ -14,7 +14,7 @@ pub trait MprisPlayer: Send + Sync {
     fn seek(&self, position_ms: u64) -> Result<PlayerState, AppError>;
     fn set_volume(&self, volume: u8) -> Result<PlayerState, AppError>;
     fn set_shuffle(&self, shuffle: bool) -> Result<PlayerState, AppError>;
-    fn cycle_repeat(&self) -> Result<PlayerState, AppError>;
+    fn set_repeat(&self, repeat: RepeatMode) -> Result<PlayerState, AppError>;
 }
 
 impl MprisPlayer for PlayerService {
@@ -54,7 +54,7 @@ impl MprisPlayer for PlayerService {
         PlayerService::set_shuffle(self, shuffle)
     }
 
-    fn cycle_repeat(&self) -> Result<PlayerState, AppError> {
-        PlayerService::cycle_repeat(self)
+    fn set_repeat(&self, repeat: RepeatMode) -> Result<PlayerState, AppError> {
+        PlayerService::set_repeat(self, repeat)
     }
 }

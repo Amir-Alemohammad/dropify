@@ -1,18 +1,11 @@
 use crate::constants::mpris::MPRIS_SEEK_TOLERANCE_MS;
-use crate::types::{PlayerState, TrackId};
+use crate::types::{HeardPosition, PlayerState};
 
 /// Tells a seek from normal playback: a new player state on the same track whose position
 /// jumps away from the last one heard. MPRIS clients learn of seeks only from `Seeked`.
 #[derive(Debug, Default)]
 pub struct SeekDetector {
     last: Option<HeardPosition>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct HeardPosition {
-    current: Option<TrackId>,
-    duration_ms: u64,
-    position_ms: u64,
 }
 
 impl SeekDetector {

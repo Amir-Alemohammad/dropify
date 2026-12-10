@@ -66,14 +66,8 @@ impl MprisPlayer for FakePlayer {
     fn set_shuffle(&self, shuffle: bool) -> Result<PlayerState, AppError> {
         self.record(format!("shuffle {shuffle}"))
     }
-    fn cycle_repeat(&self) -> Result<PlayerState, AppError> {
-        self.change("cycle_repeat".into(), |state| {
-            state.repeat = match state.repeat {
-                RepeatMode::Off => RepeatMode::All,
-                RepeatMode::All => RepeatMode::One,
-                RepeatMode::One => RepeatMode::Off,
-            }
-        })
+    fn set_repeat(&self, repeat: RepeatMode) -> Result<PlayerState, AppError> {
+        self.change(format!("repeat {repeat:?}"), |state| state.repeat = repeat)
     }
 }
 
@@ -209,11 +203,11 @@ fn shuffle_is_set() {
 }
 
 #[test]
-fn loop_status_cycles_the_repeat_mode_until_it_matches() {
+fn loop_status_sets_the_repeat_mode_in_one_change() {
     let (player, actions) = actions(loaded_state());
     actions.set_loop_status(LoopStatus::Track).unwrap();
     assert_eq!(player.state().unwrap().repeat, RepeatMode::One);
-    assert_eq!(player.calls(), ["cycle_repeat", "cycle_repeat"]);
+    assert_eq!(player.calls(), ["repeat One"]);
 }
 
 #[test]
@@ -221,4 +215,28 @@ fn loop_status_already_set_changes_nothing() {
     let (player, actions) = actions(loaded_state());
     actions.set_loop_status(LoopStatus::None).unwrap();
     assert!(player.calls().is_empty());
+}
+
+fn unknown_length_state() -> PlayerState {
+    PlayerState {
+        duration_ms: 0,
+        ..loaded_state()
+    }
+}
+
+#[test]
+fn seek_on_a_track_of_unknown_length_is_not_bounded() {
+    let (player, actions) = actions(unknown_length_state());
+    actions.seek_by(Time::from_millis(5_000)).unwrap();
+    assert_eq!(player.calls(), ["seek 15000"]);
+}
+
+#[test]
+fn set_position_on_a_track_of_unknown_length_is_not_bounded() {
+    let (player, actions) = actions(unknown_length_state());
+    let current = MprisMetadataMapper::track_id(TrackId(7));
+    actions
+        .set_position(&current, Time::from_millis(42_000))
+        .unwrap();
+    assert_eq!(player.calls(), ["seek 42000"]);
 }

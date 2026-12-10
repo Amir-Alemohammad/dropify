@@ -1,6 +1,7 @@
 use std::path::Path;
 
 use mpris_server::{LoopStatus, Metadata, Time, TrackId as MprisTrackId};
+use tracing::warn;
 
 use super::FileUri;
 use crate::constants::mpris::{
@@ -94,8 +95,12 @@ impl MprisMetadataMapper {
         u64::try_from(time.as_millis()).unwrap_or(0)
     }
 
-    /// Prefix and suffix are ASCII digits, letters and `/`, so the path is always valid.
+    /// Row ids are positive, so the path is valid; a path that is not (a negative id) is
+    /// logged and reads as no track.
     fn object_path(path: String) -> MprisTrackId {
-        MprisTrackId::try_from(path).unwrap_or(MprisTrackId::NO_TRACK)
+        MprisTrackId::try_from(path.as_str()).unwrap_or_else(|error| {
+            warn!(%error, path, "invalid MPRIS track id");
+            MprisTrackId::NO_TRACK
+        })
     }
 }

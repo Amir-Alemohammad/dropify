@@ -2,7 +2,7 @@ use std::mem::discriminant;
 
 use dropify_lib::desktop::{MprisMetadataMapper, MprisPropertyCache, MprisStateView};
 use dropify_lib::types::{AudioFormat, NameSource, PlayerState, RepeatMode, Track, TrackId};
-use mpris_server::{LoopStatus, PlaybackStatus, Property, TrackId as MprisTrackId};
+use mpris_server::{LoopStatus, Metadata, PlaybackStatus, Property, TrackId as MprisTrackId};
 
 fn track() -> Track {
     Track {
@@ -123,6 +123,10 @@ fn properties_describe_the_state() {
     assert_eq!(
         find(&properties, &Property::Volume(0.0)),
         Property::Volume(0.5)
+    );
+    assert_eq!(
+        find(&properties, &Property::Metadata(Metadata::new())),
+        Property::Metadata(MprisMetadataMapper::metadata(&track()))
     );
     for can in [
         Property::CanPlay(false),

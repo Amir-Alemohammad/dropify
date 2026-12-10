@@ -20,7 +20,7 @@ use super::volume_saver::VolumeSaver;
 use super::{AudioEngine, PlayQueue, PlayerDeps, PlayerStateStore};
 use crate::errors::AppError;
 use crate::library::TrackRepository;
-use crate::types::{EngineCommand, PlayContext, PlayerState, QueueSnapshot, TrackId};
+use crate::types::{EngineCommand, PlayContext, PlayerState, QueueSnapshot, RepeatMode, TrackId};
 
 /// The player as the commands see it, and the only owner of playback state (FR-005-1, P5).
 /// Changes go through one lock that is never held while the engine is told, the database is
@@ -157,6 +157,11 @@ impl PlayerService {
     /// Off, then All, then One, then Off again.
     pub fn cycle_repeat(&self) -> Result<PlayerState, AppError> {
         self.state_after(PlayerControls::cycle_repeat)
+    }
+
+    /// Sets the repeat mode in one change (MPRIS `LoopStatus`).
+    pub fn set_repeat(&self, repeat: RepeatMode) -> Result<PlayerState, AppError> {
+        self.state_after(|session, effects| PlayerControls::set_repeat(session, repeat, effects))
     }
 
     pub fn play_next(&self, ids: Vec<TrackId>) -> Result<QueueSnapshot, AppError> {

@@ -3,7 +3,6 @@ use std::sync::Arc;
 use mpris_server::{LoopStatus, Time, TrackId as MprisTrackId};
 
 use super::{MprisMetadataMapper, MprisPlayer, MprisStateView};
-use crate::constants::mpris::MPRIS_REPEAT_MODES;
 use crate::errors::AppError;
 
 /// Turns MPRIS method calls and property writes into player calls (FR-009-2).
@@ -42,7 +41,7 @@ impl MprisActions {
     }
 
     /// Moves by `offset` from the current position. Before the start means the start; past
-    /// the end goes to the next track, as the MPRIS spec asks.
+    /// the end goes to the next track, as the MPRIS spec asks (when the length is known).
     pub fn seek_by(&self, offset: Time) -> Result<(), AppError> {
         let state = self.player.state()?;
         if !MprisStateView::loaded(&state) {
@@ -50,7 +49,7 @@ impl MprisActions {
         }
         let target = MprisMetadataMapper::time(state.position_ms).saturating_add(offset);
         let target_ms = MprisMetadataMapper::millis(target);
-        if target_ms > state.duration_ms {
+        if Self::past_end(target_ms, state.duration_ms) {
             return self.next();
         }
         self.player.seek(target_ms).map(drop)
@@ -63,7 +62,7 @@ impl MprisActions {
         let current =
             MprisStateView::loaded(&state) && *track_id == MprisStateView::track_id(&state);
         let position_ms = MprisMetadataMapper::millis(position);
-        if !current || position.is_negative() || position_ms > state.duration_ms {
+        if !current || position.is_negative() || Self::past_end(position_ms, state.duration_ms) {
             return Ok(());
         }
         self.player.seek(position_ms).map(drop)
@@ -78,16 +77,17 @@ impl MprisActions {
         self.player.set_shuffle(shuffle).map(drop)
     }
 
-    /// The player only cycles Off, All, One, so it cycles until the wanted mode is reached.
+    /// A length of 0 is unknown, so nothing is past its end.
+    fn past_end(position_ms: u64, duration_ms: u64) -> bool {
+        duration_ms > 0 && position_ms > duration_ms
+    }
+
+    /// Sets the repeat mode in one player change; nothing when it is already set.
     pub fn set_loop_status(&self, loop_status: LoopStatus) -> Result<(), AppError> {
         let wanted = MprisMetadataMapper::repeat_mode(loop_status);
-        let mut repeat = self.player.state()?.repeat;
-        for _ in 0..MPRIS_REPEAT_MODES {
-            if repeat == wanted {
-                break;
-            }
-            repeat = self.player.cycle_repeat()?.repeat;
+        if self.player.state()?.repeat == wanted {
+            return Ok(());
         }
-        Ok(())
+        self.player.set_repeat(wanted).map(drop)
     }
 }
