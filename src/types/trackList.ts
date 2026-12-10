@@ -2,8 +2,8 @@ import type { ReactNode, RefCallback, RefObject } from "react";
 
 import type { PlayContext } from "./generated/PlayContext";
 import type { Track } from "./generated/Track";
-import type { TrackId } from "./generated/TrackId";
 import type { MenuOrigin } from "./menu";
+import type { RowHandleProps, RowProps } from "./queue";
 import type { ClickModifiers } from "./selection";
 import type { ArtistEntry, SortKey, ViewRoute } from "./view";
 
@@ -15,8 +15,15 @@ export interface TrackActions {
 /** What a row reports besides playing: selection, its menu and focus (FR-006-6, FR-006-7). */
 export interface RowActions {
   onSelect: (track: Track, modifiers: ClickModifiers) => void;
-  onOpenMenu: (track: Track, origin: MenuOrigin) => void;
-  onFocusRow: (id: TrackId) => void;
+  /** `index` is the row's place in the shown list; it tells apart two rows of the same track. */
+  onOpenMenu: (track: Track, origin: MenuOrigin, index: number) => void;
+  onFocusRow: (index: number) => void;
+}
+
+/** What a row needs to be reordered: its own props, and the grip it is dragged by. */
+export interface RowReorderProps {
+  rowProps: RowProps;
+  handleProps: RowHandleProps;
 }
 
 export interface TrackRowProps extends TrackActions, RowActions {
@@ -30,6 +37,8 @@ export interface TrackRowProps extends TrackActions, RowActions {
   tabbable: boolean;
   /** This row's menu is open. */
   menuOpen: boolean;
+  /** Set only where the owner can reorder the rows (a playlist). */
+  reorder?: RowReorderProps;
   /** Set on the roving row so a keyboard move can give it focus once it is drawn. */
   focusRef?: RefCallback<HTMLDivElement>;
   /** This is the track the player has loaded. */
@@ -39,6 +48,8 @@ export interface TrackRowProps extends TrackActions, RowActions {
 
 export interface TrackListProps extends TrackActions {
   tracks: readonly Track[];
+  /** Set when the rows are a playlist's entries; they can then be reordered (unless a search narrows them). */
+  playlistId?: number;
 }
 
 /** Draws the row for a track at a position; shared by the plain and the virtual list. */
@@ -46,6 +57,8 @@ export type RenderRow = (track: Track, index: number) => ReactNode;
 
 export interface VirtualRowsProps {
   tracks: readonly Track[];
+  /** One stable key per row, in the same order as `tracks`. */
+  rowKeys: readonly string[];
   /** Position of the row that keyboard focus moved to; it is scrolled into view. */
   activeIndex: number;
   /** Row to scroll into view after a keyboard move; null leaves the scroll alone. */
@@ -126,4 +139,12 @@ export interface ViewPlayButtonsProps {
 
 export interface SortSelectProps {
   route: ViewRoute;
+}
+
+export interface LikeButtonProps {
+  track: Track;
+  /** Accessible name; the pressed state says whether it is liked. */
+  label: string;
+  className?: string;
+  tabIndex?: number;
 }

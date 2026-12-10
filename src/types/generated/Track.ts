@@ -34,4 +34,8 @@ cover_path: string | null,
 /**
  * Unix seconds.
  */
-first_seen_at: number, is_new: boolean, needs_tags: boolean, liked: boolean, play_count: number, last_error: string | null, };
+first_seen_at: number, is_new: boolean, needs_tags: boolean, liked: boolean, 
+/**
+ * Unix seconds; `None` while the track is not liked.
+ */
+liked_at: number | null, play_count: number, last_error: string | null, };

@@ -21,6 +21,11 @@ export class TrackSorter {
         return (a, b) => b.duration_ms - a.duration_ms;
       case "playCount":
         return (a, b) => b.play_count - a.play_count;
+      case "position":
+        // The view hands the tracks over in playlist order; a stable sort keeps it.
+        return () => 0;
+      case "liked":
+        return (a, b) => (b.liked_at ?? 0) - (a.liked_at ?? 0);
     }
   }
 

@@ -28,6 +28,7 @@ const track = (id: number, artist: string | null, titleSource: NameSource = "Tag
   is_new: false,
   needs_tags: false,
   liked: false,
+  liked_at: null,
   play_count: 0,
   last_error: null,
 });

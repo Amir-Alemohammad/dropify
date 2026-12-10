@@ -49,7 +49,6 @@ export const PLAYER_LABELS = {
   next: "Next",
   repeat: { Off: "Repeat: off", All: "Repeat: all", One: "Repeat: one" },
   like: "Like",
-  likeSoon: "Likes arrive with playlists",
   allTracks: "All tracks",
   repeatOneMark: "1",
   seek: "Seek",
@@ -86,6 +85,7 @@ export const VIEW_LABELS = {
   liked: { eyebrow: "Library", title: "Liked" },
   needsTags: { eyebrow: "Library", title: "Needs tags" },
   artist: { eyebrow: "Artist", title: "Artist" },
+  playlist: { eyebrow: "Playlist", title: "Playlist" },
 } as const;
 
 export const VIEW_HEADER_LABELS = {
@@ -107,6 +107,8 @@ export const SORT_LABELS = {
   artist: "Artist A-Z",
   duration: "Longest first",
   playCount: "Most played",
+  liked: "Recently liked",
+  position: "Playlist order",
 } as const;
 
 export const TRACK_ROW_LABELS = {
@@ -153,6 +155,10 @@ export const EMPTY_LABELS = {
     title: "No tracks by this artist",
     hint: "Tracks appear here when their artist matches.",
   },
+  playlist: {
+    title: "This playlist is empty",
+    hint: "Use a track's menu, Add to playlist, to put music here.",
+  },
   artists: {
     title: "No artists yet",
     hint: "Artists appear here once your tracks have an artist name.",
@@ -171,10 +177,43 @@ export const CONTEXT_MENU_LABELS = {
   playNext: "Play next",
   addToQueue: "Add to queue",
   editTags: "Edit title & artist",
+  like: "Like",
+  unlike: "Unlike",
   addToPlaylist: "Add to playlist",
   showInFolder: "Show in folder",
   properties: "Properties",
   goToArtist: "Go to artist",
+  removeFromPlaylist: "Remove from this playlist",
+} as const;
+
+/** The sidebar playlists, the name field, and the Add to playlist picker (FR-007-2 to FR-007-4). */
+export const PLAYLIST_LABELS = {
+  newPlaylist: "New playlist",
+  newPlaylistItem: "New playlist…",
+  nameLabel: "Playlist name",
+  namePlaceholder: "Playlist name",
+  create: "Create",
+  cancel: "Cancel",
+  none: "No playlists yet",
+  pickerMenu: "Add to playlist",
+  list: "Playlists",
+  grip: "Drag to reorder",
+  yes: "Yes",
+  no: "No",
+  rename: "Rename",
+  delete: "Delete",
+  save: "Save",
+  removed: (count: number) => `Removed ${count} ${count === 1 ? "entry" : "entries"}`,
+  removedSome: (done: number, total: number) =>
+    `Removed ${done} of ${total} entries; the rest stay in the playlist`,
+  confirmDelete: (name: string) => `Delete ${name}? Tracks stay in your library.`,
+  trackMoved: (from: number, to: number, count: number) =>
+    `Track moved from position ${from + 1} to ${to + 1} of ${count}`,
+  alreadyIn: (playlist: string) => `Already in ${playlist}. Add again?`,
+  added: (count: number, playlist: string, skipped: number) =>
+    `Added ${count} to ${playlist}` + (skipped > 0 ? ` (${skipped} already there)` : ""),
+  moved: (from: number, to: number, count: number) =>
+    `Playlist moved from position ${from + 1} to ${to + 1} of ${count}`,
 } as const;
 
 export const TRACK_PROPERTIES_LABELS = {

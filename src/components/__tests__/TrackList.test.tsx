@@ -11,7 +11,7 @@ import { SCROLL_SETTLE_MS } from "../../constants/uiPrefs";
 import { VIRTUALIZE_ABOVE } from "../../constants/views";
 import { makeTrack } from "../../services/library/__tests__/trackFixture";
 import { IDLE_PLAYER_STATE } from "../../constants/player";
-import { CONTEXT_MENU_LABELS, TRACK_ROW_LABELS } from "../../constants/labels";
+import { CONTEXT_MENU_LABELS, PLAYLIST_LABELS, TRACK_ROW_LABELS } from "../../constants/labels";
 import { LibraryService } from "../../services/LibraryService";
 import { RowShortcuts } from "../../services/library/RowShortcuts";
 import { useLibraryStore } from "../../state/useLibraryStore";
@@ -229,15 +229,28 @@ describe("TrackList", () => {
       expect(PlayerService.playNext).toHaveBeenCalledWith([3]);
     });
 
-    it("opens from the more button, offers the single-track items and a disabled playlist item", () => {
+    it("opens from the more button, offers the single-track items and an enabled playlist item", () => {
       renderList(3);
 
       fireEvent.click(screen.getAllByRole("button", { name: TRACK_ROW_LABELS.more })[0]);
 
       const playlist = screen.getByRole("menuitem", { name: CONTEXT_MENU_LABELS.addToPlaylist });
-      expect(playlist.getAttribute("aria-disabled")).toBe("true");
-      expect(playlist.getAttribute("title")).toBe(TRACK_ROW_LABELS.arrivesWithPlaylists);
+      expect(playlist.getAttribute("aria-disabled")).toBeNull();
       expect(screen.getByRole("menuitem", { name: CONTEXT_MENU_LABELS.properties })).toBeTruthy();
+      expect(
+        screen.queryByRole("menuitem", { name: CONTEXT_MENU_LABELS.removeFromPlaylist }),
+      ).toBeNull();
+    });
+
+    it("swaps the menu for the playlist picker when Add to playlist is chosen", () => {
+      renderList(3);
+      fireEvent.click(screen.getAllByRole("button", { name: TRACK_ROW_LABELS.more })[0]);
+
+      fireEvent.click(screen.getByRole("menuitem", { name: CONTEXT_MENU_LABELS.addToPlaylist }));
+
+      expect(screen.getByRole("menu", { name: PLAYLIST_LABELS.pickerMenu })).toBeTruthy();
+      expect(screen.getByRole("menuitem", { name: PLAYLIST_LABELS.newPlaylistItem })).toBeTruthy();
+      expect(screen.queryByRole("menu", { name: CONTEXT_MENU_LABELS.menu })).toBeNull();
     });
 
     it("asks the core to show the file, never passing a path", () => {

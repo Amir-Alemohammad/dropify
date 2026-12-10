@@ -9,3 +9,4 @@ pub const PLAYER_STATE: &str = "player:state";
 pub const PLAYER_POSITION: &str = "player:position";
 pub const PLAYER_QUEUE: &str = "player:queue";
 pub const PLAYER_ERROR: &str = "player:error";
+pub const PLAYLISTS_CHANGED: &str = "playlists:changed";

@@ -15,6 +15,7 @@ export class MenuFocus {
       return false;
     }
     items[target]?.focus();
+    items[target]?.scrollIntoView?.({ block: "nearest" });
     return true;
   }
 

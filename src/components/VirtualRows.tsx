@@ -9,6 +9,7 @@ import type { VirtualRowsProps } from "../types/trackList";
 /** Draws only the rows in view (and a few around them) of a very long list (FR-006-16, ADR-0003). */
 export function VirtualRows({
   tracks,
+  rowKeys,
   activeIndex,
   scrollTarget,
   revealIndex,
@@ -56,7 +57,7 @@ export function VirtualRows({
     <div ref={listRef} className="virtual-rows" style={{ height: virtualizer.getTotalSize() }}>
       {virtualizer.getVirtualItems().map((item) => (
         <div
-          key={tracks[item.index].id}
+          key={rowKeys[item.index]}
           className="virtual-row"
           style={{ height: item.size, transform: `translateY(${item.start - scrollMargin}px)` }}
         >

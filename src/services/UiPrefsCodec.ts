@@ -3,34 +3,49 @@ import { DEFAULT_VIEW, VIEW_ROUTES } from "../constants/views";
 import type { UiPrefs } from "../types/generated/UiPrefs";
 import type { RememberedUi } from "../types/uiPrefs";
 import type { SortKey, ViewRoute } from "../types/view";
+import { SortPolicy } from "./library/SortPolicy";
 
 /** Turns the stored preferences into UI state and back, dropping values the app no longer knows. */
 export class UiPrefsCodec {
   static decode(stored: UiPrefs): RememberedUi {
     return {
       view: this.decodeView(stored.last_view),
-      sorts: this.pick(stored.sort_by_view, (value): value is SortKey =>
-        (SORT_KEYS as readonly unknown[]).includes(value),
+      sorts: this.sortableOnly(
+        this.pick(stored.sort_by_view, (value): value is SortKey =>
+          (SORT_KEYS as readonly unknown[]).includes(value),
+        ),
       ),
       scrolls: this.pick(stored.scroll_by_view, (value): value is number => Number.isFinite(value)),
     };
   }
 
-  /** The artist itself is not remembered, so the Artist view is saved as its parent, Artists. */
+  /** The artist or playlist itself is not remembered, so those views are saved as a parent view. */
   static encode(remembered: RememberedUi): UiPrefs {
     return {
-      last_view: remembered.view === "artist" ? "artists" : remembered.view,
+      last_view: this.encodeView(remembered.view),
       sort_by_view: { ...remembered.sorts } as Record<string, string>,
       scroll_by_view: { ...remembered.scrolls } as Record<string, number>,
     };
   }
 
-  /** A stored Artist view has no artist to show, so it opens the Artists grid like `encode` writes. */
+  /** The Artist view is saved as Artists, and a Playlist view as All tracks (no id is kept). */
+  private static encodeView(view: ViewRoute): ViewRoute {
+    return view === "artist" ? "artists" : view === "playlist" ? DEFAULT_VIEW : view;
+  }
+
+  /** A stored view with no artist or playlist to show opens the view `encode` would have written. */
   private static decodeView(stored: string): ViewRoute {
-    if (stored === "artist") {
-      return "artists";
+    if (stored === "artist" || stored === "playlist") {
+      return this.encodeView(stored);
     }
     return this.isRoute(stored) ? stored : DEFAULT_VIEW;
+  }
+
+  /** A view that keeps its own order (a playlist) has no sort to remember. */
+  private static sortableOnly(sorts: Partial<Record<ViewRoute, SortKey>>) {
+    return Object.fromEntries(
+      Object.entries(sorts).filter(([route]) => SortPolicy.isSortable(route as ViewRoute)),
+    ) as Partial<Record<ViewRoute, SortKey>>;
   }
 
   private static isRoute(value: string): value is ViewRoute {

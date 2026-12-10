@@ -31,7 +31,8 @@ impl TrackMapper {
             first_seen_at: row.first_seen_at,
             is_new: previous_scan_at.is_some_and(|at| row.first_seen_at > at),
             needs_tags,
-            liked: false,
+            liked: row.liked_at.is_some(),
+            liked_at: row.liked_at,
             play_count: row.play_count,
             last_error: row.last_error.clone(),
         }

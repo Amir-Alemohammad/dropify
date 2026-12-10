@@ -16,12 +16,14 @@ import { EdgeScroller } from "../utils/EdgeScroller";
  * turns a move into its own command. Escape, a cancelled pointer or a lost capture abort a drag.
  */
 export function useRowReorder({
+  listRef: givenListRef,
   count,
   onMove,
   describeMove,
   busy = false,
 }: RowReorderOptions): RowReorderBinding {
-  const listRef = useRef<HTMLElement | null>(null);
+  const ownListRef = useRef<HTMLElement | null>(null);
+  const listRef = givenListRef ?? ownListRef;
   const [drag, setDragState] = useState<RowDrag | null>(null);
   /** The same drag as `drag`, but current between renders, so a quick move then release commits the right row. */
   const liveDrag = useRef<RowDrag | null>(null);

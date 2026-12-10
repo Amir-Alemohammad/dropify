@@ -1,5 +1,5 @@
 import type { Track } from "../../types/generated/Track";
-import type { SortKey, TrackViewId, ViewSpec } from "../../types/view";
+import type { SortKey, TrackViewId, ViewSpec, ViewSubject } from "../../types/view";
 import { TrackSearch } from "./TrackSearch";
 import { TrackSorter } from "./TrackSorter";
 import { ViewFilter } from "./ViewFilter";
@@ -15,16 +15,23 @@ export class VisibleTracks {
   compute(
     library: readonly Track[],
     view: TrackViewId,
-    artist: string | null,
+    subject: ViewSubject,
     sort: SortKey,
     query: string,
   ): Track[] {
-    const inView = this.filter.apply(library, VisibleTracks.specOf(view, artist));
+    const inView = this.filter.apply(library, VisibleTracks.specOf(view, subject));
     const found = TrackSearch.forLibrary(library).filter(inView, query);
     return this.sorter.sort(found, sort);
   }
 
-  private static specOf(view: TrackViewId, artist: string | null): ViewSpec {
-    return view === "artist" ? { id: "artist", artist: artist ?? "" } : { id: view };
+  private static specOf(view: TrackViewId, subject: ViewSubject): ViewSpec {
+    switch (view) {
+      case "artist":
+        return { id: "artist", artist: subject.artist ?? "" };
+      case "playlist":
+        return { id: "playlist", trackIds: subject.playlistTrackIds ?? [] };
+      default:
+        return { id: view };
+    }
   }
 }

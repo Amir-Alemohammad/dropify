@@ -15,8 +15,12 @@ export const VIEW_ROUTES: readonly ViewRoute[] = [
   "liked",
   "needsTags",
   "artist",
+  "playlist",
   "artists",
 ];
+
+/** Views that keep their own order: no sort to choose, no sortable column headers. */
+export const OWN_ORDER_VIEWS: readonly ViewRoute[] = ["playlist"];
 
 /** The track view each unparameterised play context came from. */
 export const NAMED_CONTEXT_VIEWS: Record<"All" | "Recent" | "Liked" | "NeedsTags", TrackViewId> = {

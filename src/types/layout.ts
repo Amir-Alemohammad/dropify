@@ -14,6 +14,8 @@ export interface UiState {
   view: ViewRoute;
   /** The artist the Artist view shows; null in every other view. */
   artist: string | null;
+  /** The playlist the Playlist view shows; null in every other view. */
+  playlistId: number | null;
   /** Search text; filters the open view and is cleared when the view changes. */
   query: string;
   /** The sort chosen per view; a view with no entry uses the default. */
@@ -24,6 +26,7 @@ export interface UiState {
   clearReveal: () => void;
   showView: (view: ViewRoute) => void;
   openArtist: (artist: string) => void;
+  openPlaylist: (id: number) => void;
   setQuery: (query: string) => void;
   setSort: (view: ViewRoute, sort: SortKey) => void;
   /** How far each list was scrolled, in px; a view with no entry starts at the top. */

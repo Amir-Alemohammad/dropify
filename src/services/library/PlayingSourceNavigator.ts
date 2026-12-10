@@ -9,7 +9,7 @@ import type { UiState } from "../../types/layout";
 export class PlayingSourceNavigator {
   /**
    * Opens the view the playing context came from and scrolls to the playing row. A context
-   * this window did not start (`null`) opens All tracks; playlist contexts wait for spec 007.
+   * this window did not start (`null`) opens All tracks.
    */
   static openSource(source: ContextKind | null, trackId: TrackId): void {
     const ui = useUiStore.getState();
@@ -33,6 +33,8 @@ export class PlayingSourceNavigator {
       ui.showView(NAMED_CONTEXT_VIEWS[source ?? "All"]);
     } else if ("Artist" in source) {
       ui.openArtist(source.Artist.name);
+    } else if ("Playlist" in source) {
+      ui.openPlaylist(source.Playlist.id);
     } else if ("Search" in source) {
       ui.showView("all");
       ui.setQuery(source.Search.query);

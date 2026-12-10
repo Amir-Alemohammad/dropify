@@ -30,6 +30,8 @@ pub struct TrackRow {
     pub last_error: Option<String>,
     /// Plays that reached the completed ratio, counted from `plays`.
     pub play_count: u32,
+    /// Unix seconds; `None` while the track is not liked.
+    pub liked_at: Option<i64>,
 }
 
 impl TrackRow {
@@ -55,8 +57,10 @@ impl TrackRow {
         t.fingerprint, t.format, t.duration_ms, t.bitrate, t.tag_title, t.tag_artist, \
         t.tag_album, t.has_cover, t.guessed_title, t.guessed_artist, o.title, o.artist, \
         t.first_seen_at, t.missing_since, t.last_error, \
-        (SELECT COUNT(*) FROM plays p WHERE p.track_id = t.id AND p.completed = 1) \
-        FROM tracks t LEFT JOIN overrides o ON o.track_id = t.id";
+        (SELECT COUNT(*) FROM plays p WHERE p.track_id = t.id AND p.completed = 1), \
+        l.liked_at \
+        FROM tracks t LEFT JOIN overrides o ON o.track_id = t.id \
+        LEFT JOIN likes l ON l.track_id = t.id";
 
     pub fn from_row(row: &Row<'_>) -> rusqlite::Result<Self> {
         let format_name: String = row.get(5)?;
@@ -88,6 +92,7 @@ impl TrackRow {
             missing_since: row.get(17)?,
             last_error: row.get(18)?,
             play_count: row.get(19)?,
+            liked_at: row.get(20)?,
         })
     }
 }

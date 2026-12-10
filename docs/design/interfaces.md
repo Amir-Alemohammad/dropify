@@ -163,9 +163,9 @@ All commands use `#[tauri::command(rename_all = "snake_case")]`. UI services pas
 | `get_player_state` `get_queue` | — | `PlayerState` / `QueueSnapshot` | 005, 008 |
 | `toggle_like` | `id` | `Track` | 007 |
 | `list_playlists` | — | `Vec<Playlist>` | 007 |
-| `create_playlist` `rename_playlist` `delete_playlist` | name / id | `Playlist` / `()` | 007 |
+| `create_playlist` `rename_playlist` `delete_playlist` | `name` / `id`, `name` / `id` | `Playlist` / `Playlist` / `()` | 007 |
 | `add_to_playlist` | `playlist_id`, `ids`, `allow_duplicates` | `AddResult { added, skipped_duplicates }` | 007 |
-| `remove_from_playlist` `move_in_playlist` `move_playlist` | indexes | `Playlist` | 007 |
+| `remove_from_playlist` `move_in_playlist` `move_playlist` | `playlist_id`, `index` / `playlist_id`, `from`, `to` / `from`, `to` (indexes count present tracks; `move_playlist` counts sidebar positions) | `Playlist` | 007 |
 | `quit_app` | — | `()` | 009 |
 
 ## Events (core to UI)

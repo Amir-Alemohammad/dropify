@@ -1,7 +1,12 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("../../services/PlaylistService", () => ({
+  PlaylistService: { toggleLike: vi.fn().mockResolvedValue(undefined) },
+}));
+
 import { TRACK_ROW_LABELS } from "../../constants/labels";
+import { PlaylistService } from "../../services/PlaylistService";
 import { makeTrack } from "../../services/library/__tests__/trackFixture";
 import type { Track } from "../../types/generated/Track";
 import { TrackRow } from "../TrackRow";
@@ -95,13 +100,33 @@ describe("TrackRow", () => {
     expect(screen.queryByRole("button", { name: TRACK_ROW_LABELS.unknownArtist })).toBeNull();
   });
 
-  it("disables the heart with the playlists tooltip and keeps the more button", () => {
-    renderRow(makeTrack(7));
+  it("likes the track from the heart without playing it", () => {
+    const { onPlay } = renderRow(makeTrack(7));
 
     const heart = screen.getByRole("button", { name: TRACK_ROW_LABELS.like });
-    expect((heart as HTMLButtonElement).disabled).toBe(true);
-    expect(heart.getAttribute("title")).toBe(TRACK_ROW_LABELS.arrivesWithPlaylists);
+    fireEvent.click(heart);
+
+    expect(PlaylistService.toggleLike).toHaveBeenCalledWith(7);
+    expect(onPlay).not.toHaveBeenCalled();
+  });
+
+  it("reflects the like in aria-pressed and keeps the heart out of the tab order", () => {
+    renderRow(makeTrack(7, { liked: true, liked_at: 5 }));
+
+    const heart = screen.getByRole("button", { name: TRACK_ROW_LABELS.like });
+    expect(heart.getAttribute("aria-pressed")).toBe("true");
+    expect(heart.getAttribute("tabindex")).toBe("-1");
+    expect((heart as HTMLButtonElement).disabled).toBe(false);
+    expect(heart.getAttribute("title")).toBeNull();
     expect(screen.getByRole("button", { name: TRACK_ROW_LABELS.more })).toBeTruthy();
+  });
+
+  it("shows an unliked track as not pressed", () => {
+    renderRow(makeTrack(7));
+
+    expect(
+      screen.getByRole("button", { name: TRACK_ROW_LABELS.like }).getAttribute("aria-pressed"),
+    ).toBe("false");
   });
 
   it("marks the playing row and animates its bars only while playing", () => {
@@ -190,6 +215,7 @@ describe("TrackRow", () => {
       expect(onOpenMenu).toHaveBeenCalledWith(
         expect.objectContaining({ id: 7 }),
         expect.objectContaining({ x: 30, y: 40, opener: row() }),
+        0,
       );
     });
 
@@ -202,8 +228,58 @@ describe("TrackRow", () => {
       expect(onOpenMenu).toHaveBeenCalledWith(
         expect.objectContaining({ id: 7 }),
         expect.objectContaining({ opener: more }),
+        0,
       );
       expect(onPlay).not.toHaveBeenCalled();
+    });
+
+    it("shows a grip and the reorder data attributes only when the list can be reordered", () => {
+      const handleProps = {
+        onPointerDown: vi.fn(),
+        onPointerMove: vi.fn(),
+        onPointerUp: vi.fn(),
+        onPointerCancel: vi.fn(),
+        onLostPointerCapture: vi.fn(),
+      };
+      const onKeyDown = vi.fn();
+      const { container } = render(
+        <TrackRow
+          track={makeTrack(7)}
+          index={3}
+          setSize={5}
+          current={false}
+          playing={false}
+          selected={false}
+          tabbable
+          menuOpen={false}
+          reorder={{
+            rowProps: {
+              "data-row-index": 3,
+              "data-dragging": false,
+              "data-drop-edge": undefined,
+              onKeyDown,
+            },
+            handleProps,
+          }}
+          onPlay={vi.fn()}
+          onOpenArtist={vi.fn()}
+          onSelect={vi.fn()}
+          onOpenMenu={vi.fn()}
+          onFocusRow={vi.fn()}
+        />,
+      );
+
+      expect(container.querySelector(".row-grip")).not.toBeNull();
+      expect(row().getAttribute("data-row-index")).toBe("3");
+      fireEvent.keyDown(row(), { key: "ArrowUp", altKey: true });
+      expect(onKeyDown).toHaveBeenCalled();
+    });
+
+    it("has no grip in a plain list", () => {
+      renderRow(makeTrack(7));
+
+      expect(document.querySelector(".row-grip")).toBeNull();
+      expect(row().hasAttribute("data-row-index")).toBe(false);
     });
 
     it("keeps the artist and more buttons out of the Tab order", () => {
@@ -228,7 +304,7 @@ describe("TrackRow", () => {
 
       fireEvent.focus(row());
 
-      expect(onFocusRow).toHaveBeenCalledWith(7);
+      expect(onFocusRow).toHaveBeenCalledWith(0);
     });
   });
 });

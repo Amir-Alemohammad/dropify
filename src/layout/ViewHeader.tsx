@@ -1,3 +1,4 @@
+import { BidiText } from "../components/BidiText";
 import { Icon } from "../components/Icon";
 import { SortSelect } from "../components/SortSelect";
 import { VIEW_HEADER_LABELS, VIEW_LABELS } from "../constants/labels";
@@ -16,8 +17,8 @@ export function ViewHeader({ route, title, subtitle, actions, sortable }: ViewHe
       <div className="head-top">
         <div className="head-title">
           <span className="t-label">{heading.eyebrow}</span>
-          <h1 className="t-view-title" dir="auto">
-            {title ?? heading.title}
+          <h1 className="t-view-title">
+            <BidiText text={title ?? heading.title} />
           </h1>
           <p className="t-secondary head-sub">{subtitle}</p>
         </div>

@@ -2,13 +2,13 @@ import type { TrackId } from "./generated/TrackId";
 
 export type ViewId = "all" | "recent" | "liked" | "needsTags" | "artist" | "playlist";
 
-/** A view that lists tracks; playlists join it with spec 007. */
-export type TrackViewId = Exclude<ViewId, "playlist">;
+/** A view that lists tracks. */
+export type TrackViewId = ViewId;
 
 /** Where the user is: a track view, or the grid of artists. */
 export type ViewRoute = TrackViewId | "artists";
 
-/** What a library view shows. Playlist ids are passed in until spec 007 owns playlists. */
+/** What a library view shows. A playlist view is given its tracks in playlist order. */
 export type ViewSpec =
   | { id: "all" }
   | { id: "recent" }
@@ -17,7 +17,14 @@ export type ViewSpec =
   | { id: "artist"; artist: string }
   | { id: "playlist"; trackIds: readonly TrackId[] };
 
-export type SortKey = "added" | "title" | "artist" | "duration" | "playCount";
+/** What a parameterised view is about: its artist, or its playlist's tracks in playlist order. */
+export interface ViewSubject {
+  artist?: string | null;
+  playlistTrackIds?: readonly TrackId[];
+}
+
+export type SortKey =
+  "added" | "title" | "artist" | "duration" | "playCount" | "liked" | "position";
 
 /** Milliseconds since the epoch; injected so tests control "now". */
 export type Clock = () => number;
@@ -48,7 +55,7 @@ export interface TextKeys {
 }
 
 /** A view with its own sidebar item; the Artist view sits under Artists. */
-export type NavViewId = Exclude<ViewRoute, "artist">;
+export type NavViewId = Exclude<ViewRoute, "artist" | "playlist">;
 
 /** The count shown beside each sidebar view. */
 export type NavCountTable = Record<NavViewId, number>;

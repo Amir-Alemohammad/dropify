@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../services/PlayerService", () => ({
@@ -9,10 +9,19 @@ vi.mock("../../services/PlayerService", () => ({
   },
 }));
 
-import { EMPTY_LABELS, VIEW_LABELS } from "../../constants/labels";
+import { PLAIN_CLICK } from "../../constants/selection";
+import {
+  CONTEXT_MENU_LABELS,
+  EMPTY_LABELS,
+  PLAYLIST_LABELS,
+  VIEW_HEADER_LABELS,
+  VIEW_LABELS,
+} from "../../constants/labels";
 import { IDLE_PLAYER_STATE } from "../../constants/player";
 import { makeTrack } from "../../services/library/__tests__/trackFixture";
 import { PlayerService } from "../../services/PlayerService";
+import { PlaylistService } from "../../services/PlaylistService";
+import { usePlaylistStore } from "../../state/usePlaylistStore";
 import { useLibraryStore } from "../../state/useLibraryStore";
 import { usePlayerStore } from "../../state/usePlayerStore";
 import { useSelectionStore } from "../../state/useSelectionStore";
@@ -63,6 +72,19 @@ describe("TracksView", () => {
     expect(context.track_ids).toEqual([2, 1, 3]);
     expect(context.kind).toBe("All");
     expect(start).toBe(3);
+  });
+
+  it("opens the Liked view on the most recently liked track and lists only liked tracks", () => {
+    loadLibrary([
+      makeTrack(1, { title: "Bravo", liked: true, liked_at: 10 }),
+      makeTrack(2, { title: "Alpha", liked: false }),
+      makeTrack(3, { title: "Charlie", liked: true, liked_at: 20 }),
+    ]);
+    render(<TracksView view="liked" />);
+
+    fireEvent.click(screen.getByText("Bravo"));
+
+    expect(service.playContext.mock.calls[0][0].track_ids).toEqual([3, 1]);
   });
 
   it("freezes the searched list into the context", () => {
@@ -160,5 +182,223 @@ describe("TracksView", () => {
 
     expect(screen.getByText("Bravo")).toBeTruthy();
     expect(useSelectionStore.getState().selection.has(1)).toBe(false);
+  });
+
+  it("shows a playlist by its name, in playlist order, and plays it as that playlist", () => {
+    usePlaylistStore.setState({
+      playlists: [{ id: 4, name: "مسیر", track_ids: [3, 1], position: 0 }],
+    });
+    useUiStore.setState({ view: "playlist", playlistId: 4 });
+    const { container } = render(<TracksView view="playlist" />);
+
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("مسیر");
+    expect(
+      Array.from(container.querySelectorAll("[data-track-id]")).map((row) => row.textContent),
+    ).toEqual([expect.stringContaining("Charlie"), expect.stringContaining("Bravo")]);
+    fireEvent.click(screen.getByText("Bravo"));
+    expect(service.playContext).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: { Playlist: { id: 4 } }, label: "مسیر", track_ids: [3, 1] }),
+      1,
+    );
+  });
+
+  it("falls back to All tracks when the open playlist is gone", () => {
+    usePlaylistStore.setState({ playlists: [] });
+    useUiStore.setState({ view: "playlist", playlistId: 4 });
+    render(<TracksView view="playlist" />);
+
+    expect(useUiStore.getState().view).toBe("all");
+  });
+
+  it("clears the selection when another playlist is opened", () => {
+    usePlaylistStore.setState({
+      playlists: [
+        { id: 4, name: "A", track_ids: [1, 2], position: 0 },
+        { id: 5, name: "B", track_ids: [1, 3], position: 1 },
+      ],
+    });
+    useUiStore.setState({ view: "playlist", playlistId: 4 });
+    render(<TracksView view="playlist" />);
+    useSelectionStore.getState().apply([1, 2], 1, PLAIN_CLICK);
+    expect(useSelectionStore.getState().selection.has(1)).toBe(true);
+
+    act(() => useUiStore.getState().openPlaylist(5));
+
+    expect(useSelectionStore.getState().selection.has(1)).toBe(false);
+  });
+
+  describe("a playlist's own order", () => {
+    const rows = (container: HTMLElement) =>
+      Array.from(container.querySelectorAll<HTMLElement>("[data-track-id]"));
+    const showPlaylist = (trackIds: number[]) => {
+      usePlaylistStore.setState({
+        playlists: [{ id: 4, name: "Road", track_ids: trackIds, position: 0 }],
+      });
+      useUiStore.setState({ view: "playlist", playlistId: 4 });
+    };
+
+    beforeEach(() => {
+      vi.spyOn(PlaylistService, "moveItem").mockResolvedValue({} as never);
+      vi.spyOn(PlaylistService, "removeAt").mockResolvedValue({} as never);
+    });
+    afterEach(() => vi.restoreAllMocks());
+
+    it("hides the sort control and the column sorting", () => {
+      showPlaylist([1, 2]);
+      render(<TracksView view="playlist" />);
+
+      expect(screen.queryByRole("combobox", { name: VIEW_HEADER_LABELS.sort })).toBeNull();
+      expect(screen.queryAllByRole("button", { name: /title|artist|added|time/i })).toEqual([]);
+    });
+
+    it("offers the sort control and column sorting in every other view", () => {
+      render(<TracksView view="all" />);
+
+      expect(screen.getByRole("combobox", { name: VIEW_HEADER_LABELS.sort })).toBeTruthy();
+    });
+
+    it("moves the focused row with Alt+Up as the track's present index", () => {
+      showPlaylist([1, 2, 3]);
+      const { container } = render(<TracksView view="playlist" />);
+
+      fireEvent.keyDown(rows(container)[2], { key: "ArrowUp", altKey: true });
+
+      expect(PlaylistService.moveItem).toHaveBeenCalledWith(4, 2, 1);
+      expect(screen.getByRole("status").textContent).toBe(PLAYLIST_LABELS.trackMoved(2, 1, 3));
+    });
+
+    it("moves the last row to the top and the first to the bottom", () => {
+      showPlaylist([1, 2, 3]);
+      const { container } = render(<TracksView view="playlist" />);
+      const grips = container.querySelectorAll<HTMLElement>(".row-grip");
+      rows(container).forEach((row, index) => {
+        row.getBoundingClientRect = () => ({ top: index * 40, bottom: index * 40 + 40 }) as DOMRect;
+      });
+
+      fireEvent.pointerDown(grips[2], { button: 0, pointerId: 1, clientY: 100 });
+      fireEvent.pointerMove(grips[2], { pointerId: 1, clientY: 1 });
+      fireEvent.pointerUp(grips[2], { pointerId: 1 });
+
+      expect(PlaylistService.moveItem).toHaveBeenLastCalledWith(4, 2, 0);
+    });
+
+    it("keeps focus on the moved entry when the playlist holds the track twice", async () => {
+      showPlaylist([1, 2, 1]);
+      const { container } = render(<TracksView view="playlist" />);
+      rows(container)[2].focus();
+
+      fireEvent.keyDown(rows(container)[2], { key: "ArrowUp", altKey: true });
+      await waitFor(() => expect(PlaylistService.moveItem).toHaveBeenCalledWith(4, 2, 1));
+      act(() =>
+        usePlaylistStore.setState({
+          playlists: [{ id: 4, name: "Road", track_ids: [1, 1, 2], position: 0 }],
+        }),
+      );
+
+      await waitFor(() => expect(document.activeElement).toBe(rows(container)[1]));
+      expect(rows(container)[1].getAttribute("tabindex")).toBe("0");
+      expect(rows(container)[2].getAttribute("tabindex")).toBe("-1");
+    });
+
+    it("draws a track that appears twice as two distinct rows with one tab stop", () => {
+      showPlaylist([1, 2, 1]);
+      const { container } = render(<TracksView view="playlist" />);
+
+      expect(rows(container)).toHaveLength(3);
+      expect(container.querySelectorAll('[tabindex="0"]').length).toBe(1);
+    });
+
+    it("removes the copy the menu was opened on, not the first one", async () => {
+      showPlaylist([1, 2, 1]);
+      const { container } = render(<TracksView view="playlist" />);
+
+      fireEvent.contextMenu(rows(container)[2]);
+      fireEvent.click(
+        screen.getByRole("menuitem", { name: CONTEXT_MENU_LABELS.removeFromPlaylist }),
+      );
+
+      await waitFor(() => expect(PlaylistService.removeAt).toHaveBeenCalledWith(4, 2));
+      expect(PlaylistService.removeAt).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps playlist order when an old stored sort names the playlist view", () => {
+      showPlaylist([3, 1, 2]);
+      useUiStore.setState({ sorts: { playlist: "title" } });
+      const { container } = render(<TracksView view="playlist" />);
+
+      expect(rows(container).map((row) => row.getAttribute("data-track-id"))).toEqual([
+        "3",
+        "1",
+        "2",
+      ]);
+      fireEvent.keyDown(rows(container)[2], { key: "ArrowUp", altKey: true });
+      expect(PlaylistService.moveItem).toHaveBeenCalledWith(4, 2, 1);
+    });
+
+    it("says how many entries a multi-removal took out", async () => {
+      showPlaylist([1, 2, 3]);
+      const { container } = render(<TracksView view="playlist" />);
+      fireEvent.click(rows(container)[0], { ctrlKey: true });
+      fireEvent.click(rows(container)[2], { ctrlKey: true });
+
+      fireEvent.contextMenu(rows(container)[2]);
+      fireEvent.click(
+        screen.getByRole("menuitem", { name: CONTEXT_MENU_LABELS.removeFromPlaylist }),
+      );
+
+      await waitFor(() =>
+        expect(useUiStore.getState().toast?.text).toBe(PLAYLIST_LABELS.removed(2)),
+      );
+    });
+
+    it("removes several selected rows from the highest index to the lowest", async () => {
+      showPlaylist([1, 2, 3]);
+      const { container } = render(<TracksView view="playlist" />);
+      fireEvent.click(rows(container)[0], { ctrlKey: true });
+      fireEvent.click(rows(container)[2], { ctrlKey: true });
+
+      fireEvent.contextMenu(rows(container)[2]);
+      fireEvent.click(
+        screen.getByRole("menuitem", { name: CONTEXT_MENU_LABELS.removeFromPlaylist }),
+      );
+
+      await waitFor(() => expect(PlaylistService.removeAt).toHaveBeenCalledTimes(2));
+      expect(vi.mocked(PlaylistService.removeAt).mock.calls).toEqual([
+        [4, 2],
+        [4, 0],
+      ]);
+    });
+
+    it("does not reorder while a search narrows the list", () => {
+      showPlaylist([1, 2, 3]);
+      useUiStore.setState({ query: "a" });
+      const { container } = render(<TracksView view="playlist" />);
+
+      expect(container.querySelectorAll(".row-grip")).toHaveLength(0);
+      fireEvent.keyDown(rows(container)[1], { key: "ArrowUp", altKey: true });
+      expect(PlaylistService.moveItem).not.toHaveBeenCalled();
+    });
+
+    it("has no grips and no Alt+Arrow moves outside a playlist", () => {
+      const { container } = render(<TracksView view="all" />);
+
+      expect(container.querySelectorAll(".row-grip")).toHaveLength(0);
+      fireEvent.keyDown(rows(container)[1], { key: "ArrowUp", altKey: true });
+      expect(PlaylistService.moveItem).not.toHaveBeenCalled();
+    });
+
+    it("shows Play, Shuffle, Rename and Delete in the playlist header", () => {
+      showPlaylist([1]);
+      render(<TracksView view="playlist" />);
+
+      for (const name of [
+        VIEW_HEADER_LABELS.play,
+        VIEW_HEADER_LABELS.shuffle,
+        PLAYLIST_LABELS.rename,
+        PLAYLIST_LABELS.delete,
+      ]) {
+        expect(screen.getByRole("button", { name })).toBeTruthy();
+      }
+    });
   });
 });

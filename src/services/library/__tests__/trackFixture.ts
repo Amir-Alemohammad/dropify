@@ -21,6 +21,7 @@ export function makeTrack(id: number, overrides: Partial<Track> = {}): Track {
     is_new: false,
     needs_tags: false,
     liked: false,
+    liked_at: null,
     play_count: 0,
     last_error: null,
     ...overrides,
@@ -35,6 +36,7 @@ export function twentyTracks(): Track[] {
       first_seen_at: NOW_S - (id <= 8 ? id : 40 + id) * DAY_S,
       needs_tags: id % 5 === 0,
       liked: id % 7 === 0,
+      liked_at: id % 7 === 0 ? NOW_S - id : null,
       artist: ARTISTS[index],
     });
   });

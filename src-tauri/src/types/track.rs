@@ -29,6 +29,8 @@ pub struct Track {
     pub is_new: bool,
     pub needs_tags: bool,
     pub liked: bool,
+    /// Unix seconds; `None` while the track is not liked.
+    pub liked_at: Option<i64>,
     pub play_count: u32,
     pub last_error: Option<String>,
 }

@@ -1,13 +1,22 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import type { RefObject } from "react";
+import { type RefObject, createRef } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { useRowReorder } from "../useRowReorder";
 
 const onMove = vi.fn();
 
-function Rows({ count = 4, busy = false }: { count?: number; busy?: boolean }) {
+function Rows({
+  count = 4,
+  busy = false,
+  ownRef,
+}: {
+  count?: number;
+  busy?: boolean;
+  ownRef?: RefObject<HTMLElement | null>;
+}) {
   const { listRef, rowProps, handleProps, announcement } = useRowReorder({
+    listRef: ownRef,
     count,
     busy,
     onMove,
@@ -150,5 +159,30 @@ describe("useRowReorder", () => {
     drag(3, 5);
     fireEvent.pointerUp(grip(3), { pointerId: 1 });
     expect(onMove).not.toHaveBeenCalled();
+  });
+
+  it("uses the list element the caller gives, so the caller can share it with other hooks", () => {
+    const shared = createRef<HTMLElement>();
+    render(<Rows ownRef={shared} />);
+    expect(shared.current?.tagName).toBe("UL");
+    drag(3, 5);
+    fireEvent.pointerUp(grip(3), { pointerId: 1 });
+    expect(onMove).toHaveBeenCalledWith(3, 0);
+  });
+
+  it("moves the last row to the top and the first to the bottom", () => {
+    render(<Rows />);
+    fireEvent.keyDown(row(3), { key: "ArrowUp", altKey: true });
+    fireEvent.keyDown(row(0), { key: "ArrowDown", altKey: true });
+    drag(3, 5);
+    fireEvent.pointerUp(grip(3), { pointerId: 1 });
+    drag(0, 999);
+    fireEvent.pointerUp(grip(0), { pointerId: 1 });
+    expect(onMove.mock.calls).toEqual([
+      [3, 2],
+      [0, 1],
+      [3, 0],
+      [0, 3],
+    ]);
   });
 });

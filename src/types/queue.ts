@@ -4,6 +4,8 @@ import type { QueueSnapshot } from "./generated/QueueSnapshot";
 import type { TrackId } from "./generated/TrackId";
 
 export interface RowReorderOptions {
+  /** The element that holds the rows, when the caller also needs it; the hook makes its own otherwise. */
+  listRef?: RefObject<HTMLElement | null>;
   /** How many rows the list has. */
   count: number;
   /** Called once per finished gesture, with the row moved from and the position it should take. */

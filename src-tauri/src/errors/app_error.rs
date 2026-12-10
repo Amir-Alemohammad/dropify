@@ -16,6 +16,8 @@ pub enum AppError {
     NotFound(String),
     #[error("invalid input: {0}")]
     InvalidInput(String),
+    #[error("invalid playlist name: {0}")]
+    InvalidName(String),
     #[error("could not decode audio: {0}")]
     Decode(String),
     #[error("unsupported audio codec: {0}")]
@@ -72,6 +74,7 @@ impl AppError {
             Self::Database(_) => "database",
             Self::NotFound(_) => "not_found",
             Self::InvalidInput(_) => "invalid_input",
+            Self::InvalidName(_) => "invalid_name",
             Self::Decode(_) => "decode",
             Self::UnsupportedCodec(_) => "unsupported_codec",
             Self::DecodeFailed(_) => "decode_failed",

@@ -83,8 +83,8 @@ Where the app writes while running:
 | `003-names-and-tags` | Track names and tags | first | done | done | done |
 | `004-folder-watcher` | Folder watcher | first | ready for review | ready for review | ready for review |
 | `005-playback-engine` | Playback engine | first | done | done | done |
-| `006-library-views-and-search` | Library views and search | first | ready for review | ready for review | ready for review |
-| `007-playlists-and-likes` | Playlists and likes | first | ready for review | ready for review | ready for review |
+| `006-library-views-and-search` | Library views and search | first | done | done | done |
+| `007-playlists-and-likes` | Playlists and likes | first | done | done | done |
 | `008-now-playing-and-queue` | Now playing bar and queue | first | done | done | done |
 | `009-desktop-integration` | Ubuntu desktop integration | first | ready for review | ready for review | ready for review |
 | `010-packaging-and-release` | Packaging and release | first | ready for review | ready for review | ready for review |
