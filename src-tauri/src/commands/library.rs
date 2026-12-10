@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use tauri::State;
 
 use super::run_blocking::run_blocking;
@@ -16,7 +18,14 @@ pub async fn choose_folder(
     state: State<'_, AppState>,
     path: String,
 ) -> Result<FolderStatus, AppError> {
-    run_blocking(&state, move |library| library.choose_folder(&path)).await
+    let folder = PathBuf::from(&path);
+    let status = run_blocking(&state, move |library| library.choose_folder(&path)).await?;
+    let watcher = state.watcher.service()?.clone();
+    // Stopping the old watcher waits for its thread, so keep it off the async runtime.
+    tauri::async_runtime::spawn_blocking(move || watcher.restart(folder))
+        .await
+        .map_err(|error| AppError::Internal(format!("background task failed: {error}")))?;
+    Ok(status)
 }
 
 #[tauri::command(rename_all = "snake_case")]

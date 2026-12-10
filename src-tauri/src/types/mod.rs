@@ -35,6 +35,8 @@ mod track_details;
 mod track_id;
 mod track_metadata;
 mod ui_prefs;
+mod watch_change;
+mod watch_timing;
 
 pub use add_result::AddResult;
 pub use app_error_payload::AppErrorPayload;
@@ -71,3 +73,5 @@ pub use track_details::TrackDetails;
 pub use track_id::TrackId;
 pub use track_metadata::TrackMetadata;
 pub use ui_prefs::UiPrefs;
+pub use watch_change::WatchChange;
+pub use watch_timing::WatchTiming;

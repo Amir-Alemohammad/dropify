@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Duration;
 
 use super::candidate::Candidate;
 use super::{DecodeProbe, PendingDownloads};
@@ -19,6 +20,9 @@ pub struct DownloadSettler {
     probe: Arc<dyn DecodeProbe>,
     candidates: HashMap<PathBuf, Candidate>,
     pending: PendingDownloads,
+    stable_for_ms: u64,
+    give_up_after_ms: u64,
+    min_bytes: u64,
 }
 
 impl DownloadSettler {
@@ -28,7 +32,29 @@ impl DownloadSettler {
             probe,
             candidates: HashMap::new(),
             pending: PendingDownloads::new(),
+            stable_for_ms: SETTLE_STABLE_FOR.as_millis() as u64,
+            give_up_after_ms: SETTLE_GIVE_UP_AFTER.as_millis() as u64,
+            min_bytes: MIN_AUDIO_BYTES,
         }
+    }
+
+    /// Fills `pending` instead of a set of its own, so a scanner built earlier shares it.
+    pub fn with_pending(mut self, pending: PendingDownloads) -> Self {
+        self.pending = pending;
+        self
+    }
+
+    /// Replaces the stability window and the give-up time (tests).
+    pub fn with_windows(mut self, stable_for: Duration, give_up_after: Duration) -> Self {
+        self.stable_for_ms = stable_for.as_millis() as u64;
+        self.give_up_after_ms = give_up_after.as_millis() as u64;
+        self
+    }
+
+    /// Replaces the smallest size that counts as audio.
+    pub fn with_min_bytes(mut self, min_bytes: u64) -> Self {
+        self.min_bytes = min_bytes;
+        self
     }
 
     /// The shared set of paths still held; the scanner reads it.
@@ -104,13 +130,12 @@ impl DownloadSettler {
             candidate.last_size = Some(size);
             candidate.last_activity = now;
         }
-        let stable =
-            now.saturating_sub(candidate.last_activity) >= SETTLE_STABLE_FOR.as_millis() as u64;
+        let idle = now.saturating_sub(candidate.last_activity);
+        let stable = idle >= self.stable_for_ms;
         let closed = candidate.polled || !candidate.open_for_write;
-        let gave_up =
-            now.saturating_sub(candidate.last_activity) >= SETTLE_GIVE_UP_AFTER.as_millis() as u64;
+        let gave_up = idle >= self.give_up_after_ms;
         if stable && closed {
-            if size < MIN_AUDIO_BYTES {
+            if size < self.min_bytes {
                 return Some(SettleOutcome::Ignored);
             }
             if candidate.failed_probe_at != Some(candidate.last_activity) {

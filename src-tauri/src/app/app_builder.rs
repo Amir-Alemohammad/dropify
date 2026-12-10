@@ -1,3 +1,4 @@
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use tauri::{App, AppHandle, Builder, Manager, RunEvent, Wry};
@@ -38,6 +39,7 @@ impl AppBuilder {
                 if let Ok(service) = library.service() {
                     service.start();
                 }
+                Self::start_watcher(app.handle());
                 Ok(())
             })
             .plugin(tauri_plugin_dialog::init())
@@ -88,10 +90,30 @@ impl AppBuilder {
     /// Handles run-loop events; on exit it saves the player session and drops the logger guard so the last lines are written.
     pub fn on_run_event(handle: &AppHandle<Wry>, event: RunEvent) {
         if matches!(event, RunEvent::Exit) {
+            Self::stop_watcher(handle);
             Self::save_player(handle);
             if let Some(slot) = handle.try_state::<LoggerSlot>() {
                 slot.release();
             }
+        }
+    }
+
+    /// Starts watching the stored folder, without waiting for the start-up scan.
+    fn start_watcher(handle: &AppHandle<Wry>) {
+        let Some(state) = handle.try_state::<AppState>() else {
+            return;
+        };
+        if let Ok(watcher) = state.watcher.service() {
+            watcher.start(PathBuf::from(state.settings.get().watched_folder));
+        }
+    }
+
+    fn stop_watcher(handle: &AppHandle<Wry>) {
+        let Some(state) = handle.try_state::<AppState>() else {
+            return;
+        };
+        if let Ok(watcher) = state.watcher.service() {
+            watcher.stop();
         }
     }
 

@@ -11,8 +11,13 @@ pub struct ServiceHandle<S> {
 
 impl<S> ServiceHandle<S> {
     pub fn ready(service: S) -> Self {
+        Self::shared(Arc::new(service))
+    }
+
+    /// A ready service that is also held elsewhere.
+    pub fn shared(service: Arc<S>) -> Self {
         Self {
-            service: Ok(Arc::new(service)),
+            service: Ok(service),
         }
     }
 

@@ -1,0 +1,274 @@
+mod common;
+
+use std::fs::{self, File};
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use common::fake_metadata_source::FakeMetadataSource;
+use common::recording_sink::RecordingSink;
+use common::{copy_fixture, fixture};
+use dropify_lib::constants::events::FOLDER_STATUS;
+use dropify_lib::db::Database;
+use dropify_lib::events::EventEmitter;
+use dropify_lib::library::{LibraryDeps, LibraryService, SystemTickClock};
+use dropify_lib::metadata::{CoverCache, KnownArtists};
+use dropify_lib::paths::AppPaths;
+use dropify_lib::settings::SettingsStore;
+use dropify_lib::types::{ScanLimits, Settings, Track, TrackId, WatchTiming};
+use dropify_lib::watcher::{
+    FolderWatcher, NewTracksSink, PendingDownloads, PlayableProbe, WatchHealth, WatcherDeps,
+};
+use tempfile::TempDir;
+
+const DEADLINE: Duration = Duration::from_secs(8);
+const POLL: Duration = Duration::from_millis(25);
+
+#[derive(Default)]
+struct RecordingIds(Mutex<Vec<Vec<TrackId>>>);
+
+impl RecordingIds {
+    fn pushes(&self) -> Vec<Vec<TrackId>> {
+        self.0.lock().unwrap().clone()
+    }
+
+    fn all(&self) -> Vec<TrackId> {
+        self.pushes().into_iter().flatten().collect()
+    }
+}
+
+impl NewTracksSink for RecordingIds {
+    fn push(&self, ids: Vec<TrackId>) {
+        self.0.lock().unwrap().push(ids);
+    }
+}
+
+struct Harness {
+    _home: TempDir,
+    root: TempDir,
+    events: Arc<RecordingSink>,
+    ids: Arc<RecordingIds>,
+    library: Arc<LibraryService>,
+    health: WatchHealth,
+    deps: WatcherDeps,
+}
+
+impl Harness {
+    fn new() -> Self {
+        let root = TempDir::new().unwrap();
+        fs::create_dir(root.path().join("music")).unwrap();
+        let home = TempDir::new().unwrap();
+        let paths = AppPaths::with_root(home.path());
+        paths.ensure_dirs().unwrap();
+        let settings = Arc::new(SettingsStore::load(&paths));
+        let current = settings.get();
+        settings
+            .update(Settings {
+                watched_folder: root.path().join("music").to_string_lossy().into_owned(),
+                ..current
+            })
+            .unwrap();
+        let events = Arc::new(RecordingSink::default());
+        let pending = PendingDownloads::new();
+        let health = WatchHealth::new();
+        let limits = ScanLimits {
+            min_bytes: 1,
+            ..ScanLimits::default()
+        };
+        let mut library_deps = LibraryDeps::new(
+            Arc::new(Database::open_in_memory().unwrap()),
+            settings,
+            EventEmitter::new(events.clone()),
+            Arc::new(FakeMetadataSource::default()),
+            Arc::new(CoverCache::new(&paths.cache_dir().join("covers"))),
+            Arc::new(KnownArtists::default()),
+        );
+        library_deps.limits = limits;
+        library_deps.pending = pending.clone();
+        library_deps.watch_health = health.clone();
+        let library = Arc::new(LibraryService::new(library_deps));
+        let ids = Arc::new(RecordingIds::default());
+        let deps = WatcherDeps {
+            library: library.clone(),
+            sink: ids.clone(),
+            health: health.clone(),
+            pending,
+            clock: Arc::new(SystemTickClock::new()),
+            probe: Arc::new(PlayableProbe),
+            timing: WatchTiming {
+                stable_for: Duration::from_millis(300),
+                give_up_after: Duration::from_secs(60),
+                tick: Duration::from_millis(50),
+                poll_interval: Duration::from_millis(300),
+                debounce: Duration::from_millis(50),
+            },
+            limits,
+        };
+        Self {
+            _home: home,
+            root,
+            events,
+            ids,
+            library,
+            health,
+            deps,
+        }
+    }
+
+    fn music(&self) -> PathBuf {
+        self.root.path().join("music")
+    }
+
+    fn start(&self) -> FolderWatcher {
+        let watcher = FolderWatcher::start(self.music(), self.deps.clone());
+        wait_for("the watch to start", || self.health.is_watching());
+        watcher
+    }
+
+    fn tracks(&self) -> Vec<Track> {
+        self.library.list_tracks().unwrap()
+    }
+
+    fn drop_in(&self, fixture_name: &str, name: &str) {
+        copy_fixture(fixture_name, &self.music().join(name));
+    }
+}
+
+fn wait_for(what: &str, done: impl Fn() -> bool) {
+    let deadline = Instant::now() + DEADLINE;
+    while !done() {
+        assert!(Instant::now() < deadline, "timed out waiting for {what}");
+        thread::sleep(POLL);
+    }
+}
+
+/// Writes `fixture_name` into `dest` in chunks with pauses, then closes it.
+fn write_slowly(
+    fixture_name: &str,
+    dest: &Path,
+    chunks: usize,
+    pause: Duration,
+    mut between: impl FnMut(),
+) {
+    let bytes = fs::read(fixture(fixture_name)).unwrap();
+    let mut file = File::create(dest).unwrap();
+    for part in bytes.chunks(bytes.len() / chunks + 1) {
+        file.write_all(part).unwrap();
+        file.flush().unwrap();
+        between();
+        thread::sleep(pause);
+    }
+}
+
+#[test]
+fn a_file_being_written_is_not_listed_and_is_listed_once_after_it_settles() {
+    let h = Harness::new();
+    let watcher = h.start();
+    let dest = h.music().join("download.mp3");
+    write_slowly("tone-cbr.mp3", &dest, 5, Duration::from_millis(150), || {
+        assert!(h.tracks().is_empty(), "listed while still being written");
+    });
+    wait_for("the track to be listed", || h.tracks().len() == 1);
+    thread::sleep(Duration::from_millis(600));
+    assert_eq!(h.tracks().len(), 1);
+    let listed = h.tracks()[0].id;
+    assert_eq!(h.ids.pushes(), vec![vec![listed]]);
+    watcher.stop();
+}
+
+#[test]
+fn deleting_a_file_marks_its_track_missing() {
+    let h = Harness::new();
+    h.drop_in("tone-cbr.mp3", "song.mp3");
+    h.library.rescan().unwrap();
+    let watcher = h.start();
+    assert_eq!(h.tracks().len(), 1);
+    fs::remove_file(h.music().join("song.mp3")).unwrap();
+    wait_for("the track to go missing", || h.tracks().is_empty());
+    watcher.stop();
+}
+
+#[test]
+fn renaming_a_file_inside_the_folder_keeps_the_track() {
+    let h = Harness::new();
+    h.drop_in("tone-cbr.mp3", "old.mp3");
+    h.library.rescan().unwrap();
+    let id = h.tracks()[0].id;
+    let watcher = h.start();
+    fs::rename(h.music().join("old.mp3"), h.music().join("new.mp3")).unwrap();
+    wait_for("the rename to be noticed", || {
+        h.tracks().first().is_some_and(|t| t.rel_path == "new.mp3")
+    });
+    assert_eq!((h.tracks().len(), h.tracks()[0].id), (1, id));
+    assert!(h.ids.all().is_empty(), "a rename is not a new track");
+    watcher.stop();
+}
+
+#[test]
+fn two_downloads_are_announced_once_each() {
+    let h = Harness::new();
+    let watcher = h.start();
+    h.drop_in("tone-cbr.mp3", "a.mp3");
+    h.drop_in("tone.flac", "b.flac");
+    wait_for("both tracks", || h.tracks().len() == 2);
+    thread::sleep(Duration::from_millis(600));
+    let mut announced = h.ids.all();
+    announced.sort();
+    let mut listed: Vec<TrackId> = h.tracks().iter().map(|t| t.id).collect();
+    listed.sort();
+    assert_eq!(announced, listed);
+    watcher.stop();
+}
+
+#[test]
+fn a_removed_folder_reports_not_watching_and_a_recreated_one_watching_again() {
+    let h = Harness::new();
+    let watcher = h.start();
+    assert_eq!(h.library.folder_status().unwrap().watch_error, None);
+    fs::remove_dir_all(h.music()).unwrap();
+    wait_for("not watching", || !h.health.is_watching());
+    let status = h.library.folder_status().unwrap();
+    assert!(!status.watching);
+    assert!(status.watch_error.is_some_and(|e| e.contains("missing")));
+    h.events.wait_until(FOLDER_STATUS, |payloads| {
+        payloads.last().is_some_and(|p| p["watching"] == false)
+    });
+    fs::create_dir(h.music()).unwrap();
+    wait_for("watching again", || h.health.is_watching());
+    assert_eq!(h.library.folder_status().unwrap().watch_error, None);
+    h.drop_in("tone-cbr.mp3", "after.mp3");
+    wait_for("a track after recovery", || h.tracks().len() == 1);
+    watcher.stop();
+}
+
+#[test]
+fn the_polling_fallback_reports_its_reason_and_lists_new_files_once() {
+    let h = Harness::new();
+    let watcher = FolderWatcher::start_polling(h.music(), h.deps.clone());
+    wait_for("the fallback to report", || h.health.error().is_some());
+    let status = h.library.folder_status().unwrap();
+    assert!(!status.watching);
+    assert!(status
+        .watch_error
+        .is_some_and(|e| e.contains("fs.inotify.max_user_watches")));
+    h.drop_in("tone-cbr.mp3", "polled.mp3");
+    wait_for("the polled track", || h.tracks().len() == 1);
+    thread::sleep(Duration::from_millis(800));
+    assert_eq!(h.tracks().len(), 1);
+    assert_eq!(h.ids.all().len(), 1);
+    fs::remove_file(h.music().join("polled.mp3")).unwrap();
+    wait_for("the polled removal", || h.tracks().is_empty());
+    watcher.stop();
+}
+
+#[test]
+fn stopping_clears_the_health_and_the_pending_set() {
+    let h = Harness::new();
+    let watcher = h.start();
+    watcher.stop();
+    assert!(!h.health.is_watching());
+    assert_eq!(h.health.error(), None);
+    assert!(h.deps.pending.snapshot().is_empty());
+}

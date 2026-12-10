@@ -16,6 +16,7 @@ use crate::db::Database;
 use crate::errors::AppError;
 use crate::metadata::CoverCache;
 use crate::types::{FileEntry, FileStamp, ScanLimits, ScanReport, TrackId};
+use crate::watcher::PendingDownloads;
 
 /// Brings the library table in line with the watched folder. Only reads the folder (P2);
 /// audio is read outside any database lock, and writes are committed in batches.
@@ -26,6 +27,7 @@ pub struct LibraryScanner {
     clock: Arc<dyn Clock>,
     options: ScanOptions,
     covers: Option<Arc<CoverCache>>,
+    pending: PendingDownloads,
 }
 
 impl LibraryScanner {
@@ -41,6 +43,7 @@ impl LibraryScanner {
             clock: Arc::new(SystemClock),
             options: ScanOptions::default(),
             covers: None,
+            pending: PendingDownloads::new(),
         }
     }
 
@@ -52,6 +55,13 @@ impl LibraryScanner {
     /// Caches embedded covers while scanning.
     pub fn with_cover_cache(mut self, covers: Arc<CoverCache>) -> Self {
         self.covers = Some(covers);
+        self
+    }
+
+    /// Leaves out files the folder watcher still holds back: they are neither added nor
+    /// updated, and a track already at such a path is not marked missing.
+    pub fn with_pending(mut self, pending: PendingDownloads) -> Self {
+        self.pending = pending;
         self
     }
 
@@ -71,6 +81,7 @@ impl LibraryScanner {
         let entries = FolderWalker::new(root, self.limits).walk()?;
         let mut known = self.index_present()?;
         let mut tally = ScanTally::new(self.mark_vanished(&entries, &known, started_at)?);
+        let entries = self.without_pending(entries);
         let mut pool = MissingPool::new(self.repo.list_missing()?);
         let mut batch = WriteBatch::new(&self.repo, started_at);
         let total = entries.len() as u32;
@@ -88,6 +99,15 @@ impl LibraryScanner {
         let report = tally.into_report(self.repo.count_present()?, self.clock.now());
         self.repo.record_scan(started_at, &report)?;
         Ok(report)
+    }
+
+    /// Drops the files the watcher still holds. Called after `mark_vanished`, which counts
+    /// them as walked, so their tracks stay as they are this round.
+    fn without_pending(&self, entries: Vec<FileEntry>) -> Vec<FileEntry> {
+        entries
+            .into_iter()
+            .filter(|entry| !self.pending.contains(&entry.abs_path))
+            .collect()
     }
 
     fn index_present(&self) -> Result<HashMap<String, TrackRow>, AppError> {

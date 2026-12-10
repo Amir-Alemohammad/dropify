@@ -33,3 +33,7 @@ pub const NEW_TRACKS_GROUP_WINDOW: std::time::Duration = std::time::Duration::fr
 pub const POLL_FALLBACK_INTERVAL: std::time::Duration = std::time::Duration::from_secs(60);
 /// A track keeps its "New" badge at most this long.
 pub const NEW_BADGE_MAX_AGE: std::time::Duration = std::time::Duration::from_secs(7 * 86_400);
+/// How often the folder watcher checks its downloads and the folder itself.
+pub const WATCH_TICK: std::time::Duration = std::time::Duration::from_millis(500);
+/// File-system events closer together than this are merged before the watcher sees them.
+pub const WATCH_DEBOUNCE: std::time::Duration = std::time::Duration::from_millis(200);

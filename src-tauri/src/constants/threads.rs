@@ -8,3 +8,5 @@ pub const PLAYER_EVENTS_THREAD_NAME: &str = "dropify-player-events";
 pub const SESSION_AUTOSAVE_THREAD_NAME: &str = "dropify-session-autosave";
 /// The thread that sets the window title when the player state changes.
 pub const WINDOW_TITLE_THREAD_NAME: &str = "dropify-window-title";
+/// The thread that watches the music folder and settles new downloads.
+pub const FOLDER_WATCHER_THREAD_NAME: &str = "folder-watcher";

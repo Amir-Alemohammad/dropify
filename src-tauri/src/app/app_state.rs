@@ -9,6 +9,7 @@ use crate::paths::AppPaths;
 use crate::player::{PlayerDeps, PlayerService, RodioOutput};
 use crate::playlists::PlaylistService;
 use crate::settings::SettingsStore;
+use crate::watcher::{FolderWatchController, PendingDownloads, WatchHealth, WatcherDeps};
 
 /// Shared state managed by Tauri. Grows as services are added.
 #[derive(Debug, Clone)]
@@ -22,6 +23,8 @@ pub struct AppState {
     pub player: ServiceHandle<PlayerService>,
     /// Playlists and likes, or the reason the database could not be opened.
     pub playlists: ServiceHandle<PlaylistService>,
+    /// The folder watcher, or the reason the database could not be opened.
+    pub watcher: ServiceHandle<FolderWatchController>,
 }
 
 impl AppState {
@@ -32,14 +35,26 @@ impl AppState {
         database: Result<Database, AppError>,
     ) -> Self {
         let settings = Arc::new(settings);
-        let (library, player, playlists) = match database {
+        let (library, player, playlists, watcher) = match database {
             Ok(database) => {
                 let database = Arc::new(database);
-                let library = LibraryService::new(LibraryDeps::production(
+                let mut library_deps = LibraryDeps::production(
                     database.clone(),
                     settings.clone(),
                     events.clone(),
                     &paths,
+                );
+                let pending = PendingDownloads::new();
+                let health = WatchHealth::new();
+                library_deps.pending = pending.clone();
+                library_deps.watch_health = health.clone();
+                let limits = library_deps.limits;
+                let library = Arc::new(LibraryService::new(library_deps));
+                let watcher = FolderWatchController::new(WatcherDeps::production(
+                    library.clone(),
+                    pending,
+                    health,
+                    limits,
                 ));
                 let playlists = PlaylistService::new(
                     database.clone(),
@@ -56,14 +71,16 @@ impl AppState {
                 ));
                 player.restore();
                 (
-                    ServiceHandle::ready(library),
+                    ServiceHandle::shared(library),
                     ServiceHandle::ready(player),
                     ServiceHandle::ready(playlists),
+                    ServiceHandle::ready(watcher),
                 )
             }
             Err(error) => {
                 let message = Self::database_message(error);
                 (
+                    ServiceHandle::unavailable(message.clone()),
                     ServiceHandle::unavailable(message.clone()),
                     ServiceHandle::unavailable(message.clone()),
                     ServiceHandle::unavailable(message),
@@ -77,6 +94,7 @@ impl AppState {
             library,
             player,
             playlists,
+            watcher,
         }
     }
 

@@ -30,6 +30,10 @@ impl PendingDownloads {
         self.lock().remove(path);
     }
 
+    pub(super) fn clear(&self) {
+        self.lock().clear();
+    }
+
     fn lock(&self) -> std::sync::MutexGuard<'_, HashSet<PathBuf>> {
         self.paths.lock().unwrap_or_else(|e| e.into_inner())
     }

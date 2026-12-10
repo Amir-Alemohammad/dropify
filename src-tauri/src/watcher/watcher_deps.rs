@@ -1,0 +1,42 @@
+use std::sync::Arc;
+
+use super::{DecodeProbe, NewTracksSink, PendingDownloads, WatchHealth};
+use crate::library::{LibraryService, TickClock};
+use crate::types::{ScanLimits, WatchTiming};
+
+/// What a folder watcher works with. The fields are public so tests can shorten the timing and
+/// swap the clock, the probe and the sink.
+#[derive(Clone)]
+pub struct WatcherDeps {
+    pub library: Arc<LibraryService>,
+    pub sink: Arc<dyn NewTracksSink>,
+    /// Shared with the library, which reports it in the folder status.
+    pub health: WatchHealth,
+    /// Shared with the scanner, which skips these downloads.
+    pub pending: PendingDownloads,
+    pub clock: Arc<dyn TickClock>,
+    pub probe: Arc<dyn DecodeProbe>,
+    pub timing: WatchTiming,
+    pub limits: ScanLimits,
+}
+
+impl WatcherDeps {
+    /// Real clock and probe, the default timing, and no announcements yet.
+    pub fn production(
+        library: Arc<LibraryService>,
+        pending: PendingDownloads,
+        health: WatchHealth,
+        limits: ScanLimits,
+    ) -> Self {
+        Self {
+            library,
+            sink: Arc::new(super::NoopNewTracksSink),
+            health,
+            pending,
+            clock: Arc::new(crate::library::SystemTickClock::new()),
+            probe: Arc::new(super::PlayableProbe),
+            timing: WatchTiming::default(),
+            limits,
+        }
+    }
+}
