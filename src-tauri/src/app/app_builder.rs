@@ -9,7 +9,9 @@ use crate::constants::db::DB_FILE_NAME;
 use crate::constants::threads::{MPRIS_THREAD_NAME, STARTUP_THREAD_NAME, WINDOW_TITLE_THREAD_NAME};
 use crate::constants::window_title::MAIN_WINDOW_LABEL;
 use crate::db::Database;
-use crate::desktop::{CoreEventHub, MprisObserver, TitleObserver, WindowLifecycle};
+use crate::desktop::{
+    CoreEventHub, MprisObserver, TitleObserver, TrayCommands, TrayMenu, WindowLifecycle,
+};
 use crate::errors::AppError;
 use crate::events::{EventEmitter, EventSink};
 use crate::library::LibraryService;
@@ -34,13 +36,14 @@ impl AppBuilder {
                 let hub = Arc::new(CoreEventHub::new(Arc::new(app.handle().clone())));
                 let lifecycle = Arc::new(WindowLifecycle::new(app.handle().clone(), hub.clone()));
                 app.manage(lifecycle.clone());
-                let state = Self::create_state(app, hub.clone(), lifecycle)?;
+                let state = Self::create_state(app, hub.clone(), lifecycle.clone())?;
                 let library = state.library.clone();
                 if let Ok(service) = library.service() {
                     title_observer.bind(service.catalog());
                     hub.register(WINDOW_TITLE_THREAD_NAME, title_observer.clone());
                 }
                 Self::start_mpris(app.handle(), &state, &hub);
+                Self::start_tray(app.handle(), &state, &hub, lifecycle);
                 app.manage(state);
                 Self::start_library_in_background(app.handle().clone(), library);
                 Ok(())
@@ -159,6 +162,18 @@ impl AppBuilder {
                 MprisObserver::new(player.clone(), library.catalog(), Arc::new(handle.clone()));
             hub.register(MPRIS_THREAD_NAME, Arc::new(observer));
         }
+    }
+
+    /// Shows the tray icon (when the setting is on) and keeps it in step with the setting and
+    /// the player (FR-009-7).
+    fn start_tray(
+        handle: &AppHandle<Wry>,
+        state: &AppState,
+        hub: &CoreEventHub,
+        lifecycle: Arc<WindowLifecycle>,
+    ) {
+        let commands = TrayCommands::new(handle.clone(), state.player.clone(), lifecycle);
+        TrayMenu::new(handle.clone(), state.settings.clone(), commands).start(hub);
     }
 
     /// Starts the watcher, then the library, on one background thread so that the walk the

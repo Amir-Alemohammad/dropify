@@ -16,3 +16,5 @@ pub const FOLDER_WATCHER_THREAD_NAME: &str = "folder-watcher";
 pub const STARTUP_THREAD_NAME: &str = "dropify-startup";
 /// The thread that tells the MPRIS clients (sound menu, media keys) of player changes.
 pub const MPRIS_THREAD_NAME: &str = "dropify-mpris";
+/// The thread that keeps the tray menu's Play/Pause label in step with the player.
+pub const TRAY_THREAD_NAME: &str = "dropify-tray";

@@ -20,5 +20,6 @@ pub mod text_normalization;
 pub mod text_repair;
 pub mod threads;
 pub mod timing;
+pub mod tray;
 pub mod watch;
 pub mod window_title;
