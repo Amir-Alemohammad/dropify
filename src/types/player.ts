@@ -24,6 +24,7 @@ export interface PlayerActions {
   start: () => Promise<() => void>;
   playContext: (context: PlayContext, start: number) => Promise<void>;
   togglePlay: () => Promise<void>;
+  togglePlayInContext: (context: PlayContext) => Promise<void>;
   seek: (positionMs: number) => Promise<void>;
   next: () => Promise<void>;
   previous: () => Promise<void>;

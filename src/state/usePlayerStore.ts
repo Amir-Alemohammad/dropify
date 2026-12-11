@@ -123,6 +123,7 @@ export const usePlayerStore = create<PlayerStoreState>((set, get) => {
       }
     },
     togglePlay: () => run(() => PlayerService.togglePlay()),
+    togglePlayInContext: (context) => run(() => PlayerService.togglePlayInContext(context)),
     seek: (positionMs) => run(() => PlayerService.seek(positionMs)),
     next: () => run(() => PlayerService.next()),
     previous: () => run(() => PlayerService.previous()),

@@ -5,7 +5,12 @@ vi.mock("../../services/TauriBridge", () => ({
   TauriBridge: { invoke: vi.fn(), listen: vi.fn() },
 }));
 vi.mock("../../services/PlayerService", () => ({
-  PlayerService: { playContext: vi.fn(), setShuffle: vi.fn(), togglePlay: vi.fn() },
+  PlayerService: {
+    playContext: vi.fn(),
+    setShuffle: vi.fn(),
+    togglePlay: vi.fn(),
+    togglePlayInContext: vi.fn(),
+  },
 }));
 
 import { PLAYLIST_LABELS, VIEW_HEADER_LABELS } from "../../constants/labels";

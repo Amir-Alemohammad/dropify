@@ -17,6 +17,11 @@ export class PlayerService {
     return TauriBridge.invoke<PlayerState>("toggle_play");
   }
 
+  /** Plays or pauses the current track and makes `context` its list (its row was clicked). */
+  static togglePlayInContext(context: PlayContext): Promise<PlayerState> {
+    return TauriBridge.invoke<PlayerState>("toggle_play_in_context", { context });
+  }
+
   static play(): Promise<PlayerState> {
     return TauriBridge.invoke<PlayerState>("play");
   }

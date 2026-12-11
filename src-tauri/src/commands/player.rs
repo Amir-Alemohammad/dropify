@@ -20,6 +20,14 @@ pub async fn toggle_play(state: State<'_, AppState>) -> Result<PlayerState, AppE
 }
 
 #[tauri::command(rename_all = "snake_case")]
+pub async fn toggle_play_in_context(
+    state: State<'_, AppState>,
+    context: PlayContext,
+) -> Result<PlayerState, AppError> {
+    run_player(&state, move |player| player.toggle_play_in_context(context)).await
+}
+
+#[tauri::command(rename_all = "snake_case")]
 pub async fn play(state: State<'_, AppState>) -> Result<PlayerState, AppError> {
     run_player(&state, |player| player.play()).await
 }

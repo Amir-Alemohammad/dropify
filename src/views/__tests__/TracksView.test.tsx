@@ -5,6 +5,7 @@ vi.mock("../../services/PlayerService", () => ({
   PlayerService: {
     playContext: vi.fn(),
     togglePlay: vi.fn(),
+    togglePlayInContext: vi.fn(),
     setShuffle: vi.fn(),
   },
 }));
@@ -44,6 +45,7 @@ describe("TracksView", () => {
     service.playContext.mockResolvedValue(IDLE_PLAYER_STATE);
     service.setShuffle.mockResolvedValue(IDLE_PLAYER_STATE);
     service.togglePlay.mockResolvedValue(IDLE_PLAYER_STATE);
+    service.togglePlayInContext.mockResolvedValue(IDLE_PLAYER_STATE);
     usePlayerStore.setState({ player: IDLE_PLAYER_STATE });
     useUiStore.setState({ view: "all", artist: null, query: "", sorts: {} });
     loadLibrary([
@@ -117,13 +119,13 @@ describe("TracksView", () => {
     expect((play as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it("toggles play when the playing row is clicked", () => {
+  it("toggles play when the playing row is clicked, in the view's list", () => {
     usePlayerStore.setState({ player: { ...IDLE_PLAYER_STATE, current: 2, playing: true } });
     render(<TracksView view="all" />);
 
     fireEvent.click(screen.getByText("Alpha"));
 
-    expect(service.togglePlay).toHaveBeenCalled();
+    expect(service.togglePlayInContext.mock.calls[0][0].track_ids).toEqual([2, 3, 1]);
     expect(service.playContext).not.toHaveBeenCalled();
   });
 

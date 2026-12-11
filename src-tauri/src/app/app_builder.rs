@@ -93,6 +93,7 @@ impl AppBuilder {
                 commands::tags::reset_tag_edit,
                 commands::player::play_context,
                 commands::player::toggle_play,
+                commands::player::toggle_play_in_context,
                 commands::player::play,
                 commands::player::pause,
                 commands::player::next,

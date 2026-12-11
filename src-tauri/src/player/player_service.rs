@@ -102,6 +102,13 @@ impl PlayerService {
         self.state_after(PlayerControls::toggle_play)
     }
 
+    /// Plays or pauses the current track and makes `context` its list (the row clicked).
+    pub fn toggle_play_in_context(&self, context: PlayContext) -> Result<PlayerState, AppError> {
+        self.state_after(|session, effects| {
+            PlayerControls::toggle_in_context(session, context, effects)
+        })
+    }
+
     pub fn play(&self) -> Result<PlayerState, AppError> {
         self.state_after(PlayerControls::play)
     }

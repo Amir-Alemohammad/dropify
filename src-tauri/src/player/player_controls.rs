@@ -20,6 +20,22 @@ impl PlayerControls {
         Self::play_chosen(session, track, effects)
     }
 
+    /// Clicking the current track's row: plays or pauses it, and from then on the track plays
+    /// within that row's list. The song is not restarted. Without this, a list kept from an
+    /// earlier search or session (for example one track only) stayed and Next had nothing.
+    pub(super) fn toggle_in_context(
+        session: &mut PlayerSession,
+        context: PlayContext,
+        effects: &mut PlayerEffects,
+    ) -> Result<(), AppError> {
+        let current = session.queue_mut().current();
+        if let Some(current) = current.filter(|id| context.track_ids.contains(id)) {
+            session.queue_mut().start(context, current);
+            session.refresh_preload(effects)?;
+        }
+        Self::toggle_play(session, effects)
+    }
+
     pub(super) fn toggle_play(
         session: &mut PlayerSession,
         effects: &mut PlayerEffects,

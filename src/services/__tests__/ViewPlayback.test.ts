@@ -1,7 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../PlayerService", () => ({
-  PlayerService: { playContext: vi.fn(), setShuffle: vi.fn(), togglePlay: vi.fn() },
+  PlayerService: {
+    playContext: vi.fn(),
+    setShuffle: vi.fn(),
+    togglePlay: vi.fn(),
+    togglePlayInContext: vi.fn(),
+  },
 }));
 
 import { IDLE_PLAYER_STATE } from "../../constants/player";

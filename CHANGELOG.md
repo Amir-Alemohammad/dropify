@@ -3,6 +3,7 @@
 ## 0.1.2 (2026-12-11)
 
 - A song played from search results now has a next song: the other matches play first, then the rest of the list. Before, a search with one match stopped after that song.
+- Clicking the song that is already playing or paused now also moves it into the list you clicked in, without restarting it. A play list kept from an earlier search or session no longer leaves Next with nothing to play.
 
 ## 0.1.1 (2026-12-11)
 

@@ -485,6 +485,27 @@ fn a_finish_after_seeking_into_a_missing_tail_is_not_a_completed_play() {
 }
 
 #[test]
+fn clicking_the_current_row_moves_it_into_that_list_so_next_has_a_track() {
+    let h = Harness::new();
+    let a = h.add("tone.wav", "Song A");
+    let b = h.add("tone-vbr.mp3", "Song B");
+    // Started from a search with one match, as a saved session from 0.1.1 can hold.
+    h.play(&[a], a);
+    let view = PlayContext {
+        kind: ContextKind::All,
+        label: "All tracks".to_owned(),
+        track_ids: vec![a, b],
+    };
+
+    let paused = h.player.toggle_play_in_context(view).unwrap();
+
+    assert!(!paused.playing);
+    assert_eq!(paused.current, Some(a));
+    assert_eq!(paused.context_label.as_deref(), Some("All tracks"));
+    assert_eq!(h.player.next().unwrap().current, Some(b));
+}
+
+#[test]
 fn a_skipped_track_is_recorded_as_not_completed() {
     let h = Harness::new();
     let a = h.add("tone-vbr.mp3", "Long");

@@ -5,10 +5,15 @@ import type { RandomSource } from "../types/view";
 
 /** Starts playback from a view's frozen context (FR-006-2, FR-006-5). */
 export class ViewPlayback {
-  /** Clicking the playing track pauses or resumes it; any other track starts in the context. */
+  /**
+   * Clicking the playing track pauses or resumes it, and its list becomes this view's;
+   * any other track starts in the context.
+   */
   static clickTrack(context: PlayContext, id: TrackId): Promise<void> {
     const player = usePlayerStore.getState();
-    return player.player.current === id ? player.togglePlay() : player.playContext(context, id);
+    return player.player.current === id
+      ? player.togglePlayInContext(context)
+      : player.playContext(context, id);
   }
 
   /** Plays the view in order: an earlier Shuffle must not carry over, so shuffle goes off first. */
