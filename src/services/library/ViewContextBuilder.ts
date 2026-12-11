@@ -7,12 +7,17 @@ import type { TrackViewId } from "../../types/view";
 
 /** Turns what a view shows into the play context saved when playback starts (spec 005, FR-005-3). */
 export class ViewContextBuilder {
-  /** Copies the ids, so later sorts or searches of the view cannot change the queue. */
+  /**
+   * Copies the ids, so later sorts or searches of the view cannot change the queue. While
+   * searching, the matches come first and the rest of the view (`unsearched`) follows, so a
+   * search with one match still has a next track.
+   */
   static build(
     view: TrackViewId,
     artist: string | null,
     query: string,
     tracks: readonly Track[],
+    unsearched: readonly Track[],
     playlist?: Pick<Playlist, "id" | "name">,
   ): PlayContext {
     const searching = query.trim() !== "";
@@ -21,8 +26,24 @@ export class ViewContextBuilder {
       label: searching
         ? SEARCH_CONTEXT_LABEL(query)
         : ViewContextBuilder.labelOf(view, artist, playlist),
-      track_ids: tracks.map((track) => track.id),
+      track_ids: searching
+        ? ViewContextBuilder.matchesThenRest(tracks, unsearched)
+        : tracks.map((track) => track.id),
     };
+  }
+
+  private static matchesThenRest(
+    matches: readonly Track[],
+    unsearched: readonly Track[],
+  ): Track["id"][] {
+    const matchIds = matches.map((track) => track.id);
+    // No match: nothing to play, so Play and Shuffle stay disabled.
+    if (matchIds.length === 0) {
+      return [];
+    }
+    const matched = new Set(matchIds);
+    const rest = unsearched.map((track) => track.id).filter((id) => !matched.has(id));
+    return [...matchIds, ...rest];
   }
 
   private static kindOf(

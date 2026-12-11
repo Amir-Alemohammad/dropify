@@ -12,9 +12,18 @@ const visibleTracks = new VisibleTracks();
 
 /** Filtered, searched and sorted tracks of a view; recomputed only when the library, view, sort or search changes. */
 export function useVisibleTracks(view: TrackViewId): Track[] {
+  const query = useUiStore((state) => state.query);
+  return useSortedViewTracks(view, query);
+}
+
+/** The view's tracks in its sort order with the search left out: what plays after the matches. */
+export function useUnsearchedTracks(view: TrackViewId): Track[] {
+  return useSortedViewTracks(view, "");
+}
+
+function useSortedViewTracks(view: TrackViewId, query: string): Track[] {
   const library = useLibraryTracks();
   const artist = useUiStore((state) => state.artist);
-  const query = useUiStore((state) => state.query);
   const playlistTrackIds = useOpenPlaylist()?.track_ids;
   const storedSort = useUiStore((state) => state.sorts[view]);
   const sort = SortPolicy.effectiveFor(view, storedSort);

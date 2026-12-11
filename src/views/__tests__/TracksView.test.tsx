@@ -87,15 +87,34 @@ describe("TracksView", () => {
     expect(service.playContext.mock.calls[0][0].track_ids).toEqual([3, 1]);
   });
 
-  it("freezes the searched list into the context", () => {
+  it("freezes the searched list into the context, followed by the rest of the view", () => {
     useUiStore.setState({ query: "l" });
     render(<TracksView view="all" />);
 
     fireEvent.click(screen.getByText("Charlie"));
 
     const [context] = service.playContext.mock.calls[0];
-    expect(context.track_ids).toEqual([2, 3]);
+    expect(context.track_ids).toEqual([2, 3, 1]);
     expect(context.kind).toEqual({ Search: { query: "l" } });
+  });
+
+  it("gives a search with one match a next track", () => {
+    useUiStore.setState({ query: "bravo" });
+    render(<TracksView view="all" />);
+
+    fireEvent.click(screen.getByText("Bravo"));
+
+    const [context, start] = service.playContext.mock.calls[0];
+    expect(context.track_ids).toEqual([1, 2, 3]);
+    expect(start).toBe(1);
+  });
+
+  it("disables Play when the search matches nothing", () => {
+    useUiStore.setState({ query: "zzz" });
+    render(<TracksView view="all" />);
+
+    const play = screen.getByRole("button", { name: VIEW_HEADER_LABELS.play });
+    expect((play as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("toggles play when the playing row is clicked", () => {

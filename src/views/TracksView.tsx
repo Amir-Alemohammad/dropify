@@ -6,7 +6,7 @@ import { TrackList } from "../components/TrackList";
 import { ViewPlayButtons } from "../components/ViewPlayButtons";
 import { VIEW_HEADER_LABELS } from "../constants/labels";
 import { useOpenPlaylist } from "../hooks/useOpenPlaylist";
-import { useVisibleTracks } from "../hooks/useVisibleTracks";
+import { useUnsearchedTracks, useVisibleTracks } from "../hooks/useVisibleTracks";
 import { ViewHeader } from "../layout/ViewHeader";
 import { SortPolicy } from "../services/library/SortPolicy";
 import { ViewContextBuilder } from "../services/library/ViewContextBuilder";
@@ -24,13 +24,14 @@ export function TracksView({ view }: TracksViewProps) {
   const query = useUiStore((state) => state.query);
   const openArtist = useUiStore((state) => state.openArtist);
   const tracks = useVisibleTracks(view);
+  const unsearched = useUnsearchedTracks(view);
   const playlist = useOpenPlaylist();
   const playlistId = useUiStore((state) => state.playlistId);
 
   // Built from the list the owner sees, so a later sort or search cannot change what plays.
   const context = useMemo(
-    () => ViewContextBuilder.build(view, artist, query, tracks, playlist),
-    [view, artist, query, tracks, playlist],
+    () => ViewContextBuilder.build(view, artist, query, tracks, unsearched, playlist),
+    [view, artist, query, tracks, unsearched, playlist],
   );
   const playTrack = useCallback(
     (track: Track) => void ViewPlayback.clickTrack(context, track.id),
