@@ -83,6 +83,7 @@ impl WindowLifecycle {
     }
 
     /// Builds the window from its `tauri.conf.json` entry, so dev and release URLs both work.
+    /// `WindowGeometry`'s plugin then gives it back its last size, position and maximized state.
     fn recreate(handle: &AppHandle, events: &CoreEventHub) {
         let config = handle
             .config()

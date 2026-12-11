@@ -16,7 +16,8 @@ use crate::db::Database;
 use crate::desktop::{
     CoreEventHub, DbusSuspendBackend, DesktopNotifier, FreedesktopNotifications, MprisObserver,
     NotificationSender, NowPlayingObserver, OpenFileLauncher, PendingNotice, SuspendInhibitor,
-    SuspendObserver, TitleObserver, TrayCommands, TrayMenu, TrayPlayback, WindowLifecycle,
+    SuspendObserver, TitleObserver, TrayCommands, TrayMenu, TrayPlayback, WindowGeometry,
+    WindowLifecycle,
 };
 use crate::errors::AppError;
 use crate::events::{EventEmitter, EventSink};
@@ -71,6 +72,7 @@ impl AppBuilder {
                 }
             }))
             .plugin(tauri_plugin_dialog::init())
+            .plugin(WindowGeometry::plugin())
             .on_window_event(Self::on_window_event)
             .invoke_handler(tauri::generate_handler![
                 commands::app::app_version,
@@ -154,6 +156,7 @@ impl AppBuilder {
         ) else {
             return;
         };
+        WindowGeometry::new(handle.clone()).save();
         let playing = state
             .player
             .service()

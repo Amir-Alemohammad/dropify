@@ -25,4 +25,5 @@ pub mod threads;
 pub mod timing;
 pub mod tray;
 pub mod watch;
+pub mod window_state;
 pub mod window_title;
