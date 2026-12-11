@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1 (2026-12-11)
+
+- The window keeps its size, position and maximized state after it is closed, after quitting and after a restart.
+- Clearer settings icon: a toothed gear instead of a sun-like shape.
+
 ## 0.1.0 (2026-12-10)
 
 Memory: installed 0.1.0 while playing, PSS over the process tree: window closed 128 MB after settling (target under 140 MB, P4 as raised on 2026-12-10); window open 320 MB measured 17 s after reopening the window (target under 300 MB; the 10-minute measurement is still to do)
