@@ -1,6 +1,6 @@
 [package]
 name = "dropify"
-version = "0.1.1"
+version = "0.1.2"
 description = "Ubuntu music player for a watched download folder"
 license = "MIT"
 edition = "2021"

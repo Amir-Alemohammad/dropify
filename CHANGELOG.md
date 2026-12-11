@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2 (2026-12-11)
+
+- A song played from search results now has a next song: the other matches play first, then the rest of the list. Before, a search with one match stopped after that song.
+
 ## 0.1.1 (2026-12-11)
 
 - The window keeps its size, position and maximized state after it is closed, after quitting and after a restart.
