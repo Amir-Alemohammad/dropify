@@ -9,8 +9,8 @@ describe("Icon", () => {
     expect(container.querySelector("svg path")?.getAttribute("d")).toBeTruthy();
   });
 
-  it("covers the 22 icons of FR-001-6 plus Rescan's refresh arrow", () => {
-    expect(ICON_NAMES).toHaveLength(23);
+  it("covers the 22 icons of FR-001-6 plus Rescan's refresh arrow and the settings gear", () => {
+    expect(ICON_NAMES).toHaveLength(24);
   });
 
   it("is decorative without a label", () => {

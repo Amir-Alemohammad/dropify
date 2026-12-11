@@ -61,7 +61,7 @@ export const ICON_PATHS: Record<IconName, string> = {
     "M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18z",
   // Not in the prototype: a circular arrow, for Rescan in a narrow window.
   refresh: "M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7",
-  // Not in the prototype: a gear, for the settings button.
+  // Not in the prototype: a toothed gear (8 teeth) with a centre hole, for the settings button.
   settings:
-    "M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8",
+    "M10.38 4.98L10.51 2.62L13.49 2.62L13.62 4.98A7.2 7.2 0 0 1 15.82 5.89L17.58 4.31L19.69 6.42L18.11 8.18A7.2 7.2 0 0 1 19.02 10.38L21.38 10.51L21.38 13.49L19.02 13.62A7.2 7.2 0 0 1 18.11 15.82L19.69 17.58L17.58 19.69L15.82 18.11A7.2 7.2 0 0 1 13.62 19.02L13.49 21.38L10.51 21.38L10.38 19.02A7.2 7.2 0 0 1 8.18 18.11L6.42 19.69L4.31 17.58L5.89 15.82A7.2 7.2 0 0 1 4.98 13.62L2.62 13.49L2.62 10.51L4.98 10.38A7.2 7.2 0 0 1 5.89 8.18L4.31 6.42L6.42 4.31L8.18 5.89A7.2 7.2 0 0 1 10.38 4.98zM9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0",
 };
