@@ -5,7 +5,11 @@ Dropify is a music player for Ubuntu, made for songs you download with Telegram 
 - **Your files stay as they are.** Dropify reads the folder and never moves, renames or deletes your music. Your edits to titles and artists are stored in its own database; it writes tags into a file only if you turn on "Also save into the file" in the tag editor.
 - **No network, no account.** The app makes no network requests and has no sign-in.
 
-Screenshots: to be added.
+<p align="center">
+  <img src="docs/images/main-window.png" alt="Dropify main window: library sidebar, All tracks list with New and Needs tags badges, and the player bar" width="900">
+</p>
+
+<p align="center"><sub>The main window, from the design prototype. Track names are invented examples.</sub></p>
 
 ## Features
 
